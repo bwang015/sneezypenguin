@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+- Added Number Dash, a preschool road game for numbers and letters, as a fourth home card.
 - Removed personal names for public sharing.
 - First version of the Sneezy Penguin home page.
 - Cards for Capy's Learning Adventure, Vroom Count, and AP Chem Unit 3 Quest.
