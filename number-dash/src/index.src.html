@@ -113,6 +113,14 @@
       outline: 3px solid var(--focus);
       outline-offset: 3px;
     }
+    @keyframes hear-nudge {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.18); }
+    }
+    .hear-btn.nudge {
+      animation: hear-nudge 0.7s ease-in-out infinite;
+      box-shadow: 3px 3px 0 rgba(27, 42, 74, 0.15), 0 0 0 4px #FACC15;
+    }
 
     .toast {
       position: absolute;
@@ -326,7 +334,7 @@
           <h2>How to play</h2>
           <ol>
             <li>The car drives itself. Tap the left or right side of the screen (or use the arrow keys) to change lanes.</li>
-            <li>Listen for “Find the 7” — or a letter — and drive through the matching gate. Tap the speaker if you want to hear it again.</li>
+            <li>Listen for “Find the 7” — or a letter — and drive through the matching gate. Tap the speaker if you want to hear it again, or if a question was quiet.</li>
             <li>Puddles and cones just go “boing.” You never lose. Stars unlock new car colors and hats.</li>
           </ol>
         </div>

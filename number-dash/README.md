@@ -30,7 +30,7 @@ Press and hold **🔒 Grown-ups** for two seconds. That screen shows:
 
 Progress is stored only in this browser (`localStorage`). The game works offline once the page has loaded. There is no reset button.
 
-Speech starts after the first tap on **Play** (a requirement of some phones). The target is not shown on screen, so a device needs a working voice to hear what to find. Tap the speaker button to hear the question again.
+Speech starts with the first tap on **Play** (needed on iPad and iPhone). The target is not shown on screen, so a device needs a working voice to hear what to find. If a question is quiet, tap the speaker button to hear it again.
 
 ## Files
 

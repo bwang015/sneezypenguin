@@ -59,50 +59,104 @@ function sfx(kind) {
   } catch (e) { /* ignore */ }
 }
 
+/* Speech follows the same pattern as Capy Math and the counting game,
+   which already work on the same iPads: cancel(), new Utterance, set rate/pitch,
+   speak() immediately. Do not assign utterance.voice or lang — on iOS that can
+   fail silently. The first speak() must run inside a user gesture (the Play tap);
+   later prompts from the game loop then work. */
 const voice = {
-  ready: false,
-  queue: [],
-  busy: false,
-  enable() {
-    this.ready = true;
-    try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (e) {}
+  current: null,
+  primer: null,
+  startWatch: null,
+  resumeTimer: null,
+
+  nudgeOn() {
+    const b = document.getElementById("hearBtn");
+    if (b && !b.hidden) b.classList.add("nudge");
   },
+  nudgeOff() {
+    const b = document.getElementById("hearBtn");
+    if (b) b.classList.remove("nudge");
+  },
+  clearStartWatch() {
+    if (this.startWatch) {
+      clearTimeout(this.startWatch);
+      this.startWatch = null;
+    }
+  },
+  armNudge() {
+    this.clearStartWatch();
+    this.startWatch = setTimeout(() => {
+      this.startWatch = null;
+      this.nudgeOn();
+    }, 1500);
+  },
+  ensureResumeWatch() {
+    if (this.resumeTimer) return;
+    this.resumeTimer = setInterval(() => {
+      try {
+        const synth = window.speechSynthesis;
+        if (synth && synth.paused && (synth.speaking || synth.pending) && synth.resume) synth.resume();
+      } catch (e) { /* ignore */ }
+    }, 4000);
+  },
+  resumeIfNeeded() {
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && synth.paused && synth.resume) synth.resume();
+    } catch (e) { /* ignore */ }
+  },
+
+  /* Must be called synchronously from a click/tap (Play or the speaker). */
+  unlock() {
+    const synth = window.speechSynthesis;
+    const Ctor = window.SpeechSynthesisUtterance;
+    if (!synth || !Ctor) return;
+    this.resumeIfNeeded();
+    this.ensureResumeWatch();
+    try {
+      // A short real word unlocks iOS more reliably than an empty utterance.
+      const u = new Ctor("Vroom!");
+      u.rate = 1;
+      u.pitch = 1.15;
+      this.primer = u;
+      this.current = u;
+      synth.speak(u);
+      this.resumeIfNeeded();
+    } catch (e) { /* no voice available */ }
+  },
+
   cancel() {
-    this.queue = [];
-    this.busy = false;
+    this.clearStartWatch();
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
   },
+
+  // interrupt is kept for call-site compatibility; we always cancel-then-speak,
+  // matching the other games.
   say(text, interrupt) {
     if (!text) return;
-    if (!this.ready) return;
-    if (interrupt) this.cancel();
-    this.queue.push(String(text));
-    this.kick();
-  },
-  kick() {
-    if (this.busy || !this.queue.length || !this.ready) return;
-    const text = this.queue.shift();
+    const synth = window.speechSynthesis;
     const Ctor = window.SpeechSynthesisUtterance;
-    if (!window.speechSynthesis || !Ctor) return;
-    const u = new Ctor(text);
-    u.lang = "en-US";
+    if (!synth || !Ctor) return;
+    this.ensureResumeWatch();
+    this.resumeIfNeeded();
+    try { synth.cancel(); } catch (e) {}
+    const u = new Ctor(String(text));
     u.rate = 0.85;
-    u.pitch = 1.1;
-    const voices = window.speechSynthesis.getVoices() || [];
-    let pick = null;
-    for (let i = 0; i < voices.length; i++) {
-      const v = voices[i];
-      const n = (v.lang || "") + " " + (v.name || "");
-      if (/en(-|_)?US/i.test(v.lang) && /female|samantha|google US|child/i.test(n)) { pick = v; break; }
-      if (!pick && /en/i.test(v.lang)) pick = v;
-    }
-    if (pick) u.voice = pick;
-    this.busy = true;
-    const done = () => { this.busy = false; this.kick(); };
-    u.onend = done;
-    u.onerror = done;
-    setTimeout(() => { if (this.busy) done(); }, 4000 + text.length * 80);
-    try { window.speechSynthesis.speak(u); } catch (e) { done(); }
+    u.pitch = 1.15;
+    this.current = u;
+    u.onstart = () => {
+      this.clearStartWatch();
+      this.nudgeOff();
+      this.resumeIfNeeded();
+    };
+    u.onend = () => { if (this.current === u) this.current = null; };
+    u.onerror = () => { if (this.current === u) this.current = null; };
+    this.armNudge();
+    try {
+      synth.speak(u);
+      this.resumeIfNeeded();
+    } catch (e) { /* no voice available */ }
   }
 };
 
@@ -173,7 +227,7 @@ function showHearBtn() {
 
 function replayPrompt() {
   if (!round || !round.speak) return;
-  voice.enable();
+  // This runs in a tap, the same way the other games' speaker buttons work.
   voice.say(round.speak, true);
 }
 
@@ -399,11 +453,19 @@ canvas.addEventListener("touchstart", onTouchStart, { passive: false });
 canvas.addEventListener("touchmove", onTouchMove, { passive: false });
 canvas.addEventListener("touchend", onTouchEnd);
 if (hearBtn) {
-  hearBtn.addEventListener("pointerdown", (e) => {
+  let lastHear = 0;
+  const onHear = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const now = Date.now();
+    if (now - lastHear < 400) return;
+    lastHear = now;
     replayPrompt();
-  });
+  };
+  // click is the path that already works in the other iPad games; pointerdown
+  // is an extra gesture in case click is delayed or suppressed.
+  hearBtn.addEventListener("click", onHear);
+  hearBtn.addEventListener("pointerdown", onHear);
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -412,6 +474,7 @@ document.addEventListener("visibilitychange", () => {
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
   } else {
     lastTs = 0;
+    voice.resumeIfNeeded();
   }
 });
 
@@ -868,7 +931,8 @@ function showScreen(name) {
 }
 
 function play() {
-  voice.enable();
+  // Unlock speech first, in this same tap, before starting Web Audio.
+  voice.unlock();
   const c = audioCtx();
   if (c && c.resume) c.resume();
   showScreen("play");
@@ -1076,7 +1140,7 @@ function boot() {
   setStarsUi();
   showScreen("start");
   raf = requestAnimationFrame(frame);
-  if (/[?&]test=1/.test(location.search) || /[?&]shot=/.test(location.search) || /[?&]autorun=/.test(location.search)) {
+  if (/[?&]test=1/.test(location.search) || /[?&]shot=/.test(location.search) || /[?&]autorun=/.test(location.search) || /[?&]speechtest=1/.test(location.search)) {
     document.documentElement.setAttribute("data-hook", "1");
     window.__NDASH__ = {
       play, getSave: () => save, setSave: (s) => { save = Save.normalizeSave(s); Save.writeSave(save); setStarsUi(); },
@@ -1089,6 +1153,7 @@ function boot() {
       setLane, getLane: () => lane,
       forceRound: (spec) => { if (screen !== "play") play(); beginGates(spec); },
       state: () => ({ screen, running, mode, lane, stars: save.stars, round, save }),
+      voice,
       Adapt, Save
     };
     const params = new URLSearchParams(location.search);
@@ -1118,6 +1183,41 @@ function boot() {
         openGrown();
       } else if (shot === "start") {
         showScreen("start");
+      }
+      if (params.get("speechtest") === "1") {
+        const calls = [];
+        const synth = window.speechSynthesis;
+        if (synth && synth.speak) {
+          const orig = synth.speak.bind(synth);
+          synth.speak = function (u) {
+            calls.push({
+              text: String(u && u.text || ""),
+              rate: u && u.rate,
+              lang: u && u.lang,
+              hasVoice: !!(u && u.voice)
+            });
+            return orig(u);
+          };
+        }
+        play();
+        const afterPlay = calls.slice();
+        beginGates({ strand: "numbers", item: "4" });
+        const afterGates = calls.slice();
+        if (hearBtn) hearBtn.click();
+        const afterReplay = calls.slice();
+        const promptCount = calls.filter((c) => /Find the 4/.test(c.text)).length;
+        report({
+          ok: afterPlay.length > 0 && promptCount >= 2,
+          primedInPlay: afterPlay.some((c) => String(c.text).length > 0),
+          primeText: afterPlay.map((c) => c.text),
+          promptSpoken: promptCount >= 1,
+          replayed: promptCount >= 2,
+          assignedVoice: calls.some((c) => c.hasVoice),
+          afterPlay: afterPlay,
+          afterGates: afterGates,
+          afterReplay: afterReplay,
+          err: document.documentElement.getAttribute("data-err")
+        });
       }
       if (autorun === "1") {
         play();

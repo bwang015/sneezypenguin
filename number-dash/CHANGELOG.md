@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+- Fix spoken prompts on iPad: speech now starts on the Play tap, the same way the other games do, and the speaker button can repeat the question.
 - Five lanes instead of three, with all five gates kept fully on screen on phone, tablet, and desktop sizes.
 - The target is spoken only (“Find the 7”); it is no longer written on the screen. A speaker button repeats the question.
 - First version of Number Dash: a three-lane, no-game-over road game for preschool.
