@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AP Chem Unit 3 Quest — Properties of Substances &amp; Mixtures</title>
+<meta name="description" content="Interactive AP Chemistry Unit 3 study guide: levels, hints, guided problems, formula sheet, FRQs.">
+<style>:root{--bg:#f6f7fb;--card:#fff;--ink:#16202e;--mut:#4a5668;--line:#c3cad6;--pri:#1f4fd8;--pri-ink:#fff;--ok:#0b6b3a;--bad:#a1122b;--hint:#6b4e00;--hintbg:#fff6d6;--shadow:0 1px 3px rgba(20,30,50,.12)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--pri)}
+header.top{background:#0f2a6b;color:#fff;padding:.6rem 1rem;position:sticky;top:0;z-index:10}
+header.top .row{max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center}
+header.top .brand{font-weight:700;font-size:1.05rem;color:#fff;text-decoration:none;margin-right:auto}
+header.top a.nav{color:#fff;text-decoration:none;padding:.25rem .55rem;border-radius:6px;border:1px solid transparent;font-size:.92rem}
+header.top a.nav:hover,header.top a.nav[aria-current=page]{border-color:#fff;background:rgba(255,255,255,.12)}
+.chips{max-width:960px;margin:.4rem auto 0;display:flex;gap:.3rem;overflow-x:auto;padding-bottom:.2rem}
+.chips a{white-space:nowrap;color:#fff;text-decoration:none;font-size:.82rem;padding:.12rem .5rem;border:1px solid rgba(255,255,255,.5);border-radius:99px}
+.chips a[aria-current=page]{background:#fff;color:#0f2a6b;font-weight:700}
+main{max-width:960px;margin:0 auto;padding:1rem}
+h1{font-size:1.6rem;margin:.4rem 0 .6rem}h2{font-size:1.25rem;margin:1.2rem 0 .5rem}h3{font-size:1.05rem;margin:1rem 0 .3rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;margin:.8rem 0;box-shadow:var(--shadow)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.8rem}
+.grid .card{margin:0}
+.btn{font:inherit;cursor:pointer;border:2px solid var(--pri);background:var(--pri);color:var(--pri-ink);border-radius:8px;padding:.45rem .9rem;text-decoration:none;display:inline-block}
+.btn.sec{background:#fff;color:var(--pri)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ff9f0a;outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.tabs a{padding:.35rem .75rem;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);text-decoration:none;font-size:.93rem}
+.tabs a[aria-current=page]{border-color:var(--pri);font-weight:700;box-shadow:inset 0 -4px 0 var(--pri)}
+.tabs a.locked{border-style:dashed;color:var(--mut)}
+.eq{background:#eef2ff;border-left:5px solid var(--pri);padding:.5rem .8rem;border-radius:6px;margin:.4rem 0;font-size:1.05rem}
+.eq small{display:block;color:var(--mut);font-size:.85rem}
+.trap{border-left:5px solid var(--bad);border-style:solid;background:#fff2f4;padding:.5rem .8rem;margin:.4rem 0;border-radius:6px}
+.trap::before{content:"⚠ Trap: ";font-weight:700}
+.note{background:#f1f5ea;border-left:5px solid var(--ok);padding:.5rem .8rem;border-radius:6px;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:#e6eaf3}
+.q{font-size:1.08rem;margin:.2rem 0 .8rem}
+.choices{display:grid;gap:.5rem}
+.choice{font:inherit;text-align:left;cursor:pointer;background:#fff;border:2px solid var(--line);border-radius:10px;padding:.55rem .75rem;color:var(--ink);display:flex;gap:.6rem;align-items:flex-start;width:100%}
+.choice:hover:not([disabled]){border-color:var(--pri)}
+.choice .mk{min-width:1.6rem;font-weight:700}
+.choice.right{border:3px solid var(--ok);background:#e8f6ee}
+.choice.wrong{border:3px dashed var(--bad);background:#fdecef}
+.choice .tag{margin-left:auto;font-weight:700;white-space:nowrap;padding-left:.5rem}
+.fb{margin-top:.8rem;padding:.6rem .8rem;border-radius:8px;border:2px solid var(--line);background:#fff}
+.fb.ok{border-color:var(--ok)}.fb.no{border-color:var(--bad);border-style:dashed}
+.fb strong.s{display:block;font-size:1.05rem}
+.hint{background:var(--hintbg);border:2px solid #d9b73a;color:var(--hint);padding:.4rem .7rem;border-radius:8px;margin:.4rem 0}
+.hint b{color:#4a3500}
+.bar{height:14px;background:#dfe4ee;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;background:repeating-linear-gradient(45deg,#1f4fd8,#1f4fd8 8px,#3b6df0 8px,#3b6df0 16px)}
+.badge{display:inline-block;border:2px solid var(--ink);border-radius:99px;padding:0 .55rem;font-size:.82rem;margin:.1rem .15rem .1rem 0;background:#fff}
+.badge.got{background:#fff3c4;font-weight:700}
+.badge.lock{border-style:dashed;color:var(--mut)}
+.meta{color:var(--mut);font-size:.9rem}
+.steps li{margin:.5rem 0}
+.donestep{border-left:5px solid var(--ok);padding:.2rem .6rem;margin:.4rem 0;background:#f4faf6}
+input.num{font:inherit;padding:.4rem .5rem;border:2px solid var(--ink);border-radius:8px;width:11rem}
+svg{max-width:100%;height:auto}
+svg text{font-family:inherit}
+details.frq{border:1px solid var(--line);border-radius:8px;padding:.4rem .7rem;margin:.5rem 0;background:#fff}
+details summary{cursor:pointer;font-weight:600}
+sub,sup{line-height:0}
+footer{max-width:960px;margin:1rem auto 3rem;padding:0 1rem;color:var(--mut);font-size:.85rem}
+.big{font-size:2rem}
+.sr{position:absolute;left:-9999px}
+@media (prefers-reduced-motion:no-preference){.bar>i{transition:width .4s}}
+@media print{header.top,.tabs,.btn{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="row" id="topnav"></div><div class="chips" id="chips"></div></header>
+<main id="app" tabindex="-1"><noscript><p>This study guide needs JavaScript turned on.</p></noscript></main>
+<footer id="foot"></footer>
+<script>window.TOPICS=[];
+/* Q(question, [correct, wrong1, wrong2, ...], explanation, [hint1, hint2, hint3]) — correct answer is ALWAYS listed first; the app shuffles. */
+function Q(q,c,e,h){return {q:q,c:c,e:e,h:h||[]}}
+function TOPIC(o){window.TOPICS.push(o)}
+window.DIAGRAMS={};
+(function(D){
+function svg(w,h,body,title){return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+title+'" width="'+w+'">'+'<title>'+title+'</title>'+body+'</svg>'}
+function water(cx,cy,ang,towardIon){ // ion is at distance along -(cos,sin); returns O + 2 H
+  var rot=function(a){return [Math.cos(a),Math.sin(a)]};
+  var s=towardIon?-1:1, out='';
+  var hs=[ang+0.91,ang-0.91];
+  hs.forEach(function(a){var d=rot(a);out+='<line x1="'+cx+'" y1="'+cy+'" x2="'+(cx+s*17*d[0])+'" y2="'+(cy+s*17*d[1])+'" stroke="#333"/>';});
+  hs.forEach(function(a){var d=rot(a);out+='<circle cx="'+(cx+s*17*d[0])+'" cy="'+(cy+s*17*d[1])+'" r="5" fill="#fff" stroke="#333" stroke-width="1.5"/>';});
+  out+='<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="#444"/><text x="'+cx+'" y="'+(cy+4)+'" font-size="10" fill="#fff" text-anchor="middle">O</text>';
+  return out;
+}
+D.imf=function(){
+  var b=[['London dispersion (LDF)','all particles; grows with size/electrons'],['Dipole–dipole','polar molecules'],['Hydrogen bond','H on N, O, or F'],['Ion–dipole','ion + polar molecule']];
+  var o='<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#16202e"/></marker></defs>';
+  b.forEach(function(x,i){var X=10+i*165;o+='<rect x="'+X+'" y="40" width="155" height="86" rx="8" fill="#fff" stroke="#16202e" stroke-width="'+(1.5+i*1.2)+'"/><text x="'+(X+77)+'" y="68" font-size="13" font-weight="700" text-anchor="middle">'+(i+1)+'. '+x[0]+'</text><text x="'+(X+77)+'" y="92" font-size="11" text-anchor="middle">'+x[1]+'</text>'});
+  o+='<line x1="10" y1="150" x2="650" y2="150" stroke="#16202e" stroke-width="2" marker-end="url(#ar)"/><text x="10" y="20" font-size="13" font-weight="700">Typical strength ladder (between particles of similar size)</text><text x="330" y="172" font-size="12" text-anchor="middle">weaker  →  stronger   (box border gets thicker, too)</text>';
+  return '<h3 style="margin-top:0">IMF strength ladder</h3>'+svg(660,185,o,'Ladder of intermolecular force strength from London dispersion to ion-dipole')+'<p class="meta">Ionic and covalent bonds (not IMFs) are generally far stronger than any of these. Large molecules can make LDF the strongest net force.</p>';
+};
+D.phases=function(){
+  var o='',pos={s:[],l:[],g:[]},i,j;
+  for(i=0;i<4;i++)for(j=0;j<4;j++)pos.s.push([25+i*20,45+j*20]);
+  var lp=[[25,50],[44,46],[63,52],[82,47],[30,70],[50,68],[70,72],[88,68],[27,90],[48,88],[66,92],[84,88],[40,105],[60,108]];
+  var gp=[[20,55],[75,50],[50,80],[88,95],[30,108],[65,108],[55,55]];
+  function box(x,lab,pts,arrows){o+='<g transform="translate('+x+',0)"><rect x="5" y="30" width="110" height="95" fill="#fff" stroke="#16202e" stroke-width="2"/><text x="60" y="20" font-size="13" font-weight="700" text-anchor="middle">'+lab+'</text>';pts.forEach(function(p){o+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="7" fill="#9bb4f0" stroke="#16202e"/>';if(arrows)o+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+(p[0]+10)+'" y2="'+(p[1]-8)+'" stroke="#16202e" stroke-width="1.5"/>'});o+='</g>'}
+  box(0,'Solid',pos.s,false);box(130,'Liquid',lp,false);box(260,'Gas',gp,true);
+  o+='<text x="60" y="145" font-size="11" text-anchor="middle">fixed positions, vibrate</text><text x="190" y="145" font-size="11" text-anchor="middle">touching, slide past</text><text x="320" y="145" font-size="11" text-anchor="middle">far apart, fast, random</text>';
+  return '<h3 style="margin-top:0">Particle pictures</h3>'+svg(380,155,o,'Particle diagrams for solid, liquid and gas')+'<p class="meta">Same number of particles in each box (conservation of matter). Solid ≈ liquid in spacing; gas is far more spread out.</p>';
+};
+D.gas=function(){
+  var p1='',p2='',x,y,N=60;
+  for(x=1;x<=N;x++){var V=0.5+x*0.05;p1+=(x>1?'L':'M')+(30+(V-0.5)/3.5*160)+','+(130-(2/V)/4*110)+' '}
+  p2='M30,130 L190,25';
+  var o='<text x="110" y="15" font-size="12" font-weight="700" text-anchor="middle">P vs V (T, n fixed)</text><line x1="30" y1="130" x2="195" y2="130" stroke="#000" stroke-width="2"/><line x1="30" y1="130" x2="30" y2="20" stroke="#000" stroke-width="2"/><path d="'+p1+'" fill="none" stroke="#1f4fd8" stroke-width="3"/><text x="110" y="148" font-size="11" text-anchor="middle">V →</text><text x="12" y="80" font-size="11" transform="rotate(-90 12,80)" text-anchor="middle">P</text><text x="110" y="70" font-size="11">curve: inverse</text>';
+  o+='<g transform="translate(240,0)"><text x="110" y="15" font-size="12" font-weight="700" text-anchor="middle">V vs T in kelvin (P, n fixed)</text><line x1="30" y1="130" x2="195" y2="130" stroke="#000" stroke-width="2"/><line x1="30" y1="130" x2="30" y2="20" stroke="#000" stroke-width="2"/><path d="'+p2+'" fill="none" stroke="#1f4fd8" stroke-width="3" stroke-dasharray="1 0"/><text x="110" y="148" font-size="11" text-anchor="middle">T (K) →</text><text x="12" y="80" font-size="11" transform="rotate(-90 12,80)" text-anchor="middle">V</text><text x="95" y="110" font-size="11">straight line through origin</text></g>';
+  return '<h3 style="margin-top:0">Two graphs to know</h3>'+svg(480,155,o,'Graph of pressure versus volume as an inverse curve, and volume versus kelvin temperature as a line through the origin')+'<p class="meta">P vs 1/V is also a straight line. On a V vs °C graph the line does not pass through the origin — that is why we use kelvin.</p>';
+};
+function mb(s,col,dash,H){var d='',i,fm=0,f;for(i=0;i<=300;i+=2){f=i*i*Math.exp(-i*i/(2*s*s));if(f>fm)fm=f}
+  for(i=0;i<=300;i+=2){f=i*i*Math.exp(-i*i/(2*s*s))/fm*H;d+=(i?'L':'M')+(30+i*1.2)+','+(125-f)+' '}
+  return '<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="3" '+(dash?'stroke-dasharray="7 5"':'')+'/>';}
+D.mb=function(){
+  var o='<line x1="30" y1="125" x2="400" y2="125" stroke="#000" stroke-width="2"/><line x1="30" y1="125" x2="30" y2="8" stroke="#000" stroke-width="2"/><text x="215" y="148" font-size="11" text-anchor="middle">particle speed (or kinetic energy) →</text><text x="12" y="70" font-size="11" transform="rotate(-90 12,70)" text-anchor="middle">fraction of particles</text>';
+  o+=mb(40,'#1f4fd8',true,105)+mb(75,'#16202e',false,60);
+  o+='<text x="95" y="14" font-size="12" font-weight="700">- - -  lower T: taller, narrower, peak further left</text><text x="205" y="62" font-size="12" font-weight="700">——  higher T: lower, broader,</text><text x="219" y="77" font-size="12" font-weight="700">peak shifted right</text>';
+  return '<h3 style="margin-top:0">Maxwell–Boltzmann distribution</h3>'+svg(420,158,o,'Two Maxwell-Boltzmann curves; the higher temperature curve is lower, broader, and shifted right')+'<p class="meta">Both curves enclose the same area (same number of particles). The curve starts at zero and has a long tail on the right.</p>';
+};
+D.hydr=function(){
+  var o='<circle cx="95" cy="105" r="17" fill="#fff" stroke="#000" stroke-width="2.5"/><text x="95" y="110" font-size="13" font-weight="700" text-anchor="middle">Na⁺</text>';
+  [0,1.05,2.1,3.14,4.19,5.24].forEach(function(a){o+=water(95+Math.cos(a)*55,105+Math.sin(a)*55,a,false)});
+  o+='<circle cx="305" cy="105" r="22" fill="#e8e8e8" stroke="#000" stroke-width="2.5" stroke-dasharray="5 3"/><text x="305" y="110" font-size="13" font-weight="700" text-anchor="middle">Cl⁻</text>';
+  [0,1.05,2.1,3.14,4.19,5.24].forEach(function(a){o+=water(305+Math.cos(a)*58,105+Math.sin(a)*58,a,true)});
+  o+='<text x="95" y="20" font-size="12" text-anchor="middle" font-weight="700">cation: O end (δ−) points in</text><text x="305" y="20" font-size="12" text-anchor="middle" font-weight="700">anion: H end (δ+) points in</text>';
+  return '<h3 style="margin-top:0">NaCl dissolving: ion–dipole attractions</h3>'+svg(400,185,o,'Water molecules around a sodium ion with oxygen pointing toward it and around a chloride ion with hydrogen pointing toward it')+'<p class="meta">Dark circle with “O” = oxygen; small open circles = hydrogen. Notice the larger anion is drawn bigger and with a dashed outline.</p>';
+};
+D.chroma=function(){
+  var o='<rect x="40" y="20" width="140" height="170" fill="#fff" stroke="#000" stroke-width="2"/><line x1="40" y1="175" x2="180" y2="175" stroke="#000" stroke-width="1.5"/><text x="190" y="179" font-size="11">origin line (pencil)</text><line x1="40" y1="35" x2="180" y2="35" stroke="#000" stroke-dasharray="6 4"/><text x="190" y="39" font-size="11">solvent front (8.0 cm)</text>';
+  var sp=[[2.0,'A',65],[4.8,'B',110],[6.4,'C',155]];
+  sp.forEach(function(s){var y=175-s[0]*17.5;o+='<ellipse cx="'+s[2]+'" cy="'+y+'" rx="11" ry="7" fill="#777" stroke="#000"/><text x="'+s[2]+'" y="'+(y+3)+'" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">'+s[1]+'</text>'});
+  o+='<text x="190" y="140" font-size="11">A: 2.0 cm → R<tspan baseline-shift="sub" font-size="8">f</tspan> = 0.25</text><text x="190" y="105" font-size="11">B: 4.8 cm → R<tspan baseline-shift="sub" font-size="8">f</tspan> = 0.60</text><text x="190" y="80" font-size="11">C: 6.4 cm → R<tspan baseline-shift="sub" font-size="8">f</tspan> = 0.80</text><text x="190" y="195" font-size="11">Rf = spot distance ÷ front distance</text>';
+  return '<h3 style="margin-top:0">Paper chromatogram</h3>'+svg(500,205,o,'Paper chromatogram with three labeled spots A B C with Rf values 0.25 0.60 0.80')+'<p class="meta">C travelled farthest: it is attracted most (relatively) to the mobile phase and least to the stationary phase.</p>';
+};
+D.em=function(){
+  var seg=[['Radio','> 1 m',''],['Microwave','1 mm–1 m','rotation'],['Infrared','700 nm–1 mm','vibration'],['Visible','400–700 nm','electronic'],['Ultraviolet','10–400 nm','electronic'],['X-ray','0.01–10 nm',''],['Gamma','< 0.01 nm','']];
+  var o='<defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#16202e"/></marker></defs>';
+  seg.forEach(function(s,i){var X=10+i*92;o+='<rect x="'+X+'" y="30" width="90" height="60" fill="'+(i%2?'#dfe6f7':'#fff')+'" stroke="#16202e" stroke-width="2"'+(i===3?' stroke-dasharray="0"':'')+'/><text x="'+(X+45)+'" y="55" font-size="12" font-weight="700" text-anchor="middle">'+s[0]+'</text><text x="'+(X+45)+'" y="75" font-size="10" text-anchor="middle">'+s[1]+'</text>';if(s[2])o+='<text x="'+(X+45)+'" y="108" font-size="11" text-anchor="middle" font-style="italic">'+s[2]+'</text>'});
+  o+='<text x="10" y="20" font-size="12" font-weight="700">LONG wavelength · LOW frequency · LOW energy</text><text x="654" y="20" font-size="12" font-weight="700" text-anchor="end">SHORT wavelength · HIGH frequency · HIGH energy</text><line x1="10" y1="130" x2="654" y2="130" stroke="#16202e" stroke-width="2" marker-end="url(#ar2)"/><text x="332" y="150" font-size="11" text-anchor="middle">italic = type of transition (CED 3.11): microwave → rotation, IR → vibration, UV/visible → electronic</text>';
+  return '<h3 style="margin-top:0">The electromagnetic spectrum</h3>'+svg(664,160,o,'Electromagnetic spectrum from radio waves to gamma rays with energy increasing left to right')+'<p class="meta">Wavelength ranges are approximate.</p>';
+};
+D.beer=function(){
+  var o='<line x1="50" y1="140" x2="290" y2="140" stroke="#000" stroke-width="2"/><line x1="50" y1="140" x2="50" y2="15" stroke="#000" stroke-width="2"/><text x="170" y="165" font-size="11" text-anchor="middle">concentration c (mol/L) →</text><text x="14" y="80" font-size="11" transform="rotate(-90 14,80)" text-anchor="middle">absorbance A</text>';
+  var pts=[[0.01,0.15],[0.02,0.31],[0.03,0.44],[0.04,0.61],[0.05,0.75]];
+  o+='<line x1="50" y1="140" x2="260" y2="20" stroke="#1f4fd8" stroke-width="2.5"/>';
+  pts.forEach(function(p){o+='<circle cx="'+(50+p[0]*4000)+'" cy="'+(140-p[1]*160)+'" r="4.5" fill="#000"/>'});
+  o+='<line x1="50" y1="'+(140-0.54*160)+'" x2="'+(50+0.036*4000)+'" y2="'+(140-0.54*160)+'" stroke="#a1122b" stroke-dasharray="5 4" stroke-width="2"/><line x1="'+(50+0.036*4000)+'" y1="'+(140-0.54*160)+'" x2="'+(50+0.036*4000)+'" y2="140" stroke="#a1122b" stroke-dasharray="5 4" stroke-width="2"/><text x="56" y="'+(140-0.54*160-5)+'" font-size="11">unknown: A = 0.54</text><text x="'+(50+0.036*4000-30)+'" y="155" font-size="11">c ≈ 0.036</text>';
+  return '<h3 style="margin-top:0">Calibration (standard) curve</h3>'+svg(320,175,o,'Straight line calibration curve of absorbance versus concentration with unknown read from the line')+'<p class="meta">Slope = εb. Read an unknown’s concentration from its absorbance — in this example A = 0.54 gives c ≈ 0.036 mol/L.</p>';
+};
+})(window.DIAGRAMS);
+
+TOPIC({id:'3.1',title:'Intermolecular & Interparticle Forces',
+obj:'explain how molecular structure (size, polarity, H on N/O/F) sets the type and relative strength of London dispersion, dipole–dipole, hydrogen-bond and ion–dipole forces — for one substance or a mixture of two.',
+summary:`<p><b>Intermolecular forces (IMFs)</b> are attractions <i>between</i> separate particles. They are all Coulombic (opposite partial or full charges attract) and much weaker than the covalent bonds <i>inside</i> a molecule.</p>
+<ul>
+<li><b>London dispersion forces (LDF):</b> from temporary, fluctuating dipoles. Present in <b>every</b> substance. Stronger with more electrons / larger, more polarizable electron clouds and with more surface contact (long chains beat compact, branched shapes). For big molecules LDF is often the biggest net force.</li>
+<li><b>Dipole–dipole:</b> between <b>polar</b> molecules (permanent dipoles). It adds on top of LDF, so a polar molecule usually has stronger attractions than a nonpolar molecule of similar size.</li>
+<li><b>Hydrogen bonding:</b> a strong special case of dipole–dipole. It needs an <b>H bonded to N, O or F</b>, attracted to a lone pair on N, O or F of a neighboring molecule (or a different part of a big molecule).</li>
+<li><b>Ion–dipole:</b> between an ion and a polar molecule (e.g., Na<sup>+</sup> and H<sub>2</sub>O). Usually stronger than dipole–dipole.</li>
+</ul>
+<p><b>Coulomb’s law:</b> the bigger the charges and the closer they are, the stronger the attraction. Strength matters for boiling point, vapor pressure, and solubility.</p>
+<p><b>Recipe for comparing substances:</b> (1) Name every IMF type each substance has. (2) If types differ, stronger type usually wins — unless one molecule is much bigger. (3) If types are the same, compare size/electrons (LDF) and shape.</p>`,
+eqs:[{f:'F ∝ (q<sub>1</sub>q<sub>2</sub>) / r<sup>2</sup>',n:'Coulomb’s law — more charge or less distance = stronger attraction (the AP sheet defines F, q, r)'}],
+traps:['<b>Boiling breaks IMFs, not covalent bonds.</b> When H<sub>2</sub>O boils, the O–H bonds stay intact.','<b>Polar bonds ≠ polar molecule.</b> CO<sub>2</sub> and CCl<sub>4</sub> have polar bonds but symmetric shapes, so no net dipole.','<b>H bond only if H is on N, O or F.</b> The H in CH<sub>4</sub> or in CH<sub>3</sub>Cl does not count. The H in CH<sub>3</sub>–O–CH<sub>3</sub> is on carbon, so that molecule can’t H-bond with itself.','<b>Don’t say “LDF = van der Waals forces”.</b> The CED says these are not synonyms.','<b>LDF is in everything</b> — including polar and H-bonding substances. Never write “only dipole–dipole”.'],
+diagram:'imf',
+levels:[[
+Q('Which type of intermolecular force is present in <b>every</b> substance?',['London dispersion forces','Hydrogen bonding','Dipole–dipole forces','Ion–dipole forces'],'Every particle has an electron cloud that can fluctuate, so LDF is universal. The other types need special features (polarity, H on N/O/F, or ions).',['Think about a noble gas like helium — it has no polarity and no bonds.','Which force does helium still experience?']),
+Q('A hydrogen bond requires a hydrogen atom covalently bonded to…',['N, O, or F','C or S','Cl or Br','any atom more electronegative than H'],'Only the small, highly electronegative atoms N, O and F make the H–X bond polar enough for a hydrogen bond. Cl and Br are too big; C–H is nearly nonpolar.',['Remember the three-letter “NOF” group.']),
+Q('London dispersion forces are caused by…',['temporary, fluctuating dipoles from uneven electron distribution','permanent charges on ions','sharing of electrons between atoms','an H atom bonded to N, O, or F'],'Electron clouds constantly shift, creating momentary dipoles that induce dipoles in neighbors. Permanent charges (ion forces) and sharing of electrons (covalent bonds) are different things.',['The word “dispersion” hints at charge being unevenly spread for a moment.']),
+Q('Which intermolecular force attracts a Na<sup>+</sup> ion to a water molecule?',['Ion–dipole','Dipole–dipole','London dispersion only','Hydrogen bonding'],'An ion (full charge) attracting a polar molecule (partial charge) is ion–dipole. Water’s δ− oxygen points toward Na<sup>+</sup>.',['Count the charge types: one particle has a full charge, the other a partial charge.'])
+],[
+Q('Which of these pure substances has molecules that can hydrogen-bond with <i>each other</i>?',['CH<sub>3</sub>NH<sub>2</sub>','CH<sub>3</sub>F','HCl','H<sub>2</sub>S'],'CH<sub>3</sub>NH<sub>2</sub> has N–H bonds (H on N) and a lone pair on N. CH<sub>3</sub>F has no H on F, and HCl and H<sub>2</sub>S don’t involve N, O or F.',['A hydrogen bond needs <i>both</i> an H on N/O/F <i>and</i> a lone pair on N/O/F.','Check each formula: where is each hydrogen attached?']),
+Q('Which noble gas has the <b>highest</b> boiling point?',['Xe','Ne','Ar','Kr'],'All four are nonpolar and have only LDF. Xe has the most electrons and the largest, most polarizable cloud, so its LDF is strongest.',['All four are the same type of particle — only size differs.','More electrons means a bigger, floppier cloud.']),
+Q('Which molecule has permanent dipole–dipole forces <i>in addition to</i> LDF?',['SO<sub>2</sub> (bent)','CO<sub>2</sub> (linear)','CCl<sub>4</sub> (tetrahedral)','CH<sub>4</sub> (tetrahedral)'],'SO<sub>2</sub> is bent, so its bond dipoles don’t cancel. CO<sub>2</sub>, CCl<sub>4</sub> and CH<sub>4</sub> are symmetric, so their bond dipoles cancel and the molecules are nonpolar.',['Sketch the shape: do the bond dipoles cancel?','Symmetric molecules are nonpolar.']),
+Q('Pentane (CH<sub>3</sub>CH<sub>2</sub>CH<sub>2</sub>CH<sub>2</sub>CH<sub>3</sub>) boils at 36 °C and its isomer 2,2-dimethylpropane boils at 9 °C. Which is the best reason?',['Straighter pentane molecules have more surface contact, so stronger LDF.','Pentane is polar and the other is not.','Pentane has stronger covalent bonds.','Pentane can form hydrogen bonds.'],'Same formula, same number of electrons, but pentane’s long shape allows more contact between neighboring molecules than the compact, nearly spherical isomer. More contact = stronger total LDF.',['Same formula → same electrons. So what differs?','Think shape: a long chain vs a compact ball.'])
+],[
+Q('When liquid water boils at 1 atm, which attractions are overcome?',['Intermolecular attractions between H<sub>2</sub>O molecules (mainly hydrogen bonds)','The O–H covalent bonds within each molecule','Ionic bonds between H<sup>+</sup> and OH<sup>−</sup>','Metallic bonds between O atoms'],'Boiling is a physical change: molecules separate but remain H<sub>2</sub>O. Breaking O–H bonds would be a chemical change, producing H<sub>2</sub> and O<sub>2</sub> or similar.',['Is boiling a physical or chemical change?','After boiling, what is the vapor made of?','The particles in steam are still H<sub>2</sub>O.']),
+Q('Butane (C<sub>4</sub>H<sub>10</sub>, 58 g/mol) boils at −1 °C; acetone (CH<sub>3</sub>COCH<sub>3</sub>, 58 g/mol) boils at 56 °C. Which is the best explanation?',['Acetone is polar, so it has dipole–dipole forces in addition to LDF of similar strength.','Acetone has a larger molar mass.','Acetone molecules hydrogen-bond with each other.','Butane has stronger LDF than acetone.'],'Similar molar mass means similar LDF. The extra attraction comes from acetone’s permanent dipole (C=O). Acetone has no H on O/N/F, so it cannot hydrogen-bond with itself.',['The molar masses are equal — so what kind of force differs?','Look at the structure of acetone: any O–H or N–H?','C=O is a polar bond in an asymmetric molecule (the dipoles do not cancel).']),
+Q('HF boils at 19.5 °C but HCl boils at −85 °C, even though HCl has more electrons. The best explanation is that…',['HF forms hydrogen bonds, which outweigh HCl’s stronger LDF.','HF has stronger covalent bonds than HCl.','HF has stronger LDF than HCl.','HCl is nonpolar.'],'Both are polar, but HF’s H is on F, which allows hydrogen bonding. That outweighs the extra LDF in the larger HCl molecule. (Bond strength within the molecule isn’t what matters for boiling.)',['Which of the two has an H on N, O or F?','Compare force <i>types</i> before comparing size.']),
+Q('Ethanol (CH<sub>3</sub>CH<sub>2</sub>OH) and dimethyl ether (CH<sub>3</sub>OCH<sub>3</sub>) are isomers. Ethanol boils at 78 °C; dimethyl ether at −24 °C. Which statement best accounts for the difference?',['Ethanol has an O–H bond, so its molecules hydrogen-bond with each other; ether has no H on O.','Ethanol has more electrons.','Ether is nonpolar and ethanol is polar.','Ethanol has stronger covalent bonds.'],'Isomers have the same number of electrons (similar LDF). Both are polar, but only ethanol has an H on O. Its hydrogen bonds raise the boiling point.',['Isomers share a formula, so LDF is similar. What else differs?','Draw both structures. Where is each oxygen’s hydrogen, if any?'])
+]]});
+
+TOPIC({id:'3.2',title:'Properties of Solids',
+obj:'link a solid’s properties (melting point, hardness, conductivity, brittleness, malleability) to the particles and forces holding it together: ionic, covalent network, molecular, and metallic (including alloys).',
+summary:`<p>Strong interactions → high melting/boiling point and low vapor pressure. For <b>boiling</b>, the interactions are completely overcome, so bp and vapor pressure track IMF strength directly; melting points follow less strictly.</p>
+<table><tr><th>Type</th><th>Particles</th><th>Held by</th><th>Melting point</th><th>Conducts?</th><th>Other</th><th>Examples</th></tr>
+<tr><td><b>Ionic</b></td><td>cations + anions</td><td>ionic bonds (Coulomb)</td><td>high</td><td>no as solid; <b>yes molten or dissolved</b> (ions can move)</td><td>hard but <b>brittle</b></td><td>NaCl, MgO</td></tr>
+<tr><td><b>Covalent network</b></td><td>atoms</td><td>covalent bonds throughout</td><td>very high</td><td>no (graphite is an exception)</td><td>very hard (diamond); graphite soft — layers slide</td><td>diamond, SiO<sub>2</sub>, SiC</td></tr>
+<tr><td><b>Molecular</b></td><td>molecules</td><td>weak IMFs</td><td>low</td><td>no</td><td>soft, often volatile</td><td>I<sub>2</sub>, CO<sub>2</sub>, sugar</td></tr>
+<tr><td><b>Metallic</b></td><td>metal cations in “sea” of electrons</td><td>metallic bonding</td><td>varies (often high)</td><td><b>yes</b>, heat too</td><td>malleable, ductile</td><td>Cu, Fe, alloys</td></tr></table>
+<p><b>Ionic strength:</b> by Coulomb’s law, higher charges and smaller ions give stronger bonding, so a higher melting point (MgO &gt; NaCl).</p>
+<p><b>Alloys:</b> <i>interstitial</i> alloys (small atoms in the gaps, e.g., steel) are harder and less malleable; substitutional alloys swap in similar-size atoms. Alloys still have mobile electrons, so they still conduct.</p>`,
+eqs:[],
+traps:['<b>Melting a network solid breaks covalent bonds</b> (that’s why the melting point is huge). Melting a molecular solid only overcomes IMFs.','<b>SiO<sub>2</sub> is a network solid; CO<sub>2</sub> is molecular.</b> Same group of the periodic table, totally different properties.','<b>Ionic solids don’t conduct as solids</b> — ions are locked in place. They conduct when molten or dissolved.','<b>Brittle ≠ weak.</b> Ionic solids shatter because a shifted layer puts like charges next to each other, and they repel.','<b>Metals are malleable</b> because the electron sea keeps bonding while cations slide — not because bonds are weak.'],
+diagram:null,
+levels:[[
+Q('An ionic solid conducts electricity when it is…',['molten or dissolved in water','a solid crystal','powdered','cooled to low temperature'],'Conduction needs mobile charge carriers. In the solid, ions are fixed in the lattice; melting or dissolving frees them.',['What carries charge in an ionic compound?','When can those particles move?']),
+Q('Which of these is a covalent network solid?',['SiO<sub>2</sub>','CO<sub>2</sub>','I<sub>2</sub>','NaCl'],'SiO<sub>2</sub> (quartz) is a 3-D network of Si–O covalent bonds. CO<sub>2</sub> and I<sub>2</sub> are molecular; NaCl is ionic.',['Network solids have no separate molecules — one giant structure.']),
+Q('Metals conduct electricity well mainly because…',['their valence electrons are delocalized and mobile','they contain ions that are free to move','their atoms share electrons in fixed bonds','they have strong hydrogen bonds'],'In metallic bonding, valence electrons are shared across many cations (“sea of electrons”) and can move under an electric field.',['Which particle actually carries the current in a metal wire?']),
+Q('Molecular solids usually have low melting points because…',['only weak intermolecular forces must be overcome','covalent bonds between atoms break easily','they contain delocalized electrons','their ions are small'],'Melting a molecular solid separates whole molecules from each other (weak IMFs); the covalent bonds inside molecules stay intact.',['Does melting break bonds inside molecules, or attractions between them?'])
+],[
+Q('A white crystalline solid melts at 801 °C. It does not conduct as a solid but conducts when molten. It is most likely…',['an ionic solid','a metallic solid','a molecular solid','a covalent network solid'],'High melting point plus conducting only when molten points to an ionic compound (NaCl melts at 801 °C). Metals conduct as solids; molecular solids melt low; network solids do not conduct when molten.',['Which types conduct as a solid? Rule those out.','What makes a high mp and conduction only when liquid?']),
+Q('Which ionic solid should have the <b>highest</b> melting point?',['MgO','NaCl','KBr','CsI'],'Melting point rises with ionic charge and falls with ionic radius (Coulomb’s law). Mg<sup>2+</sup> and O<sup>2−</sup> have double the charges of the others and are small.',['Compare the charges on the ions first.','Charges of 2+ and 2− give a factor of 4 in q<sub>1</sub>q<sub>2</sub> compared with 1+ and 1−.']),
+Q('Silicon dioxide (SiO<sub>2</sub>) melts at about 1700 °C, while solid CO<sub>2</sub> sublimes at −78 °C. The best explanation is that…',['SiO<sub>2</sub> is a covalent network solid, while CO<sub>2</sub> is molecular with weak LDF.','CO<sub>2</sub> has stronger covalent bonds than SiO<sub>2</sub>.','SiO<sub>2</sub> is ionic and CO<sub>2</sub> is metallic.','CO<sub>2</sub> molecules hydrogen-bond strongly.'],'To melt SiO<sub>2</sub> you must break covalent bonds throughout the network. To sublimate CO<sub>2</sub> you only separate individual molecules held by weak LDF.',['What kind of solid is each one?','What gets overcome when each melts or sublimes?']),
+Q('Copper can be hammered into sheets without shattering because…',['the metal cations can slide past each other while the electron sea keeps them bonded','copper has weak covalent bonds','copper forms a rigid network of fixed bonds','copper ions repel each other strongly'],'In metallic bonding the electrons are delocalized, so shifted layers are still held together. In ionic crystals a shifted layer puts like charges together and the crystal cleaves.',['What is different about a shifted layer in a metal vs an ionic crystal?'])
+],[
+Q('Four solids were tested:<table><tr><th>Solid</th><th>Melting point (°C)</th><th>Conducts as solid?</th><th>Conducts when molten?</th></tr><tr><td>W</td><td>1700</td><td>no</td><td>no</td></tr><tr><td>X</td><td>800</td><td>no</td><td>yes</td></tr><tr><td>Y</td><td>1085</td><td>yes</td><td>yes</td></tr><tr><td>Z</td><td>114</td><td>no</td><td>no</td></tr></table>Which solid is most likely molecular?',['Z','W','X','Y'],'Low melting point plus no conduction in any state means neutral molecules held by weak IMFs. W is a network solid (very high mp, nonconducting), X is ionic, Y is a metal.',['Low melting point narrows it down a lot.','Molecular substances have no mobile ions or electrons.','Compare Z with the others one at a time.']),
+Q('Which statement correctly explains why an ionic crystal is <b>brittle</b>?',['Shifting a layer lines up like charges, so repulsion cleaves the crystal.','Ionic bonds are weaker than covalent bonds.','The ions are free to move through the crystal.','Delocalized electrons are pulled out of the lattice.'],'Ionic crystals are strong (high mp) but they break along planes: slide a layer by one ion and + faces + and − faces −. The repulsion splits the crystal.',['“Brittle” is about what happens when layers shift.','What is next to what after the shift?']),
+Q('Diamond and graphite are both pure carbon network solids, yet diamond is extremely hard while graphite is soft. Which explanation fits the particle-level model?',['In graphite, 2-D covalent layers are held to each other by weak forces and can slide; diamond is a rigid 3-D network.','Graphite has ionic bonds between layers.','Diamond has delocalized electrons and graphite does not.','Graphite is a molecular solid with H<sub>2</sub>O molecules between layers.'],'Within each graphite layer the bonds are covalent and strong; the layers are held together only by weak forces, so they slide. In diamond every atom is locked in a 3-D covalent network.',['Both are carbon — so it’s structure, not composition.','Think “layers” versus “3-D network.”']),
+Q('Steel (iron with a little carbon) is harder and less malleable than pure iron. Which statement is best?',['Small carbon atoms sit in the gaps between iron atoms, disrupting layers sliding past each other, while mobile electrons remain.','Steel is an ionic compound of iron and carbon.','Carbon atoms form covalent bonds that replace the metallic bonding completely.','Carbon removes the delocalized electrons from iron.'],'This is an interstitial alloy: small atoms occupy gaps, making the lattice more rigid. Alloys still have a sea of mobile electrons, so they conduct.',['Where in the lattice do the carbon atoms go?','What happens to layer sliding if the gaps are filled?'])
+]]});
+
+TOPIC({id:'3.3',title:'Solids, Liquids & Gases',
+obj:'use particle-level models to represent and compare solids (crystalline vs amorphous), liquids and gases — spacing, motion, order, volume and shape.',
+summary:`<table><tr><th></th><th>Solid</th><th>Liquid</th><th>Gas</th></tr>
+<tr><td><b>Spacing</b></td><td>touching</td><td>touching (similar to solid)</td><td>very far apart</td></tr>
+<tr><td><b>Motion</b></td><td>vibrate in place; no overall translation</td><td>continuously moving and colliding, sliding past each other</td><td>fast, random, long straight paths between collisions</td></tr>
+<tr><td><b>Order</b></td><td>crystalline (regular 3-D pattern) or amorphous (irregular)</td><td>disordered</td><td>disordered</td></tr>
+<tr><td><b>Volume / shape</b></td><td>fixed / fixed</td><td>fixed / takes container’s shape</td><td>fills container / fills container</td></tr>
+<tr><td><b>Compressible?</b></td><td>almost no</td><td>almost no</td><td>yes, easily</td></tr></table>
+<p><b>Molar volumes:</b> solids and liquids of the same substance have <i>similar</i> molar volumes (particles are in contact in both). A gas has a molar volume about 1000× larger — most of a gas is empty space.</p>
+<p><b>How IMFs fit:</b> stronger IMFs hold particles together more tightly (higher melting/boiling points). Raising temperature gives particles more kinetic energy to overcome them.</p>
+<p><b>Drawing particle diagrams:</b> same number of particles in each phase; keep the particle identical (a water molecule is H<sub>2</sub>O in all three phases); show spacing and motion arrows consistent with the phase.</p>
+<div class="note">Phase diagrams are <b>not</b> assessed on the AP exam (CED exclusion), so don’t spend study time on them.</div>`,
+eqs:[],
+traps:['<b>Particles don’t change when a phase changes.</b> Bubbles in boiling water are H<sub>2</sub>O(g), not H<sub>2</sub> and O<sub>2</sub>.','<b>Don’t draw particles getting bigger</b> when heated — the spacing and speed change, not the particle size.','<b>Liquids are not “loose.”</b> Liquid particles are touching; that’s why liquids barely compress.','<b>Conserve particles</b> in diagrams: the number must match before and after a phase change.','<b>Solid does not mean “no motion”</b> — particles vibrate, but they don’t translate past each other.'],
+diagram:'phases',
+levels:[[
+Q('In which phase are particles <b>farthest apart</b> on average?',['Gas','Liquid','Crystalline solid','Amorphous solid'],'Gas particles have little attraction and fill the container; the average spacing is large compared with their size.',['Which phase is easy to compress?']),
+Q('Which phase has particles that vibrate in fixed positions without moving past each other?',['Solid','Liquid','Gas','Both liquid and gas'],'In a solid, particles are locked in place (vibrating only). In liquids and gases, particles translate.',['Which phase has a definite shape?']),
+Q('An <b>amorphous</b> solid differs from a crystalline solid because its particles…',['do not have a regular, repeating 3-D arrangement','move freely past one another','are far apart','are all identical ions'],'Glass is a typical amorphous solid: particles are close and fixed, but without long-range order.',['“Amorphous” literally means “without shape/form.”']),
+Q('Which statement is true of a <b>gas</b>?',['It has no definite volume or shape.','It has a definite volume but no definite shape.','It has a definite shape but no definite volume.','Its particles are in a fixed lattice.'],'Gas particles are in constant motion with minimal attraction, so a gas expands to fill whatever container it’s in.',['Think about what a gas does when you open a valve.'])
+],[
+Q('Gases are easily compressed because…',['there are large gaps between gas particles','gas particles are very small and light','gas particles repel each other strongly','gas particles are stuck in place'],'Compression just squeezes particles closer together by using up the empty space. In liquids and solids the particles already touch.',['What does a gas mostly consist of, by volume?']),
+Q('The molar volumes of solid and liquid forms of a substance are usually similar because…',['particles are in close contact in both phases','both phases have no IMFs','particles move equally fast in both','both phases are compressible'],'The volume is set by how closely particles pack. In both phases they are touching.',['What does the spacing look like in each?']),
+Q('A flask holds 10 liquid water molecules. After the water evaporates completely in a sealed flask, a correct particle diagram shows…',['10 intact H<sub>2</sub>O molecules, far apart and moving fast','10 H<sub>2</sub> and 10 O atoms','10 H<sub>2</sub>O molecules, still touching','20 H<sub>2</sub>O molecules spread out'],'Evaporation is physical. The number of molecules (conservation of mass) and their identity are unchanged; only spacing and motion change.',['Is evaporation a physical or chemical change?','Count particles before and after.']),
+Q('The bubbles that rise through boiling water contain…',['H<sub>2</sub>O(g)','H<sub>2</sub> and O<sub>2</sub> gases','air only','H<sup>+</sup> and OH<sup>−</sup> ions'],'Boiling turns liquid water into water vapor inside the liquid. The O–H bonds are not broken.',['What is it that is “boiling”?'])
+],[
+Q('The molar volume of liquid water is about 18 mL/mol; for water vapor at 25 °C and 1 atm it is about 24.5 L/mol. The gas’s molar volume is therefore about…',['10<sup>3</sup> times larger','10 times larger','10<sup>6</sup> times larger','the same'],'24.5 L ÷ 0.018 L ≈ 1.4 × 10³, so about a thousand times larger — evidence that gas particles are far apart compared with liquid particles.',['Convert mL to L first.','Divide the two molar volumes.','0.018 L goes into 24.5 L about how many times?']),
+Q('A fixed amount of gas in a <b>rigid</b> container is heated. At the particle level, which change occurs?',['Particles move faster and collide with the walls more often and harder; the average spacing is unchanged.','Particles expand and fill more space.','The average spacing between particles increases.','The number of particles increases.'],'The volume is fixed, so the average spacing stays the same. Higher temperature means higher average KE, so collisions are more frequent and more forceful, raising pressure.',['What stays fixed in a rigid container?','What does temperature change at the particle level?']),
+Q('Liquid water takes the shape of its container but keeps a constant volume. Which particle-level reason is best?',['Particles stay in contact because of IMFs, but can slide past one another.','Particles are held in a rigid lattice.','Particles are far apart and move randomly.','Covalent bonds between molecules form and break constantly.'],'IMFs keep liquid particles close (fixed volume); because they are not locked in place, they flow to fit any container.',['What two properties of the particles explain “fixed volume” and “no fixed shape”?']),
+Q('The molar volume of ice (about 19.7 mL/mol) is slightly larger than that of liquid water (about 18 mL/mol). Which statement best fits the model?',['In both phases the particles are in contact, so the volumes are similar; ice’s hydrogen-bond network is a bit more open.','Ice particles are much farther apart than liquid particles.','Liquid water has no IMFs, so its volume is smaller.','The two volumes should be very different because one is solid.'],'Solids and liquids have similar molar volumes. Water is a famous special case where the H-bonded crystal is a bit more open, so ice floats.',['Compare the numbers — are they close?','What is special about water’s IMFs?'])
+]]});
+
+TOPIC({id:'3.4',title:'Ideal Gas Law',
+obj:'relate P, V, T and n with PV = nRT, work with mixtures (Dalton’s law, mole fractions), and read graphs of gas behavior.',
+summary:`<p>The <b>ideal gas law</b> ties four measurable properties together: <b>PV = nRT</b>. Use kelvin for T, and pick R in units that match your pressure and volume.</p>
+<ul>
+<li><b>Direct/inverse relationships</b> (hold the others constant): P ∝ 1/V (Boyle); V ∝ T (Charles); P ∝ T (Gay-Lussac); V ∝ n (Avogadro).</li>
+<li><b>Combined gas law</b> for a fixed amount of gas: P<sub>1</sub>V<sub>1</sub>/T<sub>1</sub> = P<sub>2</sub>V<sub>2</sub>/T<sub>2</sub> (on the AP sheet).</li>
+<li><b>Density and molar mass:</b> n = m/M and D = m/V, so M = DRT/P.</li>
+<li><b>Mixtures (Dalton):</b> each gas acts as if alone. P<sub>total</sub> = P<sub>A</sub> + P<sub>B</sub> + …, and P<sub>A</sub> = X<sub>A</sub>·P<sub>total</sub> with X<sub>A</sub> = mol A ÷ total mol.</li>
+<li><b>STP</b> on the AP sheet is 273.15 K and 1.0 atm, where an ideal gas has a molar volume of about 22.4 L/mol.</li>
+</ul>
+<p><b>Strategy:</b> list the knowns with units → convert T to K → rearrange symbolically → plug in → check units and reasonableness (does the sign of the change make sense?).</p>`,
+eqs:[{f:'PV = nRT',n:'ideal gas law — R = 0.08206 L·atm·mol⁻¹·K⁻¹ = 8.314 J·mol⁻¹·K⁻¹'},{f:'P<sub>1</sub>V<sub>1</sub>/T<sub>1</sub> = P<sub>2</sub>V<sub>2</sub>/T<sub>2</sub>',n:'fixed n; T in kelvin'},{f:'P<sub>A</sub> = P<sub>total</sub> × X<sub>A</sub> &nbsp;;&nbsp; P<sub>total</sub> = P<sub>A</sub> + P<sub>B</sub> + …',n:'Dalton’s law with mole fraction X<sub>A</sub> = mol A / total mol'},{f:'n = m/M &nbsp;;&nbsp; D = m/V',n:'moles and density — combine to get M = DRT/P'}],
+traps:['<b>Using °C</b> instead of K. “Doubling the temperature” from 20 °C to 40 °C is only a 7% increase in kelvin.','<b>Unit mismatch.</b> R = 0.08206 needs atm and L. If you have kPa, torr, or mL, convert first.','<b>Mole fraction ≠ mass fraction.</b> Partial pressure uses <i>moles</i>.','<b>Adding a gas to a mixture</b> doesn’t change the other gases’ partial pressures (at the same V and T).','<b>Gas density depends on molar mass</b> (D = PM/RT) — a heavier gas at the same T and P is denser.'],
+diagram:'gas',
+levels:[[
+Q('The ideal gas law is…',['PV = nRT','P/V = nRT','PT = nRV','P = nRTV'],'Pressure × volume = moles × gas constant × temperature.',['Four variables and a constant; the pressure and volume sit together on one side.']),
+Q('In gas-law calculations the temperature must be in…',['kelvin','degrees Celsius','degrees Fahrenheit','joules'],'Gas volume and pressure are proportional to the <i>absolute</i> temperature; K = °C + 273.15.',['Which scale has a true zero?']),
+Q('According to Dalton’s law, the total pressure of a gas mixture equals…',['the sum of the partial pressures of each gas','the largest partial pressure','the average of the partial pressures','the product of the partial pressures'],'Each gas in an ideal mixture acts independently; the total is the sum.',['“Partial” pressures are pieces of a whole.']),
+Q('Two ideal gases at the same T and P occupy equal volumes. They must contain equal…',['numbers of moles (particles)','masses','molar masses','densities'],'This is Avogadro’s law: from PV = nRT, V/n = RT/P is the same for both.',['Rearrange PV = nRT to isolate n.'])
+],[
+Q('How many moles of ideal gas are in a 4.10 L container at 1.50 atm and 300 K? (R = 0.0821 L·atm/mol·K)',['0.250 mol','4.00 mol','2.77 mol','0.499 mol'],'n = PV/RT = (1.50 × 4.10)/(0.0821 × 300) = 6.15/24.63 = 0.250 mol. The 4.00 comes from inverting the ratio; 2.77 is what you get by using 27 °C instead of 300 K.',['Solve PV = nRT for n.','Use T = 300 K (already in kelvin).','n = (1.50 × 4.10) ÷ (0.0821 × 300).']),
+Q('A sealed rigid container of gas is at 1.20 atm and 27 °C. What is the pressure at 127 °C?',['1.60 atm','5.64 atm','1.27 atm','0.90 atm'],'Rigid means V and n fixed, so P ∝ T(K). P<sub>2</sub> = 1.20 × (400.15/300.15) = 1.60 atm. 5.64 comes from using °C; 0.90 inverts the ratio.',['What is constant? So what is P proportional to?','Convert both temperatures to kelvin first.','Ratio of temperatures is 400/300 = 4/3.']),
+Q('A 2.0 mol sample of N<sub>2</sub> is mixed with 1.0 mol O<sub>2</sub> and 1.0 mol Ar. The total pressure is 2.40 atm. What is the partial pressure of N<sub>2</sub>?',['1.20 atm','0.60 atm','2.40 atm','0.50 atm'],'X(N<sub>2</sub>) = 2.0/4.0 = 0.50, so P(N<sub>2</sub>) = 0.50 × 2.40 = 1.20 atm.',['First find the mole fraction of N<sub>2</sub>.','P(A) = X(A) × P(total).']),
+Q('At the same temperature and pressure, which gas has the greatest density?',['CO<sub>2</sub> (44 g/mol)','N<sub>2</sub> (28 g/mol)','Ne (20 g/mol)','He (4 g/mol)'],'From D = PM/RT, at fixed P and T density is proportional to molar mass.',['Write D in terms of M using PV = nRT and n = m/M.','What stays constant across the choices?'])
+],[
+Q('For a fixed amount of ideal gas at constant temperature, which plot is a <b>straight line</b>?',['P vs 1/V','P vs V','V vs P','P vs T in °C (no kelvin conversion)'],'PV = constant (Boyle), so P = constant × (1/V): a line through the origin when P is plotted against 1/V. P vs V is a hyperbola.',['PV = k. Solve for P.','Which axis has to be 1/V to make P = k·(something) linear?']),
+Q('A 1.76 g sample of an unknown gas occupies 0.985 L at 1.00 atm and 300 K. Which molar mass is closest? (R = 0.0821 L·atm/mol·K)',['44 g/mol','28 g/mol','88 g/mol','22 g/mol'],'n = PV/RT = (1.00 × 0.985)/(0.0821 × 300) = 0.0400 mol. M = m/n = 1.76/0.0400 = 44 g/mol (consistent with CO<sub>2</sub>).',['Find the moles first.','n = 0.985 ÷ 24.6.','Then molar mass = grams ÷ moles.']),
+Q('A rigid flask holds 0.50 mol He and 1.50 mol Ne at 2.00 atm and 25 °C. Then 1.00 mol Ar is added at the same temperature. What is the partial pressure of He now?',['0.50 atm','0.33 atm','0.75 atm','1.00 atm'],'Initially P(He) = (0.50/2.00)(2.00) = 0.50 atm. At the same V and T, adding Ar does not change He’s partial pressure — each gas behaves independently; only the total rises to 3.00 atm.',['What is the He partial pressure <i>before</i> adding Ar?','Does an ideal gas “notice” other gases?']),
+Q('A flexible balloon holds 2.00 L of air at 25 °C. It is cooled to −18 °C at constant pressure. What is the new volume?',['1.71 L','2.34 L','1.00 L','0.72 L'],'V<sub>2</sub> = V<sub>1</sub>(T<sub>2</sub>/T<sub>1</sub>) = 2.00 × (255.15/298.15) = 1.71 L. 2.34 L inverts the ratio; negative Celsius values can’t be used directly.',['Constant P and n: which law applies?','Convert both temperatures to K: 298.15 and 255.15.','V<sub>2</sub> = V<sub>1</sub> × T<sub>2</sub>/T<sub>1</sub>.'])
+]],
+guided:[
+{id:'3.4-g1',title:'Pressure of gas in a tank',intro:'<p>A 5.00 L rigid tank holds 0.400 mol of an ideal gas at 27 °C. Find the pressure in atm and then in torr. Use R = 0.08206 L·atm/(mol·K).</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Convert the temperature to kelvin.',ans:300.15,tol:0.01,unit:'K',show:'300.15 K',fb:'K = °C + 273.15 = 27 + 273.15 = 300.15 K.',miss:'Add 273.15 to the Celsius temperature.',hint:'27 + 273.15'},
+{type:'mc',p:'<b>Step 2.</b> Pick the correct rearrangement of PV = nRT to find P.',c:['P = nRT / V','P = V / nRT','P = nV / RT','P = RT / nV'],miss:'Divide both sides of PV = nRT by V.',hint:'Only V needs to be moved: divide both sides by V.',fb:'P = nRT/V.'},
+{type:'num',p:'<b>Step 3.</b> Calculate the pressure in atm.',ans:1.97,tol:0.015,unit:'atm',show:'1.97 atm',fb:'P = (0.400 × 0.08206 × 300.15)/5.00 = 1.97 atm.',miss:'Multiply n × R × T first (≈ 9.85), then divide by 5.00 L.',hint:'0.400 × 0.08206 × 300.15 ≈ 9.85'},
+{type:'num',p:'<b>Step 4.</b> Convert the pressure to torr (1 atm = 760 torr).',ans:1498,tol:0.015,unit:'torr',show:'≈ 1.50 × 10³ torr',fb:'1.97 atm × 760 torr/atm ≈ 1.50 × 10³ torr.',miss:'Multiply the atm value by 760.',hint:'1.97 × 760'}],
+final:'The tank is at about 1.97 atm (≈ 1500 torr). Sanity check: 0.4 mol at 300 K in 5 L is a bit under 2 atm — reasonable.'},
+{id:'3.4-g2',title:'Partial pressure in a mixture',intro:'<p>A 2.00 L vessel holds 0.100 mol N<sub>2</sub> and 0.300 mol O<sub>2</sub> at 27 °C (300.15 K). Find the partial pressure of O<sub>2</sub>. R = 0.08206 L·atm/(mol·K).</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Total moles of gas?',ans:0.400,tol:0.01,unit:'mol',show:'0.400 mol',fb:'0.100 + 0.300 = 0.400 mol.',miss:'Add the two amounts.'},
+{type:'num',p:'<b>Step 2.</b> Mole fraction of O<sub>2</sub>?',ans:0.75,tol:0.01,unit:'',show:'0.750',fb:'X(O<sub>2</sub>) = 0.300/0.400 = 0.750.',miss:'moles O<sub>2</sub> ÷ total moles.',hint:'0.300 ÷ 0.400'},
+{type:'num',p:'<b>Step 3.</b> Total pressure (atm) from PV = nRT using the <i>total</i> moles?',ans:4.93,tol:0.015,unit:'atm',show:'4.93 atm',fb:'P = (0.400 × 0.08206 × 300.15)/2.00 = 4.93 atm.',miss:'Use n = 0.400 mol, V = 2.00 L, T = 300.15 K.',hint:'n × R × T ≈ 9.85; then ÷ 2.00'},
+{type:'num',p:'<b>Step 4.</b> Partial pressure of O<sub>2</sub> = X × P<sub>total</sub>?',ans:3.70,tol:0.015,unit:'atm',show:'3.70 atm',fb:'P(O<sub>2</sub>) = 0.750 × 4.93 = 3.70 atm. (N<sub>2</sub>: 0.25 × 4.93 = 1.23 atm; the two add to 4.93 atm.)',miss:'Multiply step 2 by step 3.'}],
+final:'P(O<sub>2</sub>) ≈ 3.70 atm and P(N<sub>2</sub>) ≈ 1.23 atm, summing to the total.'},
+{id:'3.4-g3',title:'Find the gas from its density',intro:'<p>A gas has a density of 1.96 g/L at STP (273.15 K, 1.00 atm). Identify it. R = 0.08206 L·atm/(mol·K).</p>',
+steps:[{type:'mc',p:'<b>Step 1.</b> Which expression gives molar mass from density, T and P?',c:['M = DRT / P','M = DP / RT','M = PRT / D','M = D / RTP'],miss:'Start from PV = nRT with n = m/M, then substitute D = m/V.',hint:'PV = (m/M)RT → M = (m/V)(RT/P).',fb:'M = DRT/P.'},
+{type:'num',p:'<b>Step 2.</b> Calculate M in g/mol.',ans:43.9,tol:0.015,unit:'g/mol',show:'43.9 g/mol',fb:'M = (1.96)(0.08206)(273.15)/(1.00) = 43.9 g/mol.',miss:'Multiply 1.96 × 0.08206 × 273.15, then ÷ 1.00.',hint:'0.08206 × 273.15 ≈ 22.4 — the molar volume!'},
+{type:'mc',p:'<b>Step 3.</b> Which gas is the best match?',c:['CO<sub>2</sub> (44.0 g/mol)','N<sub>2</sub> (28.0 g/mol)','SO<sub>2</sub> (64.1 g/mol)','CH<sub>4</sub> (16.0 g/mol)'],miss:'Compare your molar mass with each choice.',fb:'44 g/mol matches CO<sub>2</sub>. Shortcut: 22.4 L/mol × 1.96 g/L ≈ 44 g/mol.'}],
+final:'The gas is most likely CO<sub>2</sub>. Notice the shortcut M ≈ 22.4 × D at STP.'}]
+});
+
+TOPIC({id:'3.5',title:'Kinetic Molecular Theory',
+obj:'use KMT, particle pictures and Maxwell–Boltzmann graphs to explain how motion of particles produces gas pressure and how temperature, mass and speed are related.',
+summary:`<p><b>Kinetic molecular theory (KMT)</b> models an ideal gas as a large number of tiny particles that…</p>
+<ul><li>are in continuous, random motion;</li><li>take up negligible volume compared with the container;</li><li>exert no attractive or repulsive forces on each other;</li><li>collide elastically (no net loss of kinetic energy).</li></ul>
+<p><b>Pressure</b> = force from particle–wall collisions per unit area. More frequent or harder collisions → higher pressure (raise T at constant V, or add more gas).</p>
+<p><b>Temperature:</b> the Kelvin temperature is proportional to the <b>average kinetic energy</b> of the particles: KE = ½mv². At the <i>same T</i>, all gases have the same average KE — so a lighter gas has a higher average speed (v ∝ 1/√m).</p>
+<p><b>Maxwell–Boltzmann distribution:</b> a graph of how many particles have each speed (or energy) at a given T. Heating shifts the peak right, lowers it, and broadens it — the area stays the same because the number of particles hasn’t changed. Lighter particles at the same T have a peak at higher speed and a broader curve.</p>`,
+eqs:[{f:'KE = ½ m v<sup>2</sup>',n:'kinetic energy of a particle (given on the AP equation sheet)'},{f:'average KE ∝ T (kelvin)',n:'double the kelvin temperature → double the average KE (not double the speed: speed grows by √2)'}],
+traps:['<b>Same T means same average KE, not same speed.</b> Light molecules are faster.','<b>Average ≠ everyone.</b> At any T some particles are slow and some are fast (see the distribution).','<b>Doubling °C does not double KE.</b> Only kelvin is proportional to KE.','<b>On Maxwell–Boltzmann graphs</b> both curves have the same area, the curve starts at zero, and the high-T curve is lower and broader.','<b>Particles don’t slow down</b> from collisions with walls in an ideal gas — collisions are elastic.'],
+diagram:'mb',
+levels:[[
+Q('The average kinetic energy of gas particles is directly proportional to the…',['Kelvin temperature','Celsius temperature','pressure only','volume only'],'Average KE ∝ T in kelvin. Celsius has an arbitrary zero.',['Which temperature scale starts at absolute zero?']),
+Q('Which statement is part of the kinetic molecular theory for an ideal gas?',['Gas particles exert no attractive forces on each other.','Gas particles are tightly packed.','Gas particles have no motion at 25 °C.','Collisions between particles lose energy as heat.'],'Ideal gas particles are assumed non-interacting between collisions, tiny compared to the container, and colliding elastically.',['The gases-model assumes the particles are independent of each other.']),
+Q('Gas pressure is caused by…',['collisions of gas particles with the container walls','gas particles attracting each other','the weight of the container','gas particles sticking to the walls'],'Each collision delivers a tiny force; billions per second average to a steady pressure.',['What touches the walls?']),
+Q('At the same temperature, nitrogen and helium gas have…',['the same average kinetic energy','the same average speed','the same average mass','the same density'],'Average KE depends only on T. Because KE = ½mv², lighter He atoms move faster to have the same KE.',['What does average KE depend on?'])
+],[
+Q('At 300 K, which has a greater <b>average speed</b>: He (4 g/mol) or N<sub>2</sub> (28 g/mol)?',['He','N<sub>2</sub>','They are equal','Cannot be determined'],'Same average KE = ½mv², so the lighter particle must move faster.',['Same KE; which has the smaller mass?','Rewrite KE = ½mv² for v.']),
+Q('A gas sample is heated. In a Maxwell–Boltzmann plot, how does the curve change?',['The peak shifts right and gets lower and broader; area is unchanged.','The peak shifts left and gets taller.','The peak shifts right and gets taller; area increases.','The curve does not change.'],'Higher T gives a higher average speed and a wider spread. The number of particles is constant, so the area under the curve is constant.',['Which way does the typical speed go when heated?','If the peak moves right and the curve spreads out, what happens to the height?']),
+Q('A gas is heated from 25 °C to 50 °C. By what factor does the <b>average kinetic energy</b> change?',['About 1.08','2.0','About 1.41','0.5'],'KE ∝ T(K): 323.15 K ÷ 298.15 K ≈ 1.08, only an 8% increase. Doubling °C is not doubling KE.',['Convert both temperatures to kelvin.','Take the ratio of the kelvin temperatures.']),
+Q('Gas X has molar mass 4 g/mol and gas Y has molar mass 40 g/mol, both at the same temperature. The average speed of X compared with Y is about…',['3 times greater','10 times greater','the same','10 times smaller'],'Equal KE means ½m<sub>X</sub>v<sub>X</sub><sup>2</sup> = ½m<sub>Y</sub>v<sub>Y</sub><sup>2</sup>, so v<sub>X</sub>/v<sub>Y</sub> = √(m<sub>Y</sub>/m<sub>X</sub>) = √10 ≈ 3.2.',['Set ½m<sub>X</sub>v<sub>X</sub>² = ½m<sub>Y</sub>v<sub>Y</sub>².','Speed depends on the <i>square root</i> of the mass ratio.'])
+],[
+Q('Two Maxwell–Boltzmann curves at the <b>same temperature</b> are for H<sub>2</sub> and N<sub>2</sub>. Curve A peaks near 420 m/s and is narrow; curve B peaks near 1580 m/s and is broader. Which curve is H<sub>2</sub>, and why?',['B — lighter molecules have a higher typical speed at the same T.','A — lighter molecules have a lower typical speed.','A — H<sub>2</sub> has the larger KE.','B — H<sub>2</sub> has the higher temperature.'],'At the same T, average KE is equal; the lighter molecule (H<sub>2</sub>) must have a higher speed, with a broader distribution.',['The temperature is the same for both. So what is equal?','Which curve has the faster typical speed? Is it the heavy or light molecule?']),
+Q('A fixed volume of gas contains twice as many particles at the same temperature. Which KMT-based explanation is best for the pressure doubling?',['Twice as many particles means twice as many collisions with the walls per second; the force per collision is the same.','Each particle hits the wall twice as hard.','The particles move twice as fast.','The particles repel each other more.'],'At the same T, each collision is equally forceful. Collision frequency doubles, so pressure doubles.',['What is the same at the same T? What is different?']),
+Q('A sample of gas is heated from 300 K to 600 K. Which statement is correct?',['The average kinetic energy doubles, and individual particles still have a range of speeds.','Every particle’s speed doubles.','The average speed doubles.','The number of particles doubles.'],'KE ∝ T so average KE doubles; since KE ∝ v², the average speed increases by only about √2 ≈ 1.4. Particles still have a distribution of speeds.',['KE ∝ T. What does that mean for v?','Does temperature describe each particle or the average?']),
+Q('One mole of He and one mole of Xe are in identical rigid containers at the same temperature. Which statement is true?',['The pressures and average kinetic energies are equal, but He atoms move faster on average.','The pressures are equal but the Xe atoms are faster.','The He sample has higher pressure.','The Xe sample has greater average KE.'],'Same n, V, T → same pressure (PV = nRT) and same average KE. Lighter He atoms must be faster.',['What does PV = nRT say with the same n, V and T?','What do equal KE and unequal mass say about speed?'])
+]]});
+
+TOPIC({id:'3.6',title:'Deviation from Ideal Gas Behavior',
+obj:'explain when and why real gases deviate from PV = nRT, using particle volume and interparticle attractions.',
+summary:`<p>The ideal gas model assumes (1) particles have no volume and (2) particles don’t attract each other. Real gases break these assumptions:</p>
+<ul><li><b>Low T / moderate-to-high P (near condensation):</b> particles are slow and close, so <b>attractions</b> matter. They soften collisions, so the measured pressure is <i>lower</i> than ideal predicts.</li>
+<li><b>Extremely high P:</b> the gas is squeezed so tightly that the particles’ own <b>volume</b> is a large fraction of the container, so the real volume (or pressure) is <i>larger</i> than ideal.</li></ul>
+<p><b>Most ideal:</b> small, nonpolar, low-IMF gases (He, H<sub>2</sub>, Ne) at <b>high T and low P</b>. <b>Least ideal:</b> big, polar or H-bonding gases (H<sub>2</sub>O, NH<sub>3</sub>, SO<sub>2</sub>, Xe, C<sub>4</sub>H<sub>10</sub>) at low T and high P.</p>
+<p><i>Optional intuition (beyond the CED):</i> the compressibility factor Z = PV/nRT is 1 for an ideal gas. Z &lt; 1 means attractions dominate; Z &gt; 1 means particle volume dominates.</p>`,
+eqs:[{f:'PV = nRT',n:'holds well only when particle volume and attractions are negligible'}],
+traps:['<b>Attractions → lower pressure than ideal</b> (particles hit the wall less hard). <b>Volume → higher pressure/volume than ideal.</b> Don’t flip them.','<b>Low T and high P</b> are the conditions for deviation — not high T.','<b>Bigger and more polar = less ideal.</b> Rank gases by IMF strength and size.','<b>Real gases do not stop obeying the laws</b> — the model just becomes a worse approximation.'],
+diagram:null,
+levels:[[
+Q('Real gases behave most like ideal gases at…',['high temperature and low pressure','low temperature and high pressure','low temperature and low pressure','high temperature and high pressure'],'High T makes particles fast (attractions matter less); low P keeps them far apart (volume negligible).',['Which conditions keep particles far apart and fast?']),
+Q('Which gas behaves most ideally under the same conditions?',['He','NH<sub>3</sub>','H<sub>2</sub>O(g)','C<sub>4</sub>H<sub>10</sub>'],'He is tiny and has the weakest IMFs of the list.',['Choose the smallest, least interacting particle.']),
+Q('Which two assumptions of the ideal gas model fail for real gases?',['Particles have no volume, and particles don’t attract each other.','Particles move randomly, and collisions are random.','Gas has mass, and gas has energy.','Pressure is caused by collisions, and temperature relates to KE.'],'Real molecules have volume and exert IMFs. Those are the two corrections to the ideal model.',['What do real molecules have that ideal ones don’t?']),
+Q('Which of these is <b>not</b> an assumption of the ideal gas model?',['Particles are arranged in a fixed lattice.','Particles have negligible volume.','Particles do not attract each other.','Particles collide elastically.'],'A fixed lattice describes a crystalline solid. Ideal gas particles move randomly.',['Which statement sounds like a solid?'])
+],[
+Q('At 25 °C and 10 atm, which gas should deviate <b>most</b> from ideal behavior?',['NH<sub>3</sub>','H<sub>2</sub>','He','Ne'],'NH<sub>3</sub> can hydrogen-bond and is larger and polar, so attractions are strongest. The others are small and nonpolar.',['Which IMFs does each gas have?']),
+Q('Which gas deviates more from ideal behavior at the same T and P: Ne or Xe?',['Xe','Ne','They deviate equally','Neither deviates'],'Xe is larger and has greater LDF and greater particle volume.',['Compare size and number of electrons.']),
+Q('Which set of conditions causes the <b>greatest</b> deviation for a given real gas?',['Low temperature, high pressure','High temperature, low pressure','High temperature, high pressure','Low temperature, low pressure'],'Low T = slow particles = attractions matter. High P = crowded particles = attractions and volume matter.',['Which conditions bring a gas close to condensing?']),
+Q('At moderate pressure and low temperature, the measured pressure of a real gas is <i>lower</i> than ideal. Why?',['Attractions between particles reduce the force of wall collisions.','The particles have no volume.','The particles move faster than predicted.','Collisions create new molecules.'],'Particles are slightly pulled toward each other and away from the wall, so each wall collision is gentler.',['Attractions pull particles toward each other. What does that do to impacts on the wall?'])
+],[
+Q('Illustrative data for gas X at 300 K: PV/nRT = 0.99 at 1 atm, 0.88 at 50 atm, and 1.30 at 400 atm. Which explanation is best?',['At 50 atm attractions dominate (below 1); at 400 atm the particles’ own volume dominates (above 1).','At 400 atm attractions dominate.','Attractions dominate at all pressures.','The gas is ideal at 400 atm.'],'Z &lt; 1: attractions reduce P below ideal. Z &gt; 1: crowding, so particle volume makes P (or V) greater than ideal. Z ≈ 1 at low P, where the gas is nearly ideal.',['An ideal gas has PV/nRT = 1.','Below 1 and above 1 mean two different effects.','Which effect only shows up at <i>extremely</i> high pressure?']),
+Q('As a real gas is cooled at constant pressure toward its boiling point, its behavior deviates more from ideal because…',['particles slow down so attractions have a larger effect on their motion','the particles become smaller','the particles lose their intermolecular forces','the gas becomes more dilute'],'Lower T means lower KE, which attractions can no longer ignore. Eventually they cause condensation.',['What is happening just before a gas condenses?']),
+Q('Compare CH<sub>4</sub> and C<sub>4</sub>H<sub>10</sub> at 20 °C and 5 atm. Which deviates more from ideal and why?',['C<sub>4</sub>H<sub>10</sub> — larger molecules with stronger LDF and more volume','CH<sub>4</sub> — it has more hydrogen bonding','Neither — both are nonpolar','CH<sub>4</sub> — smaller molecules have stronger LDF'],'Butane has more electrons, stronger LDF and larger molecular volume, so it is farther from ideal. Neither is polar or H-bonded.',['Both are nonpolar. What differs?']),
+Q('At extremely high pressure, the volume of one mole of a real gas is <b>greater</b> than the volume predicted by the ideal gas law. The best particle-level reason is that…',['the molecules’ own volume is no longer negligible','the molecules attract each other more strongly','the molecules move more slowly','the molecules lose mass'],'When squeezed, the volume the molecules themselves take up becomes a significant fraction of the total, so the free space is less than V and the gas resists compression more than ideal.',['What does an ideal gas assume about particle size?','What happens when the gas is squeezed so much that the particles nearly touch?'])
+]]});
+
+TOPIC({id:'3.7',title:'Solutions & Mixtures',
+obj:'distinguish solutions from heterogeneous mixtures, and calculate molarity, moles, volume, and the number of solute particles (including ions from ionic compounds).',
+summary:`<p>A <b>solution</b> (homogeneous mixture) has the same properties throughout; it can be solid (alloy), liquid (salt water) or gas (air). In a <b>heterogeneous mixture</b> properties depend on location (sand in water, oil on vinegar).</p>
+<p><b>Molarity</b> is the standard concentration unit: <b>M = n<sub>solute</sub> / L<sub>solution</sub></b>. Notice: liters of <i>solution</i>, not of solvent.</p>
+<ul><li><b>Moles:</b> n = M × V(L). Particles = n × 6.022 × 10²³.</li>
+<li><b>Dilution:</b> the number of moles of solute doesn’t change, so M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub> (derived; not on the AP sheet).</li>
+<li><b>Ionic compounds</b> dissociate: 1.0 M CaCl<sub>2</sub> gives 1.0 M Ca<sup>2+</sup> and 2.0 M Cl<sup>−</sup>. Molecular compounds like sugar do not.</li>
+<li><b>Making a solution:</b> dissolve the solute in less than the final volume, transfer to a volumetric flask, then add solvent up to the mark.</li></ul>
+<div class="note">Not assessed on the AP exam (CED exclusion): molality, percent by mass or volume, and colligative properties.</div>`,
+eqs:[{f:'M = n<sub>solute</sub> / L<sub>solution</sub>',n:'molarity (on the AP equation sheet)'},{f:'n = m / M<sub>molar</sub>',n:'moles from mass (on the AP sheet; M here is molar mass)'},{f:'M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub>',n:'dilution — memorize'},{f:'N = n × 6.022×10²³',n:'number of particles from moles'}],
+traps:['<b>Convert mL to L</b> before using M.','<b>Don’t divide by solvent volume.</b> Molarity uses total solution volume.','<b>Count the ions.</b> 0.20 M Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub> contains 0.40 M Al<sup>3+</sup> and 0.60 M SO<sub>4</sub><sup>2−</sup>.','<b>Two symbols named “M”:</b> molarity (mol/L) versus molar mass (g/mol).','<b>Moles are conserved on dilution</b>, concentration is not.'],
+diagram:null,
+levels:[[
+Q('A solution is best described as…',['a homogeneous mixture','a heterogeneous mixture','a pure element','a compound'],'In a solution the composition is uniform throughout.',['“Homo” means same.']),
+Q('Molarity is defined as…',['moles of solute per liter of solution','moles of solute per liter of solvent','grams of solute per liter of solution','moles of solvent per mole of solution'],'M = n<sub>solute</sub>/L<sub>solution</sub>.',['The unit is “mol/L”, and the L refers to the final mixture.']),
+Q('Which is a <b>heterogeneous</b> mixture?',['Sand stirred into water','Salt dissolved in water','Brass (copper–zinc alloy)','Air with no dust'],'Sand settles and is not uniformly dissolved. Salt water, brass, and clean air are solutions.',['Which one has visibly different regions?']),
+Q('In a salt-water solution, the <b>solute</b> is…',['the salt','the water','both the salt and water','neither'],'The solute is the substance being dissolved (usually the smaller amount); the solvent does the dissolving.',['Which substance is dissolved?'])
+],[
+Q('What is the molarity of a solution made by dissolving 11.7 g NaCl (58.44 g/mol) in enough water to make 500.0 mL of solution?',['0.400 M','0.200 M','0.0234 M','0.800 M'],'n = 11.7/58.44 = 0.200 mol; V = 0.5000 L; M = 0.200/0.5000 = 0.400 M. The 0.200 is the mole count (forgot to divide by volume).',['First convert grams to moles.','Convert 500.0 mL to liters.','M = moles ÷ liters.']),
+Q('25.0 mL of 2.00 M solution is diluted with water to a final volume of 100.0 mL. The new molarity is…',['0.500 M','8.00 M','0.0500 M','1.00 M'],'M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub> → M<sub>2</sub> = (2.00)(25.0)/100.0 = 0.500 M. The volume increased 4×, so the concentration fell to ¼.',['Moles of solute are unchanged by adding water.','Use M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub>.']),
+Q('What is the concentration of sulfate ions in 0.20 M Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>?',['0.60 M','0.20 M','0.40 M','1.0 M'],'Each formula unit gives 3 SO<sub>4</sub><sup>2−</sup>, so [SO<sub>4</sub><sup>2−</sup>] = 3 × 0.20 = 0.60 M. (Al<sup>3+</sup> would be 0.40 M.)',['Look at the subscript on SO<sub>4</sub> in the formula.']),
+Q('How many moles of glucose are in 250 mL of 0.100 M glucose solution?',['0.0250 mol','0.400 mol','25.0 mol','0.100 mol'],'n = M × V = 0.100 mol/L × 0.250 L = 0.0250 mol.',['Convert mL to L.','n = M·V'])
+],[
+Q('Which procedure correctly prepares 250.0 mL of 0.100 M KCl solution?',['Dissolve 0.0250 mol KCl in some water in a beaker, transfer to a 250.0 mL volumetric flask, then add water to the mark.','Dissolve 0.0250 mol KCl in exactly 250.0 mL of water.','Add 0.0250 mol KCl to 1.00 L of water.','Dissolve 0.100 mol KCl in 250.0 mL of water.'],'Molarity is moles per liter of <i>solution</i>, so the final total volume must be 250.0 mL; the dissolved solute adds volume, so you fill to the mark rather than adding exactly 250.0 mL of water.',['What does the “L” in molarity measure?','How do you control the <i>final</i> volume precisely?']),
+Q('100.0 mL of 0.50 M NaCl is mixed with 100.0 mL of 0.30 M NaCl (volumes assumed additive). What is the final NaCl concentration?',['0.40 M','0.80 M','0.20 M','0.15 M'],'n = 0.0500 + 0.0300 = 0.0800 mol; V = 0.2000 L; M = 0.40 M.',['Find the moles in each portion.','Add moles, then divide by the total volume.']),
+Q('How many chloride ions are in 25.0 mL of 0.150 M CaCl<sub>2</sub>?',['4.52 × 10²¹','2.26 × 10²¹','9.03 × 10²¹','2.26 × 10²²'],'n(CaCl<sub>2</sub>) = 0.150 × 0.0250 = 3.75 × 10⁻³ mol → 7.50 × 10⁻³ mol Cl<sup>−</sup> → × 6.022 × 10²³ = 4.52 × 10²¹ ions.',['Find moles of CaCl<sub>2</sub> first.','Each CaCl<sub>2</sub> gives two Cl<sup>−</sup>.','Then multiply by Avogadro’s number.']),
+Q('Which 1.0 L solution contains the greatest number of dissolved <i>particles</i>?',['0.10 M CaCl<sub>2</sub>','0.10 M NaCl','0.10 M glucose','0.10 M KNO<sub>3</sub>'],'CaCl<sub>2</sub> gives 3 ions per formula unit (0.30 mol of particles). NaCl and KNO<sub>3</sub> give 2 (0.20 mol), and glucose stays molecular (0.10 mol).',['Which compounds break into ions, and how many?'])
+]],
+guided:[
+{id:'3.7-g1',title:'How much KCl do I weigh out?',intro:'<p>You need <b>250.0 mL of 0.100 M KCl</b>. The molar mass of KCl is 74.55 g/mol. How many grams should you weigh?</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Convert the final volume to liters.',ans:0.2500,tol:0.005,unit:'L',show:'0.2500 L',fb:'250.0 mL = 0.2500 L.',miss:'Divide mL by 1000.'},
+{type:'num',p:'<b>Step 2.</b> Moles of KCl needed (n = M × V)?',ans:0.0250,tol:0.01,unit:'mol',show:'0.0250 mol',fb:'0.100 mol/L × 0.2500 L = 0.0250 mol.',miss:'Multiply molarity by the volume in liters.'},
+{type:'num',p:'<b>Step 3.</b> Mass of KCl (grams)?',ans:1.864,tol:0.01,unit:'g',show:'1.86 g',fb:'0.0250 mol × 74.55 g/mol = 1.86 g.',miss:'Multiply moles by molar mass.',hint:'0.0250 × 74.55'},
+{type:'mc',p:'<b>Step 4.</b> What should you do with the 1.86 g of KCl?',c:['Dissolve it in less than 250 mL of water, transfer to a 250.0 mL volumetric flask, and fill to the mark.','Add it to exactly 250.0 mL of water.','Add it to 1.00 L of water and then pour out 750 mL.','Heat it until dry.'],miss:'Remember molarity uses total solution volume.',fb:'Fill to the mark so the final solution volume is exactly 250.0 mL.'}],
+final:'Weigh 1.86 g KCl, dissolve, and dilute to the 250.0 mL mark.'},
+{id:'3.7-g2',title:'Dilution and ion concentration',intro:'<p>50.0 mL of <b>0.600 M MgCl<sub>2</sub></b> is diluted with water to a final volume of 200.0 mL. What is the final chloride-ion concentration?</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Moles of MgCl<sub>2</sub> in the 50.0 mL?',ans:0.0300,tol:0.01,unit:'mol',show:'0.0300 mol',fb:'0.600 mol/L × 0.0500 L = 0.0300 mol (this doesn’t change on dilution).',miss:'Use liters: 50.0 mL = 0.0500 L.'},
+{type:'num',p:'<b>Step 2.</b> Concentration of MgCl<sub>2</sub> after dilution to 200.0 mL?',ans:0.150,tol:0.01,unit:'M',show:'0.150 M',fb:'0.0300 mol ÷ 0.2000 L = 0.150 M (also 0.600 × 50/200).',miss:'Divide the moles by the final volume in liters.'},
+{type:'mc',p:'<b>Step 3.</b> How many Cl<sup>−</sup> ions are released per MgCl<sub>2</sub>?',c:['2','1','3','0.5'],miss:'Look at the subscript on Cl in the formula.',fb:'MgCl<sub>2</sub> → Mg<sup>2+</sup> + 2 Cl<sup>−</sup>.'},
+{type:'num',p:'<b>Step 4.</b> [Cl<sup>−</sup>] in the final solution?',ans:0.300,tol:0.01,unit:'M',show:'0.300 M',fb:'2 × 0.150 M = 0.300 M.',miss:'Multiply the MgCl<sub>2</sub> concentration by the number of Cl<sup>−</sup> per formula unit.'}],
+final:'[Cl<sup>−</sup>] = 0.300 M. Quick check: initially [Cl<sup>−</sup>] = 1.20 M and the volume quadrupled → 0.300 M ✓.'},
+{id:'3.7-g3',title:'Counting sodium ions',intro:'<p>How many Na<sup>+</sup> ions are in <b>100.0 mL of 0.250 M Na<sub>2</sub>CO<sub>3</sub></b>?</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Moles of Na<sub>2</sub>CO<sub>3</sub>?',ans:0.0250,tol:0.01,unit:'mol',show:'0.0250 mol',fb:'0.250 × 0.1000 = 0.0250 mol.',miss:'Convert 100.0 mL to 0.1000 L, then multiply by M.'},
+{type:'num',p:'<b>Step 2.</b> Moles of Na<sup>+</sup>?',ans:0.0500,tol:0.01,unit:'mol',show:'0.0500 mol',fb:'Each Na<sub>2</sub>CO<sub>3</sub> gives 2 Na<sup>+</sup>.',miss:'Look at the subscript on Na.'},
+{type:'num',p:'<b>Step 3.</b> Number of Na<sup>+</sup> ions (use 6.022 × 10²³ per mol; enter e.g. 3.0e22)?',ans:3.011e22,tol:0.02,unit:'ions',show:'3.01 × 10²² ions',fb:'0.0500 mol × 6.022 × 10²³ = 3.01 × 10²² ions.',miss:'Multiply moles by Avogadro’s number.'}],
+final:'About 3.01 × 10²² sodium ions.'}]
+});
+
+TOPIC({id:'3.8',title:'Representations of Solutions',
+obj:'draw and interpret particulate models of solutions: show the interactions between components, and show relative concentrations (numbers of particles per volume).',
+summary:`<p><b>What a good particle diagram of a solution must show:</b></p>
+<ul><li><b>Identity:</b> ionic solutes appear as separate ions (Na<sup>+</sup>, Cl<sup>−</sup>) in the right ratio (CaCl<sub>2</sub> → 1 Ca<sup>2+</sup> : 2 Cl<sup>−</sup>). Molecular solutes (sugar, ethanol) stay as intact molecules.</li>
+<li><b>Interactions:</b> water orients its partial charges toward the dissolved particle. <b>O (δ−) points toward cations</b>; <b>H (δ+) points toward anions</b>. Polar molecules that can hydrogen-bond (ethanol, sugar) show H-bonds to water. A nonpolar solute (I<sub>2</sub> in hexane) shows only LDF.</li>
+<li><b>Concentration:</b> more solute particles in the same volume = more concentrated. Dilution adds water but keeps the same number of solute particles.</li></ul>
+<p><b>Drawing checklist:</b> correct charges (+ / −), cation smaller than anion when appropriate, water molecules drawn bent, and equal-size boxes when comparing concentrations.</p>`,
+eqs:[],
+traps:['<b>Water’s orientation:</b> a common mistake is pointing H toward cations. H is δ+, so it points toward <i>anions</i>.','<b>Don’t show NaCl(aq) as intact “NaCl” molecules.</b> Ionic compounds dissociate.','<b>Ion ratio must match the formula</b> (K<sub>2</sub>SO<sub>4</sub>: 2 K<sup>+</sup> per SO<sub>4</sub><sup>2−</sup>).','<b>Sugar does not make ions.</b> It dissolves as molecules held by H-bonds with water.','<b>A diluted solution has the same solute particle count</b> — just more space/water around them.'],
+diagram:'hydr',
+levels:[[
+Q('In a correct particulate diagram of NaCl(aq), the water molecules around a Na<sup>+</sup> ion have their…',['oxygen ends pointing toward the ion','hydrogen ends pointing toward the ion','hydrogen ends bonded to the ion','oxygen ends pointing away from the ion'],'The δ− oxygen of water is attracted to the positive Na<sup>+</sup>.',['Which end of water is partially negative?']),
+Q('When sugar (sucrose) dissolves in water, the diagram should show…',['intact sugar molecules surrounded by water','sugar ions in a 1:1 ratio','sugar atoms separated from each other','sugar molecules bonded covalently to water'],'Sucrose is a molecular compound: it dissolves as whole molecules, held to water by hydrogen bonds.',['Is sugar ionic or molecular?']),
+Q('In particulate diagrams of two solutions in equal-size beakers, the more concentrated solution has…',['more solute particles','more water molecules','fewer ions','larger solute particles'],'Concentration is amount of solute per volume.',['Think “crowded.”']),
+Q('A particulate diagram of CaCl<sub>2</sub>(aq) should show Ca<sup>2+</sup> and Cl<sup>−</sup> in the ratio…',['1 : 2','1 : 1','2 : 1','1 : 3'],'CaCl<sub>2</sub> → Ca<sup>2+</sup> + 2 Cl<sup>−</sup>.',['Use the subscript in the formula.'])
+],[
+Q('Around a dissolved Cl<sup>−</sup> ion, water molecules should be drawn with…',['H atoms closest to the ion','O atoms closest to the ion','all atoms equally close','the water molecules as H<sub>2</sub> and O<sub>2</sub>'],'The δ+ hydrogen atoms are attracted to the negative anion.',['Which atom on water has the partial positive charge?']),
+Q('Beaker A has 8 solute particles and beaker B has 4 solute particles; both are drawn the same size. Which statement is correct?',['A is twice as concentrated as B.','B is twice as concentrated as A.','They have the same concentration.','A has twice as much water.'],'Same volume, twice the number of particles → twice the concentration.',['Same volume. Count the solute.']),
+Q('A diagram shows 6 solute particles in a box. Water is added, and the new diagram has a box twice as large. A correct diagram of the diluted solution shows…',['6 solute particles in the larger box','12 solute particles in the larger box','3 solute particles in the larger box','6 solute particles in the original box'],'Adding solvent does not add or remove solute.',['Is solute added or removed?']),
+Q('A particle diagram of ethanol in water should show which interaction between ethanol and water?',['Hydrogen bonds between ethanol’s O–H and water','Ionic bonds between ethanol and water','Covalent bonds between ethanol and water','Only London dispersion forces'],'Ethanol has an O–H group, so it hydrogen-bonds with water (water also H-bonds to ethanol’s O).',['Does ethanol have H on O?'])
+],[
+Q('A student’s particle diagram of NaCl(aq) shows intact “NaCl” units each surrounded by water. What is the main error?',['Ionic compounds dissolve as separate ions, not intact units.','NaCl is covalent, so should be shown as molecules.','Water molecules should be H<sub>2</sub> and O<sub>2</sub>.','There should be more Na<sup>+</sup> than Cl<sup>−</sup>.'],'NaCl is an ionic solid. In water the ions separate and become surrounded by oriented water molecules (ion–dipole).',['What happens to an ionic lattice in water?']),
+Q('Which diagram of K<sub>2</sub>SO<sub>4</sub>(aq) is correct?',['Twice as many K<sup>+</sup> ions as SO<sub>4</sub><sup>2−</sup> ions','Equal numbers of K<sup>+</sup> and SO<sub>4</sub><sup>2−</sup> ions','Twice as many SO<sub>4</sub><sup>2−</sup> as K<sup>+</sup>','Intact K<sub>2</sub>SO<sub>4</sub> molecules'],'The formula shows 2 K<sup>+</sup> per SO<sub>4</sub><sup>2−</sup> — which is how the charges balance (2 × (+1) = +2).',['Balance the charges to find the ratio.']),
+Q('Hexane (C<sub>6</sub>H<sub>14</sub>) is poured into water. Which particulate representation is best?',['Two separate layers; water molecules clustered by hydrogen bonds, hexane molecules clustered by LDF','Hexane molecules evenly mixed among water molecules','Hexane drawn as ions','Hydrogen bonds drawn between hexane and water'],'Hexane is nonpolar and can’t H-bond; water prefers its own H-bonds, so the liquids do not mix.',['Can hexane hydrogen-bond with water?','What do nonpolar substances attract with?']),
+Q('A 1.0 L solution diagram with 12 solute particles represents 0.60 M. How many particles would an equal-size diagram of a 0.20 M solution contain?',['4','2','6','36'],'Particles are proportional to concentration at the same volume: 12 × (0.20/0.60) = 4.',['Compare the two concentrations: what fraction is 0.20 of 0.60?'])
+]]});
+
+TOPIC({id:'3.9',title:'Separation of Solutions & Mixtures',
+obj:'explain how filtration, evaporation, distillation and chromatography (paper, thin-layer, column) separate components, in terms of intermolecular interactions.',
+summary:`<ul><li><b>Filtration</b> separates an insoluble solid from a liquid. It <b>cannot</b> separate the components of a solution (dissolved particles pass through).</li>
+<li><b>Evaporation</b> recovers a dissolved solid by removing the solvent.</li>
+<li><b>Distillation</b> separates <i>liquids</i> by boiling point. The component with weaker IMFs (lower bp) vaporizes first; condense the vapor to collect it.</li>
+<li><b>Chromatography</b> separates by competition between a <b>stationary phase</b> (paper, silica plate, column packing) and a <b>mobile phase</b> (solvent). A component that sticks to the stationary phase more strongly travels less; one that is more attracted to the mobile phase travels farther.</li></ul>
+<p><b>R<sub>f</sub> = distance the spot moved ÷ distance the solvent front moved</b> (between 0 and 1). On a typical paper/TLC setup with a <i>polar</i> stationary phase and a <i>less-polar</i> solvent, more polar components have <b>lower R<sub>f</sub></b>. With a nonpolar stationary phase it reverses — always reason from the actual phases.</p>
+<p>Chromatograms are used to infer relative polarity and to compare unknowns with standards (same R<sub>f</sub> under identical conditions = evidence for the same substance).</p>`,
+eqs:[{f:'R<sub>f</sub> = d<sub>spot</sub> / d<sub>solvent front</sub>',n:'retention factor — distances measured from the origin line; no units'}],
+traps:['<b>Filter paper can’t separate dissolved things.</b> That’s true for salt water and for liquid mixtures.','<b>Spots are measured from the origin line</b>, and the front is measured from the same line.','<b>Draw the origin line in pencil</b> — ink would dissolve and travel with the solvent.','<b>“More polar moves less” is only true for a polar stationary phase.</b> State the phases in your answer.','<b>R<sub>f</sub> is a ratio and can’t exceed 1.</b>'],
+diagram:'chroma',
+levels:[[
+Q('Filtration can be used to separate…',['an insoluble solid from a liquid','salt dissolved in water','two miscible liquids','a gas from a gas'],'Filtration separates by particle size; dissolved particles are too small to be retained.',['What size are dissolved particles?']),
+Q('Distillation separates liquids based on differences in…',['boiling point (strength of IMFs)','color','density only','solubility in water'],'The liquid with weaker IMFs boils at a lower temperature and vaporizes first.',['Which liquid turns to vapor first?']),
+Q('In chromatography, the solvent that moves through the system is called the…',['mobile phase','stationary phase','solute','precipitate'],'The mobile phase carries the mixture past the stationary phase (paper, silica).',['“Mobile” means it moves.']),
+Q('The retention factor R<sub>f</sub> is calculated as…',['distance spot travelled ÷ distance solvent front travelled','distance solvent travelled ÷ distance spot travelled','spot diameter ÷ paper width','solvent volume ÷ spot volume'],'It is a ratio of distances measured from the origin line.',['The value should be between 0 and 1.'])
+],[
+Q('On a chromatogram the solvent front moved 7.5 cm and a spot moved 3.0 cm. What is its R<sub>f</sub>?',['0.40','2.5','0.25','4.5'],'R<sub>f</sub> = 3.0 ÷ 7.5 = 0.40. 2.5 inverts the ratio.',['Which number goes on top?','Spot distance ÷ solvent distance.']),
+Q('A mixture of ethanol (bp 78 °C) and water (bp 100 °C) is slowly heated. The first vapor to condense is richest in…',['ethanol','water','both equally','neither; no vapor forms'],'Ethanol has weaker IMFs overall than water (less H-bonding per molecule), so it is more volatile.',['Lower boiling point → vaporizes first.']),
+Q('Why is the starting line on paper chromatography drawn in pencil, not ink?',['Ink would dissolve and move with the solvent, adding extra spots.','Pencil is more polar.','Pencil absorbs the solvent.','Ink is too dark to see.'],'Many inks are mixtures of dyes soluble in the solvent; they would run up the paper and confuse the results. Graphite is insoluble.',['What would happen to ink when the solvent reaches it?']),
+Q('To separate sugar dissolved in water and recover the sugar, a good method is…',['evaporating the water','filtering through paper','using a magnet','decanting'],'Sugar is dissolved, so it passes through a filter. Evaporation removes the solvent and leaves the solid.',['Is sugar still a separate solid in the mixture?'])
+],[
+Q('In a paper chromatography experiment, the stationary phase (paper) is polar and the solvent is less polar. Dye A has R<sub>f</sub> = 0.25 and dye C has R<sub>f</sub> = 0.80. Which statement is best supported?',['A is more polar: it is attracted more strongly to the polar paper, so it travels less.','C is more polar because it travelled farthest.','A is less polar because it moved less.','The R<sub>f</sub> values tell you the molar masses.'],'A polar stationary phase holds polar compounds more strongly, so they lag behind; less polar C is carried farther by the less polar solvent.',['Which phase is polar? Which dye does it hold more?','A stays near the origin — it’s the one “sticking” to the paper.']),
+Q('A mixture is separated on a column of <b>polar</b> silica gel using a nonpolar solvent. Which component elutes (comes out) <b>first</b>?',['The least polar component','The most polar component','The largest component','The component with the highest charge'],'The least polar component interacts weakly with the polar silica, spends more time in the mobile phase, and leaves first.',['Which component sticks least to the silica?']),
+Q('A student runs the same dye mixture in water-based solvent and in a more nonpolar solvent on polar paper. Using the less polar solvent, R<sub>f</sub> values for polar dyes are lower. Which explanation fits?',['Polar dyes are attracted less to the less polar mobile phase and stay on the polar paper.','Polar dyes dissolve completely in the nonpolar solvent.','The paper becomes nonpolar.','The dyes react with the solvent.'],'The mobile phase competes with the paper for the dye. A less polar solvent cannot hold polar dyes as well, so they stay near the origin.',['What does the solvent compete against?']),
+Q('An unknown ink produces three spots. Reference dyes P, Q and R run alongside under identical conditions. Spots from the unknown match P and R in R<sub>f</sub> and color but nothing matches Q. Which conclusion is best supported?',['The ink contains at least dyes P and R, and probably not Q.','The ink contains only P and R.','The ink contains all three dyes.','The ink contains dye Q only.'],'Matching R<sub>f</sub> under identical conditions is evidence for the same substance. Three spots means at least three components, so there’s a third unidentified one. Absence of a Q match suggests Q is not present.',['What does “three spots” mean for the number of components?'])
+]]});
+
+TOPIC({id:'3.10',title:'Solubility',
+obj:'predict and explain solubility and miscibility of ionic and molecular substances in aqueous and nonaqueous solvents from the intermolecular interactions involved.',
+summary:`<p><b>“Like dissolves like”</b> — substances with similar IMFs tend to dissolve in each other.</p>
+<ul><li><b>Polar / H-bonding solutes in water</b> (ethanol, glucose, NH<sub>3</sub>) dissolve because they form H-bonds / dipole attractions with water.</li>
+<li><b>Ionic solids in water:</b> ion–dipole attractions between ions and water make up for the energy needed to separate the ions. Very strongly bound lattices (high charges, small ions, e.g., MgO) may be insoluble.</li>
+<li><b>Nonpolar solutes in nonpolar solvents</b> (I<sub>2</sub> in hexane; oil in gasoline) mix through LDF.</li>
+<li><b>Nonpolar solutes in water</b> don’t dissolve: water prefers its own strong H-bonds over weak attractions to the solute.</li>
+<li><b>Long nonpolar chains reduce water solubility:</b> methanol (CH<sub>3</sub>OH) is miscible with water; 1-octanol (C<sub>8</sub>H<sub>17</sub>OH) is barely soluble because the long nonpolar tail dominates.</li></ul>
+<p><b>Miscible</b> means two liquids mix in all proportions. Think of dissolving as an exchange: you break solute–solute and solvent–solvent attractions and you make solute–solvent attractions. If the new ones are similar in strength to the old ones, it works.</p>`,
+eqs:[],
+traps:['<b>Ionic ≈ “polar” for solubility.</b> Ionic salts like NaCl dissolve in water (ion–dipole) but not in hexane.','<b>Nonpolar + water doesn’t mix</b> not because of “repulsion” but because water–water H-bonds beat the weak water–solute attractions.','<b>Dissolving molecular solids doesn’t break covalent bonds</b> — only IMFs.','<b>“Contains O–H” is not enough:</b> if the molecule is mostly hydrocarbon (octanol, vitamin A), it can be water-insoluble.','<b>Solubility rules for specific salts</b> (Unit 4/7) are separate from this qualitative reasoning.'],
+diagram:null,
+levels:[[
+Q('“Like dissolves like” means that…',['substances with similar intermolecular forces tend to dissolve in each other','substances with the same color dissolve','all solids dissolve in all liquids','only ionic solids dissolve in water'],'A solute dissolves best in a solvent whose IMFs resemble the solute’s own.',['Think about IMF types, not looks.']),
+Q('Two liquids that mix in all proportions are called…',['miscible','immiscible','saturated','volatile'],'“Miscible” = completely mixing. “Immiscible” = separate layers.',['The prefix “im-” means “not.”']),
+Q('Which substance is most likely to dissolve in water?',['Ethanol, CH<sub>3</sub>CH<sub>2</sub>OH','Hexane, C<sub>6</sub>H<sub>14</sub>','Iodine, I<sub>2</sub>','Motor oil'],'Ethanol is polar and H-bonds with water. The others are nonpolar.',['Which one has an O–H bond?']),
+Q('Iodine (I<sub>2</sub>) dissolves well in hexane because…',['both are nonpolar and rely on London dispersion forces','both are ionic','both can hydrogen-bond','I<sub>2</sub> reacts with hexane'],'Nonpolar solute + nonpolar solvent: similar IMFs (LDF).',['What IMFs does hexane have?'])
+],[
+Q('Which of these is most soluble in hexane (C<sub>6</sub>H<sub>14</sub>)?',['I<sub>2</sub>','NaCl','KNO<sub>3</sub>','Glucose'],'Hexane is nonpolar; only I<sub>2</sub> is a nonpolar molecule. The ionic salts and glucose prefer polar solvents.',['Find the nonpolar solute.']),
+Q('Methanol (CH<sub>3</sub>OH) is miscible with water, but 1-octanol (C<sub>8</sub>H<sub>17</sub>OH) is not. Why?',['The long nonpolar hydrocarbon chain of octanol outweighs its single O–H group.','Octanol is ionic.','Methanol has stronger covalent bonds.','Octanol has no O–H group.'],'Both have an –OH group, but octanol’s eight-carbon tail is nonpolar and interacts with water only by weak LDF, disrupting water’s H-bonds.',['Compare how much of each molecule is nonpolar.']),
+Q('Which pair of liquids is miscible?',['Hexane and carbon tetrachloride (CCl<sub>4</sub>)','Hexane and water','CCl<sub>4</sub> and water','Oil and ethanol–water mix'],'Hexane and CCl<sub>4</sub> are both nonpolar (LDF only). The others combine polar and nonpolar.',['Which pair has the same IMF type?']),
+Q('Glucose (C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>) dissolves easily in water mainly because…',['its many –OH groups form hydrogen bonds with water','it dissociates into ions','it is nonpolar','it reacts with water to make H<sub>2</sub>'],'Glucose is molecular, but five –OH groups give plenty of H-bonding to water.',['What groups does glucose have in its structure?'])
+],[
+Q('NaCl dissolves in water but not appreciably in hexane. Which explanation is best?',['Ion–dipole attractions with water compensate for separating the ions; hexane can offer only weak LDF.','Hexane is polar and repels ions.','Water forms covalent bonds with NaCl.','NaCl is nonpolar.'],'Separating Na<sup>+</sup> and Cl<sup>−</sup> costs a lot of energy; water pays it back with strong ion–dipole attractions, hexane can’t.',['What attractions can each solvent form with ions?']),
+Q('Oil does not dissolve in water. The best particle-level reason is that…',['water–water hydrogen bonding is much stronger than the water–oil attractions that would replace it','oil is ionic','oil reacts with water','water can’t form any IMFs'],'Dissolving oil would require breaking water’s H-bonds and replacing them with weak water–oil LDF/induced-dipole attractions. That’s unfavorable.',['What does water prefer to attract?']),
+Q('Vitamin X has several –OH groups and a small hydrocarbon backbone; vitamin Y is mostly a long hydrocarbon chain with one –OH. Which is most likely water-soluble?',['Vitamin X','Vitamin Y','Both equally','Neither'],'X has more H-bonding sites and less nonpolar surface, so water solubility is greater; Y is dominated by LDF.',['Count the H-bond sites and compare the nonpolar parts.']),
+Q('MgO has very low solubility in water even though water is a good solvent for ionic compounds like NaCl. Which statement best explains this?',['The attractions between Mg<sup>2+</sup> and O<sup>2−</sup> in the lattice are so strong that ion–dipole attractions with water cannot make up for them.','MgO is nonpolar.','MgO is a covalent network solid.','Water repels Mg<sup>2+</sup>.'],'Coulomb’s law: charges of 2+ and 2− on small ions give a very strong lattice. Water’s ion–dipole attractions are not enough to separate them.',['What does Coulomb’s law say about a 2+/2− lattice vs a 1+/1− lattice?'])
+]]});
+
+TOPIC({id:'3.11',title:'Spectroscopy & the Electromagnetic Spectrum',
+obj:'connect each region of the EM spectrum to the type of transition it causes: microwave → rotation, infrared → vibration, UV/visible → electronic.',
+summary:`<p>Light is an electromagnetic wave; photons carry energy that rises as wavelength gets shorter and frequency gets higher. In order of <b>increasing energy</b>: radio &lt; microwave &lt; infrared &lt; visible &lt; ultraviolet &lt; X-ray &lt; gamma.</p>
+<table><tr><th>Region</th><th>Energy of photon matches…</th><th>Transition</th></tr>
+<tr><td><b>Microwave</b></td><td>smallest gaps</td><td><b>rotational</b> levels of molecules</td></tr>
+<tr><td><b>Infrared (IR)</b></td><td>small gaps</td><td><b>vibrational</b> levels (bond stretching/bending)</td></tr>
+<tr><td><b>Ultraviolet / visible</b></td><td>larger gaps</td><td><b>electronic</b> energy levels (electrons jump between levels)</td></tr></table>
+<p><b>Key idea:</b> a species absorbs a photon only if the photon’s energy equals the gap between two energy levels. A spectrum (absorption or emission) is a fingerprint of those gaps.</p>
+<p>Absorption of a photon raises the energy of the atom or molecule; emission lowers it by the same amount.</p>`,
+eqs:[{f:'E<sub>photon</sub> = ΔE<sub>levels</sub>',n:'absorbed/emitted photon energy = energy difference'}],
+traps:['<b>Frequency and energy go together; wavelength goes the other way.</b> Shorter wavelength = higher energy.','<b>IR → vibration, not electronic.</b> Electronic transitions need UV/visible (bigger gaps).','<b>Microwave = rotation</b> (not vibration).','<b>Higher intensity ≠ higher energy per photon</b>: intensity is the <i>number</i> of photons.','<b>The color you see is what is <i>not</i> absorbed.</b> The wavelength to use in a spectrophotometer is the one the sample absorbs most.'],
+diagram:'em',
+levels:[[
+Q('Which type of radiation has the <b>highest</b> energy photons?',['Ultraviolet','Infrared','Microwave','Radio'],'Of the four, UV has the shortest wavelength and highest frequency.',['Shorter wavelength means higher energy.']),
+Q('Microwave radiation is associated with transitions between which kinds of levels?',['Molecular rotational levels','Molecular vibrational levels','Electronic energy levels','Nuclear energy levels'],'The CED links microwave to rotation, infrared to vibration, UV/visible to electronic.',['Microwave → rotation. Memorize the trio: microwave, IR, UV/vis.']),
+Q('Infrared radiation is associated with…',['molecular vibrations','electronic transitions','molecular rotations','ionization of atoms'],'IR photons have the energy to change vibrational states (bond stretching and bending).',['IR → vibration.']),
+Q('Ultraviolet and visible radiation are associated with…',['electronic transitions','molecular rotations','molecular vibrations','nuclear transitions'],'Electrons moving between energy levels need UV/visible-energy photons.',['Which transition needs the biggest energy gaps?'])
+],[
+Q('Compared with visible light, infrared radiation has…',['longer wavelength, lower frequency, lower photon energy','shorter wavelength, higher frequency','longer wavelength, higher frequency','the same photon energy'],'The order in energy is IR &lt; visible; wavelength is inversely related to energy.',['Is IR lower or higher energy than visible?']),
+Q('Radiation A has λ = 500 nm. Radiation B has λ = 10 μm. Which statement is correct?',['B has lower frequency and lower photon energy than A.','B has higher frequency than A.','A and B have the same photon energy.','A has lower photon energy than B.'],'10 μm = 10,000 nm, a much longer wavelength than 500 nm, so lower frequency and energy (B is infrared).',['Convert μm to nm: 1 μm = 1000 nm.']),
+Q('Which radiation would most likely cause a bond in an HCl molecule to vibrate more strongly?',['Infrared','Microwave','Ultraviolet','Radio waves'],'IR photons match vibrational energy gaps.',['Vibration ↔ IR.']),
+Q('A substance absorbs UV light but none of the visible light. To the eye, the substance would appear…',['colorless','blue','red','black'],'No visible wavelengths are removed, so it looks colorless (or white if solid).',['Color we see comes from absorbed visible wavelengths.'])
+],[
+Q('A molecule absorbs at 300 nm but not at 600 nm. Which explanation is best?',['The energy gap for an electronic transition matches 300 nm photons but not 600 nm photons.','The 600 nm photons have more energy than the molecule can handle.','Absorption occurs for all wavelengths shorter than 600 nm.','The molecule only absorbs microwave radiation.'],'Absorption requires photon energy exactly equal to a gap. 300 nm photons have twice the energy of 600 nm photons; only the former matches a gap here.',['What condition must a photon meet to be absorbed?']),
+Q('A gas-phase molecule shows absorption peaks at 3 GHz, at 2100 cm⁻¹ (infrared), and at 200 nm. Which assignment is correct?',['3 GHz: rotation; 2100 cm⁻¹: vibration; 200 nm: electronic','3 GHz: vibration; 2100 cm⁻¹: rotation; 200 nm: electronic','3 GHz: electronic; 2100 cm⁻¹: vibration; 200 nm: rotation','3 GHz: rotation; 2100 cm⁻¹: electronic; 200 nm: vibration'],'3 GHz is microwave (rotation); 2100 cm⁻¹ is IR (vibration); 200 nm is UV (electronic).',['Place each peak in a region: microwave, IR, UV.','Match region to transition type.']),
+Q('Why is UV radiation more likely than IR to break chemical bonds?',['UV photons have higher energy per photon','UV photons are more numerous','UV photons have longer wavelengths','UV radiation is a different kind of wave'],'Higher frequency means higher energy per photon: E = hν.',['E = hν — which has the higher frequency?']),
+Q('When an atom absorbs a photon and later emits a photon of the same wavelength, which statement is true?',['The emitted photon’s energy equals the energy gap it returned across, which equals the absorbed photon’s energy.','The emitted photon always has more energy than was absorbed.','Energy is destroyed during absorption.','The atom gains energy on emission.'],'Absorption raises the energy by hν; emission across the same gap lowers it by the same amount.',['Is the energy gap the same going up and down?'])
+]]});
+
+TOPIC({id:'3.12',title:'Properties of Photons',
+obj:'calculate and compare photon wavelength, frequency and energy using c = λν and E = hν, and relate absorbed or emitted photon energy to an electronic transition. (Photoelectric effect is included below as a bonus extension.)',
+summary:`<p>Every photon of frequency ν has energy <b>E = hν</b>, and its wavelength and frequency are linked by <b>c = λν</b>. Combine them: <b>E = hc/λ</b>.</p>
+<ul><li><b>Absorption:</b> species gains exactly E<sub>photon</sub>. <b>Emission:</b> it loses exactly E<sub>photon</sub>.</li>
+<li><b>Per mole:</b> multiply by Avogadro’s number to get J/mol (then ÷1000 for kJ/mol).</li>
+<li><b>Units:</b> convert nm → m (× 10⁻⁹) before using c = 2.998 × 10⁸ m/s.</li></ul>
+<h3>Bonus: the photoelectric effect</h3>
+<p>(This idea is a classic — it is <b>not listed</b> in the 2024 AP CED’s Unit 3 text — but it builds on E = hν and is good for understanding.) A metal ejects electrons only if the photon energy is at least the <b>work function Φ</b> (the minimum energy to free an electron). The maximum KE of the ejected electron is <b>KE<sub>max</sub> = hν − Φ</b>. Below the threshold frequency <i>no</i> electrons are emitted, however intense the light; more intensity means more photons → more electrons, not faster ones.</p>`,
+eqs:[{f:'c = λν',n:'c = 2.998 × 10⁸ m/s (AP sheet)'},{f:'E = hν = hc/λ',n:'h = 6.626 × 10⁻³⁴ J·s (AP sheet)'},{f:'KE<sub>max</sub> = hν − Φ',n:'photoelectric effect (bonus; not required)'}],
+traps:['<b>Wavelength in nm → m</b> before calculating.','<b>Higher frequency, higher energy; shorter wavelength, higher energy.</b> Don’t mix them up.','<b>Photon energy ≠ intensity.</b> Intensity = number of photons per time.','<b>Per photon vs. per mole</b> — check the units asked for (J vs kJ/mol).','<b>Photoelectric threshold:</b> if hν &lt; Φ, no electrons — regardless of intensity or time.'],
+diagram:null,
+levels:[[
+Q('The energy of a photon is given by…',['E = hν','E = ν/h','E = h/ν','E = cλ'],'Planck’s relation: energy is proportional to frequency.',['Energy and frequency are directly proportional.']),
+Q('The wavelength and frequency of light are related by…',['c = λν','c = λ/ν','c = ν/λ','c = λ + ν'],'The speed of light equals wavelength × frequency.',['Wave speed = wavelength × frequency.']),
+Q('Which photon has the greatest energy?',['The one with the highest frequency','The one with the longest wavelength','The one with the lowest frequency','All photons have equal energy'],'E = hν, so higher frequency means higher energy.',['E = hν']),
+Q('When an atom absorbs a photon, its energy…',['increases by the photon’s energy','decreases by the photon’s energy','stays the same','becomes zero'],'Energy is conserved: the atom’s energy goes up by hν.',['Where does the photon’s energy go?'])
+],[
+Q('What is the frequency of light with a wavelength of 500. nm? (c = 3.00 × 10⁸ m/s)',['6.00 × 10¹⁴ s⁻¹','1.67 × 10⁻⁶ s⁻¹','6.00 × 10⁶ s⁻¹','1.50 × 10² s⁻¹'],'ν = c/λ = 3.00 × 10⁸ m/s ÷ 5.00 × 10⁻⁷ m = 6.00 × 10¹⁴ s⁻¹. Convert nm to m first.',['Convert 500 nm to meters: 5.00 × 10⁻⁷ m.','ν = c ÷ λ.']),
+Q('What is the energy of one photon of frequency 6.00 × 10¹⁴ s⁻¹? (h = 6.626 × 10⁻³⁴ J·s)',['3.98 × 10⁻¹⁹ J','9.05 × 10⁴⁷ J','1.11 × 10⁻⁴⁸ J','3.98 × 10⁻²⁰ J'],'E = hν = (6.626 × 10⁻³⁴)(6.00 × 10¹⁴) = 3.98 × 10⁻¹⁹ J.',['E = hν — just multiply.']),
+Q('Which has more energy per photon: red light (700 nm) or blue light (450 nm)?',['Blue light','Red light','They are equal','Cannot be determined'],'Shorter wavelength → higher frequency → higher energy.',['E = hc/λ: smaller λ gives larger E.']),
+Q('A photon has energy 4.97 × 10⁻¹⁹ J. What is its wavelength? (h = 6.626 × 10⁻³⁴ J·s, c = 2.998 × 10⁸ m/s)',['400 nm','2.50 × 10³ nm','7.50 × 10¹⁴ nm','4.0 nm'],'λ = hc/E = (6.626 × 10⁻³⁴)(2.998 × 10⁸)/(4.97 × 10⁻¹⁹) = 4.00 × 10⁻⁷ m = 400 nm.',['Use λ = hc/E.','Keep SI units, then convert m → nm.'])
+],[
+Q('A metal has a work function Φ = 3.3 × 10⁻¹⁹ J. Very intense light of photon energy 2.5 × 10⁻¹⁹ J strikes it for a long time. What happens?',['No electrons are emitted, because each photon has less energy than Φ.','Electrons are emitted at low speed.','Electrons are emitted once intensity is high enough.','Electrons are emitted after a time delay.'],'One photon interacts with one electron. If each photon’s energy is below Φ, none can free an electron, no matter how many photons arrive.',['Does one electron absorb many photons at once?','Compare photon energy with Φ.']),
+Q('Light with photon energy 4.5 × 10⁻¹⁹ J hits a metal with Φ = 3.3 × 10⁻¹⁹ J. What is the maximum kinetic energy of an emitted electron?',['1.2 × 10⁻¹⁹ J','7.8 × 10⁻¹⁹ J','3.3 × 10⁻¹⁹ J','0 J'],'KE<sub>max</sub> = E<sub>photon</sub> − Φ = 4.5 − 3.3 = 1.2 × 10⁻¹⁹ J.',['KE<sub>max</sub> = hν − Φ.']),
+Q('A photon of energy 4.00 × 10⁻¹⁹ J is absorbed by each of 1 mole of molecules. What is the total energy absorbed? (N<sub>A</sub> = 6.022 × 10²³ mol⁻¹)',['241 kJ','4.00 × 10⁻¹⁹ kJ','2.41 × 10⁵ kJ','1.51 × 10⁻⁴² kJ'],'(4.00 × 10⁻¹⁹ J)(6.022 × 10²³) = 2.41 × 10⁵ J = 241 kJ.',['Multiply by Avogadro’s number.','Convert J to kJ.']),
+Q('An electron in a hydrogen atom falls between two levels separated by 3.03 × 10⁻¹⁹ J and emits a photon. Which wavelength is closest? (h = 6.626 × 10⁻³⁴ J·s, c = 2.998 × 10⁸ m/s)',['656 nm','6.56 nm','1.52 × 10³ nm','456 nm'],'λ = hc/E = (6.626 × 10⁻³⁴)(2.998 × 10⁸)/(3.03 × 10⁻¹⁹) = 6.56 × 10⁻⁷ m = 656 nm (red light).',['Photon energy equals the level gap.','λ = hc/E; convert to nm at the end.'])
+]],
+guided:[
+{id:'3.12-g1',title:'Energy of a blue photon',intro:'<p>Light of wavelength <b>450 nm</b> is absorbed by a sample. Find the frequency, the energy per photon, and the energy per mole of photons. Use c = 2.998 × 10⁸ m/s, h = 6.626 × 10⁻³⁴ J·s, N<sub>A</sub> = 6.022 × 10²³ mol⁻¹. (Enter numbers like 6.66e14.)</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Convert 450 nm to meters.',ans:4.50e-7,tol:0.01,unit:'m',show:'4.50 × 10⁻⁷ m',fb:'1 nm = 10⁻⁹ m.',miss:'Multiply nm by 10⁻⁹.'},
+{type:'num',p:'<b>Step 2.</b> Frequency ν = c/λ?',ans:6.66e14,tol:0.015,unit:'s⁻¹',show:'6.66 × 10¹⁴ s⁻¹',fb:'ν = 2.998 × 10⁸ ÷ 4.50 × 10⁻⁷ = 6.66 × 10¹⁴ s⁻¹.',miss:'Divide c by the wavelength in meters.'},
+{type:'num',p:'<b>Step 3.</b> Energy of one photon, E = hν?',ans:4.41e-19,tol:0.015,unit:'J',show:'4.41 × 10⁻¹⁹ J',fb:'6.626 × 10⁻³⁴ × 6.66 × 10¹⁴ = 4.41 × 10⁻¹⁹ J.',miss:'Multiply h by your frequency.'},
+{type:'num',p:'<b>Step 4.</b> Energy per mole of photons in kJ/mol?',ans:265.7,tol:0.015,unit:'kJ/mol',show:'266 kJ/mol',fb:'4.41 × 10⁻¹⁹ J × 6.022 × 10²³ = 2.66 × 10⁵ J/mol = 266 kJ/mol.',miss:'Multiply by Avogadro’s number, then divide by 1000.'}],
+final:'450 nm photons carry 4.41 × 10⁻¹⁹ J each, or about 266 kJ/mol.'},
+{id:'3.12-g2',title:'Photoelectric effect (bonus)',intro:'<p>A metal has work function <b>Φ = 4.40 × 10⁻¹⁹ J</b>. It is illuminated by ultraviolet light of wavelength <b>250 nm</b>. (h = 6.626 × 10⁻³⁴ J·s, c = 2.998 × 10⁸ m/s)</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Energy of one photon (E = hc/λ)?',ans:7.95e-19,tol:0.015,unit:'J',show:'7.95 × 10⁻¹⁹ J',fb:'E = (6.626 × 10⁻³⁴)(2.998 × 10⁸)/(2.50 × 10⁻⁷) = 7.95 × 10⁻¹⁹ J.',miss:'Convert 250 nm to 2.50 × 10⁻⁷ m first.'},
+{type:'mc',p:'<b>Step 2.</b> Will electrons be ejected?',c:['Yes — the photon energy is greater than Φ.','No — the photon energy is less than Φ.','Only if the light is more intense.','Only after a delay.'],miss:'Compare photon energy with Φ.',fb:'7.95 × 10⁻¹⁹ J &gt; 4.40 × 10⁻¹⁹ J, so electrons are ejected.'},
+{type:'num',p:'<b>Step 3.</b> Maximum kinetic energy of the ejected electrons?',ans:3.55e-19,tol:0.015,unit:'J',show:'3.55 × 10⁻¹⁹ J',fb:'KE<sub>max</sub> = 7.95 × 10⁻¹⁹ − 4.40 × 10⁻¹⁹ = 3.55 × 10⁻¹⁹ J.',miss:'Subtract the work function from the photon energy.'},
+{type:'mc',p:'<b>Step 4.</b> If the light intensity is doubled (same wavelength), what happens?',c:['Twice as many electrons are ejected, with the same maximum KE.','The same number of electrons, with twice the maximum KE.','Twice as many electrons, with twice the maximum KE.','No electrons at all.'],miss:'Intensity is about the number of photons, not the energy per photon.',fb:'Each photon still has the same energy, so KE<sub>max</sub> is unchanged; twice the photons free about twice the electrons.'}],
+final:'Photon energy sets KE<sub>max</sub>; intensity sets how many electrons.'}]
+});
+
+TOPIC({id:'3.13',title:'Beer–Lambert Law',
+obj:'relate absorbance to concentration, path length and molar absorptivity (A = εbc), and use a calibration curve to find an unknown concentration.',
+summary:`<p>A spectrophotometer measures how much light a solution absorbs. The <b>Beer–Lambert law</b>: <b>A = εbc</b>.</p>
+<ul><li><b>A</b> = absorbance (no units). <b>ε</b> = molar absorptivity (L·mol⁻¹·cm⁻¹): how strongly a species absorbs <i>at that wavelength</i>. <b>b</b> = path length (cm; a standard cuvette is 1.00 cm). <b>c</b> = concentration (mol/L).</li>
+<li>With b and λ fixed, <b>A is proportional to c</b> — a straight line through the origin. Doubling c doubles A.</li>
+<li>Use the wavelength of <b>maximum absorbance (λ<sub>max</sub>)</b> for best sensitivity.</li>
+<li><b>Procedure:</b> blank the instrument with solvent → measure several standards of known c → plot A vs c (calibration curve) → measure the unknown’s A and read c from the line (or use the slope).</li></ul>
+<p><b>Error sources:</b> wrong wavelength; dirty/scratched or fingerprinted cuvette; not blanking; bubbles; very high concentrations (the line bends); diluting incorrectly; reading before the sample is mixed.</p>`,
+eqs:[{f:'A = εbc',n:'Beer–Lambert law (AP sheet). A: absorbance, b: path length, c: concentration'},{f:'slope of A vs c = εb',n:'from a calibration curve; if b = 1.00 cm then slope = ε'}],
+traps:['<b>Absorbance has no units</b>; ε does (L·mol⁻¹·cm⁻¹).','<b>Linearity only holds at moderate concentrations</b> — the curve flattens when the solution is too concentrated.','<b>Remember to un-dilute:</b> if you diluted the sample before measuring, multiply back.','<b>Choose λ<sub>max</sub> of the absorbing species</b> — not the color you see. A blue solution absorbs orange–red light.','<b>Standards must be in the same solvent and cuvette</b> as the unknown.'],
+diagram:'beer',
+levels:[[
+Q('The Beer–Lambert law is…',['A = εbc','A = ε/bc','A = εb/c','A = bc/ε'],'Absorbance is proportional to molar absorptivity, path length and concentration.',['A is the product of the three other quantities.']),
+Q('If path length and wavelength are constant, absorbance is directly proportional to…',['concentration','temperature','molar mass','volume only'],'A = (εb)c with εb constant: A ∝ c.',['What is the variable left in A = εbc?']),
+Q('A spectrophotometer is usually set to the wavelength of…',['maximum absorbance (λ<sub>max</sub>)','minimum absorbance','the lamp’s color','zero transmission'],'At λ<sub>max</sub> a small change in concentration gives the largest change in A (best sensitivity).',['Where would the signal be strongest?']),
+Q('Absorbance (A) is…',['unitless','measured in mol/L','measured in cm','measured in L·mol⁻¹·cm⁻¹'],'A is a logarithmic ratio of light intensities, which has no units. ε carries L·mol⁻¹·cm⁻¹.',['If ε has units and b and c have units, what do they cancel to?'])
+],[
+Q('A solution has ε = 1.50 × 10³ L·mol⁻¹·cm⁻¹, b = 1.00 cm and c = 2.0 × 10⁻⁴ M. What is A?',['0.30','7.5 × 10⁶','3.0 × 10⁻⁴','0.0030'],'A = εbc = (1.50 × 10³)(1.00)(2.0 × 10⁻⁴) = 0.30.',['Multiply the three quantities.','1500 × 2.0 × 10⁻⁴ = ?']),
+Q('The absorbance of a solution is 0.600 in a 1.00 cm cuvette; ε = 1200 L·mol⁻¹·cm⁻¹. What is the concentration?',['5.00 × 10⁻⁴ M','7.20 × 10² M','2.00 × 10³ M','0.600 M'],'c = A/(εb) = 0.600/(1200 × 1.00) = 5.00 × 10⁻⁴ M.',['Rearrange A = εbc for c.']),
+Q('If the concentration of a solution is doubled (same cuvette, same wavelength), the absorbance…',['doubles','halves','stays the same','increases four-fold'],'A ∝ c.',['Direct proportionality.']),
+Q('A student switches from a 1.00 cm cuvette to a 2.00 cm cuvette for the same solution. The absorbance…',['doubles','halves','stays the same','increases four-fold'],'A ∝ b, so doubling the path length doubles the absorbance.',['b is also directly proportional to A.'])
+],[
+Q('Standards of 0.010, 0.020 and 0.040 M give A = 0.12, 0.24 and 0.48 (1.00 cm cuvette). An unknown has A = 0.36. What is its concentration?',['0.030 M','0.036 M','0.30 M','0.012 M'],'The slope is 0.12/0.010 = 12 L/mol, so c = 0.36/12 = 0.030 M. (The data fit a line through the origin, as Beer–Lambert predicts.)',['Find the slope (A ÷ c) from any standard.','c = A ÷ slope.']),
+Q('A student’s calibration curve is linear up to 0.050 M but flattens at higher concentrations. What should the student do for an unknown that reads off the flat part?',['Dilute the unknown into the linear range, measure again, and correct for the dilution.','Extend the straight line and read the concentration from it.','Use a different cuvette without remeasuring standards.','Switch to a wavelength with lower absorbance without a new curve.'],'Beer’s law is only linear over a limited range. Dilute into the linear range, then multiply back by the dilution factor.',['Where is the relationship valid?','What can be done to a too-concentrated sample?']),
+Q('An unknown solution was diluted from 10.0 mL to 50.0 mL before measuring. The diluted solution has A = 0.36, and the calibration slope is 12 L/mol (1.00 cm cuvette). What is the concentration of the original unknown?',['0.15 M','0.030 M','0.0060 M','0.36 M'],'c(diluted) = 0.36/12 = 0.030 M. The dilution factor is 50.0/10.0 = 5, so c(original) = 0.030 × 5 = 0.15 M.',['Find the diluted concentration first.','Then reverse the dilution.','Dilution factor = final/initial volume.']),
+Q('A solution looks blue because it absorbs strongly in the orange–red region. For the best Beer–Lambert measurement, the spectrophotometer should be set to…',['the wavelength of maximum absorbance, in the orange–red region','the blue region','the wavelength at which absorbance is zero','any wavelength; they are all equivalent'],'You want the wavelength the solution absorbs most, not the color it transmits. This is where A responds most to concentration.',['A solution’s color is the light it does not absorb.'])
+]],
+guided:[
+{id:'3.13-g1',title:'Find an unknown with Beer–Lambert',intro:'<p>A 2.00 × 10⁻⁴ M standard of a dye gives A = 0.460 at λ<sub>max</sub> in a 1.00 cm cuvette. An unknown dye sample, diluted 5.00-fold (10.0 mL → 50.0 mL) before measurement, has A = 0.690 under the same conditions.</p>',
+steps:[{type:'num',p:'<b>Step 1.</b> Calculate ε from the standard (L·mol⁻¹·cm⁻¹).',ans:2300,tol:0.015,unit:'L·mol⁻¹·cm⁻¹',show:'2.30 × 10³',fb:'ε = A/(bc) = 0.460/(1.00 × 2.00 × 10⁻⁴) = 2.30 × 10³ L·mol⁻¹·cm⁻¹.',miss:'Rearrange A = εbc for ε.',hint:'ε = A ÷ (b × c)'},
+{type:'num',p:'<b>Step 2.</b> Concentration of the <i>diluted</i> unknown (M)?',ans:3.00e-4,tol:0.015,unit:'M',show:'3.00 × 10⁻⁴ M',fb:'c = A/(εb) = 0.690/(2300 × 1.00) = 3.00 × 10⁻⁴ M. (Check: A is 1.5 × the standard, so c is 1.5 × as well.)',miss:'Use the ε from step 1 and the unknown’s A.'},
+{type:'num',p:'<b>Step 3.</b> Concentration of the <i>original</i> (undiluted) unknown (M)?',ans:1.50e-3,tol:0.015,unit:'M',show:'1.50 × 10⁻³ M',fb:'Dilution factor 50.0/10.0 = 5.00, so 3.00 × 10⁻⁴ × 5.00 = 1.50 × 10⁻³ M.',miss:'Reverse the dilution: multiply by the dilution factor.'},
+{type:'mc',p:'<b>Step 4.</b> If the same unknown were measured in a 2.00 cm cuvette, the absorbance would be…',c:['1.38 (doubles)','0.345 (halves)','0.690 (unchanged)','2.76 (quadruples)'],miss:'A is directly proportional to path length b.',fb:'A ∝ b, so doubling b doubles A to 1.38.'}],
+final:'The original unknown is 1.50 × 10⁻³ M. Working from the ratio of absorbances is a great shortcut when ε and b are the same.'}]
+});
+
+window.FORMULAS=[
+{h:'Gases',rows:[
+['Ideal gas law','PV = nRT','n in mol, T in K. R below.','g'],
+['Combined gas law','P<sub>1</sub>V<sub>1</sub>/T<sub>1</sub> = P<sub>2</sub>V<sub>2</sub>/T<sub>2</sub>','fixed n; T in kelvin','g'],
+['Dalton’s law','P<sub>total</sub> = P<sub>A</sub> + P<sub>B</sub> + P<sub>C</sub> + …','partial pressures add','g'],
+['Partial pressure','P<sub>A</sub> = P<sub>total</sub> × X<sub>A</sub>','X<sub>A</sub> = moles A ÷ total moles','g'],
+['Moles from mass','n = m / M','M = molar mass (g/mol)','g'],
+['Density','D = m / V','gas density: D = PM/RT (derived — memorize)','g'],
+['Molar mass from gas data','M = DRT / P','derived from PV = nRT','m'],
+['Kinetic energy','KE = ½ m v<sup>2</sup>','same T → same average KE for all gases','g'],
+['KE and temperature','average KE ∝ T (kelvin)','speed ∝ √(T/m)','m'],
+['Boyle / Charles / Avogadro','P ∝ 1/V ; V ∝ T ; V ∝ n','each with the other variables fixed','m']]},
+{h:'Solutions',rows:[
+['Molarity','M = n<sub>solute</sub> / L<sub>solution</sub>','mol/L','g'],
+['Dilution','M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub>','moles of solute conserved','m'],
+['Particles from moles','N = n × 6.022 × 10²³','Avogadro’s number is given','m'],
+['Ions from formula','1 M CaCl<sub>2</sub> → 1 M Ca<sup>2+</sup> + 2 M Cl<sup>−</sup>','count the subscripts','m']]},
+{h:'Light, spectroscopy and Coulomb',rows:[
+['Wave equation','c = λν','λ in m, ν in s⁻¹ (Hz)','g'],
+['Photon energy','E = hν = hc/λ','per photon; × N<sub>A</sub> for per mole','g'],
+['Beer–Lambert law','A = εbc','A unitless; ε in L·mol⁻¹·cm⁻¹; b in cm','g'],
+['Coulomb’s law','F ∝ q<sub>1</sub>q<sub>2</sub> / r<sup>2</sup>','sets strength of IMFs and ionic bonds','g'],
+['Retention factor','R<sub>f</sub> = d<sub>spot</sub> / d<sub>solvent front</sub>','between 0 and 1','m'],
+['Photoelectric (bonus)','KE<sub>max</sub> = hν − Φ','not required by the CED','m']]},
+{h:'Constants & conversions (AP sheet values)',rows:[
+['Gas constant R','0.08206 L·atm·mol⁻¹·K⁻¹ &nbsp;=&nbsp; 8.314 J·mol⁻¹·K⁻¹','choose the version that matches your units','g'],
+['STP','273.15 K and 1.0 atm','ideal gas ≈ 22.4 L/mol','g'],
+['Pressure','1 atm = 760 mm Hg = 760 torr','1 atm ≈ 101.3 kPa','g'],
+['Temperature','K = °C + 273.15','','g'],
+['Planck’s constant h','6.626 × 10⁻³⁴ J·s','','g'],
+['Speed of light c','2.998 × 10⁸ m/s','often rounded to 3.00 × 10⁸','g'],
+['Avogadro’s number','6.022 × 10²³ mol⁻¹','','g'],
+['Metric prefixes','nano (n) 10⁻⁹ · micro (μ) 10⁻⁶ · milli (m) 10⁻³ · centi (c) 10⁻²','1 nm = 10⁻⁹ m','g']]}
+];
+window.RESOURCES=[
+['https://chemistry-teaching-resources.com/Resources/APNotes/Unit3/Unit_3_Student_Notes_With_Questions.pdf','Gordon Watson — Unit 3 Student Notes (with questions) [PDF]','Detailed notes and practice problems for every topic 3.1–3.13. CC BY-NC-SA 4.0.'],
+['https://chemistry-teaching-resources.com/APChemUnit3.html','Gordon Watson — Unit 3 resource page','Notes without answers, a questions-only PDF (MC &amp; FRQ), whiteboards, and videos.'],
+['https://chemistry-teaching-resources.com/Resources/APNotes/Unit3/Unit_3_Questions_Only.pdf','Unit 3 MC &amp; FRQ questions only [PDF]','Extra practice questions to try after this guide.'],
+['https://apcentral.collegeboard.org/media/pdf/ap-chemistry-course-and-exam-description.pdf?course=ap-chemistry','College Board — AP Chemistry Course and Exam Description (CED) [PDF]','The official learning objectives for Unit 3 (pages ~53–72), the equation sheet, and the exclusions.'],
+['https://apcentral.collegeboard.org/media/pdf/ap-chemistry-course-at-a-glance.pdf','College Board — AP Chemistry Course at a Glance [PDF]','Unit weightings: Unit 3 is 18–22% of the exam, about 14–15 class periods.'],
+['https://apstudents.collegeboard.org/courses/ap-chemistry','College Board — AP Chemistry student page','AP Classroom has the official Unit 3 Progress Check (ask your teacher for access).']
+];
+window.FRQS=[
+{title:'Boiling points and intermolecular forces',topics:'3.1',stem:'<p>The table gives boiling points for three compounds of similar molar mass.</p><table><tr><th>Compound</th><th>Formula</th><th>Molar mass (g/mol)</th><th>Boiling point (°C)</th></tr><tr><td>Propane</td><td>CH<sub>3</sub>CH<sub>2</sub>CH<sub>3</sub></td><td>44</td><td>−42</td></tr><tr><td>Dimethyl ether</td><td>CH<sub>3</sub>OCH<sub>3</sub></td><td>46</td><td>−24</td></tr><tr><td>Ethanol</td><td>CH<sub>3</sub>CH<sub>2</sub>OH</td><td>46</td><td>78</td></tr></table>',
+parts:[
+{q:'Identify the strongest type of intermolecular force in a pure sample of each compound.',a:'Propane: London dispersion forces (nonpolar). Dimethyl ether: dipole–dipole (it is polar, bent at O) plus LDF. Ethanol: hydrogen bonding (H bonded to O, with lone pairs on O of neighbors), plus dipole–dipole and LDF.'},
+{q:'Explain why dimethyl ether has a higher boiling point than propane even though their molar masses are almost equal.',a:'Similar molar mass and electron count means similar LDF. Dimethyl ether is polar, so its molecules also attract each other by permanent dipole–dipole forces. Extra attractions must be overcome to vaporize it, so it boils at a higher temperature.'},
+{q:'Explain, in terms of particles, why ethanol boils much higher than dimethyl ether, which has the same molecular formula.',a:'Ethanol has an O–H bond: the δ+ H on one molecule is attracted to a lone pair on the O of a neighboring molecule (hydrogen bond), a much stronger attraction than dipole–dipole. Dimethyl ether has no H on O (the H atoms are on carbon), so it cannot hydrogen-bond with itself. Much more energy is needed to separate ethanol molecules.'},
+{q:'Predict whether 1-butanol (CH<sub>3</sub>CH<sub>2</sub>CH<sub>2</sub>CH<sub>2</sub>OH) has a higher or lower boiling point than ethanol, and justify your prediction.',a:'Higher (it actually boils near 117 °C). Both hydrogen-bond, but butanol has two more CH<sub>2</sub> groups: more electrons and more surface area give stronger London dispersion forces in addition to the hydrogen bonding.'}]},
+{title:'Four unknown solids',topics:'3.2',stem:'<p>Four white-to-gray solids were tested at 25 °C.</p><table><tr><th>Solid</th><th>Melting point (°C)</th><th>Conducts as solid</th><th>Conducts when molten/dissolved</th><th>When struck with a hammer</th></tr><tr><td>1</td><td>801</td><td>no</td><td>yes</td><td>shatters</td></tr><tr><td>2</td><td>1710</td><td>no</td><td>no (insoluble)</td><td>very hard; does not deform</td></tr><tr><td>3</td><td>80</td><td>no</td><td>no</td><td>soft; crumbles</td></tr><tr><td>4</td><td>1085</td><td>yes</td><td>yes</td><td>flattens without breaking</td></tr></table>',
+parts:[
+{q:'Classify each solid as ionic, covalent network, molecular, or metallic.',a:'1: ionic. 2: covalent network. 3: molecular. 4: metallic.'},
+{q:'Explain why Solid 1 does not conduct electricity as a solid but does when molten or dissolved.',a:'In the solid, ions are fixed in lattice positions and cannot move. When melted or dissolved, the ions are free to move and carry charge.'},
+{q:'Explain, at the particle level, why Solid 2 has a far higher melting point than Solid 3.',a:'Melting Solid 2 requires breaking strong covalent bonds throughout a 3-D network of atoms. Melting Solid 3 only overcomes weak intermolecular forces between separate molecules, so less energy is needed.'},
+{q:'Explain why Solid 1 shatters but Solid 4 flattens when struck.',a:'In Solid 1 a displaced layer puts ions of like charge adjacent, so repulsion cleaves the crystal (brittle). In Solid 4 the delocalized electron sea keeps the metal cations bonded even as layers slide, so it is malleable.'}]},
+{title:'A mixture of noble gases',topics:'3.4, 3.5, 3.6',stem:'<p>A rigid 1.50 L container holds 0.0500 mol of Ne and 0.0250 mol of Ar at 300. K. Assume ideal behavior unless told otherwise. R = 0.08206 L·atm·mol⁻¹·K⁻¹.</p>',
+parts:[
+{q:'Calculate the total pressure in the container, in atm.',a:'n<sub>total</sub> = 0.0750 mol. P = nRT/V = (0.0750)(0.08206)(300.)/(1.50) = 1.23 atm.'},
+{q:'Calculate the partial pressure of Ne.',a:'X(Ne) = 0.0500/0.0750 = 0.667. P(Ne) = 0.667 × 1.23 atm = 0.821 atm.'},
+{q:'Compare the average kinetic energy and the average speed of Ne atoms with Ar atoms in this container.',a:'Same temperature → the same average kinetic energy. Ne is lighter (20.2 vs 39.9 g/mol), so since KE = ½mv<sup>2</sup>, Ne atoms have a higher average speed (by about √(39.9/20.2) ≈ 1.4×).'},
+{q:'The container is heated to 600. K. Calculate the new total pressure, and explain the change using KMT.',a:'Rigid container, same n: P ∝ T so P doubles to 2.46 atm. At higher T the average KE is higher, so the atoms hit the walls more often and with more force.'},
+{q:'At extremely high pressure and low temperature, would the measured pressure of a real gas be exactly what PV = nRT predicts? Explain using particle behavior.',a:'No. At low T and high P particles are close together and slow: attractions between particles reduce the force of wall collisions (pressure lower than ideal), and at very high pressure the particles’ own volume becomes a significant part of the container (volume or pressure higher than ideal). The ideal model assumes neither.'}]},
+{title:'Making and analyzing a salt solution',topics:'3.7, 3.8, 3.10',stem:'<p>A student dissolves 3.55 g of Na<sub>2</sub>SO<sub>4</sub> (molar mass 142.04 g/mol) in water and dilutes to exactly 250.0 mL in a volumetric flask.</p>',
+parts:[
+{q:'Calculate the molarity of the Na<sub>2</sub>SO<sub>4</sub> solution.',a:'n = 3.55/142.04 = 0.0250 mol. M = 0.0250 mol ÷ 0.2500 L = 0.100 M.'},
+{q:'What is [Na<sup>+</sup>] in the solution?',a:'Each formula unit gives 2 Na<sup>+</sup>: [Na<sup>+</sup>] = 0.200 M.'},
+{q:'The student takes 10.0 mL of this solution and dilutes it to 100.0 mL. Calculate the new Na<sub>2</sub>SO<sub>4</sub> concentration.',a:'M<sub>2</sub> = (0.100)(10.0)/(100.0) = 0.0100 M.'},
+{q:'Describe the particulate-level picture of the solution, including the interactions between particles and how the diagram would change after the dilution in part (c).',a:'Separate Na<sup>+</sup> and SO<sub>4</sub><sup>2−</sup> ions in a 2 : 1 ratio, each surrounded by water molecules: the O (δ−) ends point toward Na<sup>+</sup> and the H (δ+) ends point toward SO<sub>4</sub><sup>2−</sup> (ion–dipole attractions), with water molecules also hydrogen-bonded to each other. After the 10-fold dilution, the diagram shows one-tenth as many ions per same volume (the same particles spread through ten times as much water).'},
+{q:'Explain why Na<sub>2</sub>SO<sub>4</sub> dissolves in water but not in hexane.',a:'Water is polar and forms strong ion–dipole attractions with Na<sup>+</sup> and SO<sub>4</sub><sup>2−</sup>, which compensate for the energy needed to separate the ions. Hexane is nonpolar and can only offer weak London dispersion attractions to the ions, so the ionic lattice stays intact.'}]},
+{title:'Spectrophotometric analysis of a dye',topics:'3.11, 3.12, 3.13',stem:'<p>A student studies a red dye. The dye absorbs most strongly at 500. nm. Standard solutions are measured in a 1.00 cm cuvette:</p><table><tr><th>[Dye] (M)</th><th>1.0 × 10⁻⁵</th><th>2.0 × 10⁻⁵</th><th>4.0 × 10⁻⁵</th><th>6.0 × 10⁻⁵</th></tr><tr><td>Absorbance</td><td>0.12</td><td>0.24</td><td>0.48</td><td>0.72</td></tr></table><p>An unknown dye sample has A = 0.36 under identical conditions. (h = 6.626 × 10⁻³⁴ J·s, c = 2.998 × 10⁸ m/s)</p>',
+parts:[
+{q:'Why should the spectrophotometer be set to 500. nm?',a:'It is the wavelength of maximum absorbance (λ<sub>max</sub>) for the dye, which gives the greatest sensitivity: the largest change in absorbance for a given change in concentration.'},
+{q:'Determine the molar absorptivity ε of the dye, with units.',a:'ε = A/(bc) = 0.12/(1.00 cm × 1.0 × 10⁻⁵ M) = 1.2 × 10⁴ L·mol⁻¹·cm⁻¹ (each standard gives the same value).'},
+{q:'Determine the concentration of the unknown.',a:'c = A/(εb) = 0.36/(1.2 × 10⁴ × 1.00) = 3.0 × 10⁻⁵ M.'},
+{q:'Calculate the energy of one photon of 500. nm light.',a:'E = hc/λ = (6.626 × 10⁻³⁴)(2.998 × 10⁸)/(5.00 × 10⁻⁷) = 3.97 × 10⁻¹⁹ J.'},
+{q:'The dye’s absorption at 500 nm corresponds to which type of transition? Would infrared light of longer wavelength cause the same type of transition? Explain.',a:'Visible light causes electronic transitions. Infrared photons have lower energy and only match gaps between vibrational levels, so they cannot cause the electronic transition.'},
+{q:'A fingerprint is left on the cuvette when measuring the unknown. How does this affect the calculated concentration?',a:'The smudge scatters or absorbs some light, so the measured absorbance is higher than the dye alone would give; the calculated concentration is too high (overestimated).'}]}
+];
+
+(function(){
+'use strict';
+var TOPICS=window.TOPICS, FRQS=window.FRQS||[], FORMULAS=window.FORMULAS||[], RESOURCES=window.RESOURCES||[];
+var KEY='apchem.unit3.quest.v1';
+var S;
+function fresh(){return {lv:{},gd:{},mixed:{best:0,runs:0,last:0,total:15}}}
+function load(){try{var x=JSON.parse(localStorage.getItem(KEY));if(x&&x.lv)return x}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+S=load();
+
+/* ---------- helpers ---------- */
+function h(tag,attrs){
+  var e=document.createElement(tag),k,v,i,c;
+  if(attrs)for(k in attrs){v=attrs[k];
+    if(k==='class')e.className=v;else if(k==='html')e.innerHTML=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v);}
+  function add(c){if(c==null||c===false)return;if(Array.isArray(c))c.forEach(add);else e.appendChild(typeof c==='object'?c:document.createTextNode(String(c)));}
+  for(i=2;i<arguments.length;i++)add(arguments[i]);
+  return e;
+}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function $(id){return document.getElementById(id)}
+var LETTERS='ABCDEFG';
+var LEVELS=[null,{name:'Level 1 · Recall',badge:'🥉 Bronze',blurb:'Concept recall: vocabulary, definitions, and the big ideas.'},
+  {name:'Level 2 · Apply',badge:'🥈 Silver',blurb:'Apply the ideas: predict, compare, and do short calculations.'},
+  {name:'Level 3 · AP Style',badge:'🥇 Gold',blurb:'Exam-style: multi-step reasoning, data, and particle-level arguments.'}];
+
+/* ---------- progress ---------- */
+function lvState(tid,l){return (S.lv[tid]&&S.lv[tid][l])||{best:0,xp:0,cleared:false,perfect:false,tries:0}}
+function setLv(tid,l,o){S.lv[tid]=S.lv[tid]||{};S.lv[tid][l]=o;save()}
+function thr(n){return n>=4?n-1:n}
+function unlocked(tid,l){return l===1||lvState(tid,l-1).cleared}
+function gdState(id){return S.gd[id]||{done:false,xp:0}}
+function guidedMax(t){var m=0;(t.guided||[]).forEach(function(g){m+=g.steps.length*5});return m}
+function topicXP(t){var x=0;[1,2,3].forEach(function(l){x+=lvState(t.id,l).xp});(t.guided||[]).forEach(function(g){x+=gdState(g.id).xp});return x}
+function topicMax(t){var m=guidedMax(t);t.levels.forEach(function(L){m+=L.length*10});return m}
+function totalXP(){return TOPICS.reduce(function(a,t){return a+topicXP(t)},0)}
+function maxXP(){return TOPICS.reduce(function(a,t){return a+topicMax(t)},0)}
+var RANKS=[[0,'Lab Rookie'],[10,'Beaker Buddy'],[25,'Bunsen Burner'],[45,'Mole Master'],[65,'Titration Titan'],[85,'Chem Champion']];
+function rank(){var p=totalXP()/maxXP()*100,r=RANKS[0][1];RANKS.forEach(function(x){if(p>=x[0])r=x[1]});return r}
+function nextRank(){var p=totalXP()/maxXP()*100;for(var i=0;i<RANKS.length;i++)if(RANKS[i][0]>p)return RANKS[i];return null}
+function badgeSpans(t){
+  var out=[];
+  [1,2,3].forEach(function(l){var s=lvState(t.id,l),n=t.levels[l-1].length;
+    if(s.cleared)out.push(h('span',{class:'badge got'},LEVELS[l].badge.split(' ')[0]+' L'+l+' ✓ cleared'+(s.perfect?' ★ perfect':'')));
+    else if(unlocked(t.id,l))out.push(h('span',{class:'badge'},'○ L'+l+' open ('+s.best+'/'+n+' best)'));
+    else out.push(h('span',{class:'badge lock'},'🔒 L'+l+' locked'));});
+  if(t.guided&&t.guided.length){var d=t.guided.filter(function(g){return gdState(g.id).done}).length;
+    out.push(h('span',{class:'badge'+(d===t.guided.length?' got':'')},(d===t.guided.length?'🧪 ✓':'🧪')+' Guided '+d+'/'+t.guided.length));}
+  return out;
+}
+function progressBar(p,label){return h('div',null,h('div',{class:'bar',role:'progressbar','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':Math.round(p),'aria-label':label},h('i',{style:'width:'+p+'%'})))}
+
+/* ---------- quiz engine ---------- */
+function quiz(root,qs,done){
+  var i=0,res=[];
+  function show(){
+    root.innerHTML='';
+    var q=qs[i],used=0,answered=false;
+    var order=shuffle(q.c.map(function(_,k){return k}));
+    root.appendChild(h('div',{class:'meta'},'Question '+(i+1)+' of '+qs.length+(q._t?' · Topic '+q._t:'')));
+    root.appendChild(progressBar(i/qs.length*100,'Quiz progress'));
+    root.appendChild(h('p',{class:'q',html:q.q}));
+    var hintBox=h('div',{'aria-live':'polite'});
+    var fb=h('div',{'aria-live':'polite'});
+    var box=h('div',{class:'choices',role:'group','aria-label':'Answer choices'});
+    var btns=[];
+    order.forEach(function(k,pos){
+      var b=h('button',{type:'button',class:'choice',onclick:function(){pick(k)}},h('span',{class:'mk'},LETTERS[pos]+'.'),h('span',{html:q.c[k]}));
+      b._k=k;btns.push(b);box.appendChild(b);});
+    root.appendChild(box);
+    var hb=null,nh=q.h.length;
+    if(nh){
+      hb=h('button',{type:'button',class:'btn sec',onclick:function(){
+        if(answered||used>=nh)return;
+        hintBox.appendChild(h('div',{class:'hint'},h('b',null,'💡 Hint '+(used+1)+' of '+nh+': '),h('span',{html:q.h[used]})));
+        used++;upd();}});
+      upd();
+      root.appendChild(h('div',{style:'margin-top:.7rem'},hb));
+    }
+    function upd(){if(!hb)return;hb.textContent=used>=nh?'💡 No more hints':'💡 Need a hint? ('+used+' of '+nh+' used)';hb.disabled=used>=nh}
+    root.appendChild(hintBox);root.appendChild(fb);
+    function pick(k){
+      if(answered)return;answered=true;
+      var ok=(k===0),pts=ok?Math.max(4,10-2*used):0;
+      btns.forEach(function(b){b.disabled=true;
+        if(b._k===0){b.classList.add('right');b.appendChild(h('span',{class:'tag'},'✓ Correct answer'))}
+        else if(b._k===k){b.classList.add('wrong');b.appendChild(h('span',{class:'tag'},'✗ Your answer'))}});
+      if(hb)hb.remove();
+      res.push({q:q,ok:ok,used:used,pts:pts});
+      var last=i===qs.length-1;
+      var nb=h('button',{type:'button',class:'btn',onclick:function(){if(last)done(res);else{i++;show();scrollTop()}}},last?'See results →':'Next question →');
+      fb.appendChild(h('div',{class:'fb '+(ok?'ok':'no'),tabindex:'-1'},
+        h('strong',{class:'s'},ok?'✓ Correct!'+(used?' (with '+used+' hint'+(used>1?'s':'')+')':' No hints needed.'):'✗ Not quite.'),
+        h('div',{html:q.e}),
+        h('div',{class:'meta',style:'margin-top:.4rem'},'+'+pts+' XP'),
+        h('div',{style:'margin-top:.6rem'},nb)));
+      nb.focus();
+    }
+  }
+  show();
+}
+function scrollTop(){var a=$('app');if(a&&a.scrollIntoView)a.scrollIntoView({block:'start'})}
+
+/* ---------- guided problems ---------- */
+function parseNum(s){
+  s=String(s).trim().replace(/[−–]/g,'-').replace(/,/g,'');
+  var m=s.match(/^([+-]?[\d.]+)\s*(?:[x×*]|e)\s*10\^?\s*([+-]?\d+)$/i);
+  if(m)return parseFloat(m[1])*Math.pow(10,parseInt(m[2],10));
+  if(s===''||isNaN(Number(s)))return NaN;
+  return Number(s);
+}
+function guided(root,g,onDone){
+  var i=0,doneSteps=[],xp=0;
+  function render(){
+    root.innerHTML='';
+    root.appendChild(h('h2',null,'🧪 '+g.title));
+    root.appendChild(h('div',{class:'card',html:g.intro}));
+    doneSteps.forEach(function(d){root.appendChild(h('div',{class:'donestep'},h('b',null,'✓ Step '+d.n+': '),h('span',{html:d.p}),h('div',null,h('b',null,'Answer: '),h('span',{html:d.ans})),h('div',{class:'meta',html:d.fb})))});
+    if(i>=g.steps.length){
+      root.appendChild(h('div',{class:'fb ok'},h('strong',{class:'s'},'✓ Problem solved!'),h('div',{html:g.final||''}),h('div',{class:'meta'},'+'+xp+' XP (max '+g.steps.length*5+')')));
+      var prev=gdState(g.id);S.gd[g.id]={done:true,xp:Math.max(prev.xp,xp)};save();
+      root.appendChild(h('div',{style:'margin-top:.8rem'},h('button',{class:'btn',type:'button',onclick:onDone},'Back to guided problems')));
+      return;
+    }
+    var st=g.steps[i],tries=0,fin=false;
+    var card=h('div',{class:'card'});
+    card.appendChild(h('div',{class:'meta'},'Step '+(i+1)+' of '+g.steps.length));
+    card.appendChild(progressBar(i/g.steps.length*100,'Guided progress'));
+    card.appendChild(h('p',{class:'q',html:st.p}));
+    var msg=h('div',{'aria-live':'polite'});
+    function advance(pts,ansHtml){
+      fin=true;xp+=pts;
+      doneSteps.push({n:i+1,p:st.p,ans:ansHtml,fb:st.fb});i++;render();
+      var f=root.querySelector('.donestep:last-of-type');
+    }
+    function wrong(){
+      tries++;
+      var m=h('div',{class:'fb no'},h('strong',{class:'s'},'✗ Not quite — try again.'),h('div',{html:st.miss||'Check your units and the previous step.'}));
+      if(st.hint&&tries>=1)m.appendChild(h('div',{class:'hint'},h('b',null,'💡 Hint: '),h('span',{html:st.hint})));
+      msg.innerHTML='';msg.appendChild(m);
+      if(tries>=2){
+        msg.appendChild(h('div',{style:'margin-top:.5rem'},h('button',{type:'button',class:'btn sec',onclick:function(){advance(1,st.type==='num'?st.show:st.c[0])}},'Show me this step')));
+      }
+    }
+    function right(){advance(tries===0?5:tries===1?3:2,st.type==='num'?st.show:st.c[0])}
+    if(st.type==='mc'){
+      var order=shuffle(st.c.map(function(_,k){return k}));
+      var box=h('div',{class:'choices',role:'group','aria-label':'Step choices'});
+      order.forEach(function(k,pos){
+        var b=h('button',{type:'button',class:'choice',onclick:function(){
+          if(k===0)right();else{b.disabled=true;b.classList.add('wrong');b.appendChild(h('span',{class:'tag'},'✗ Not this one'));wrong();}}},
+          h('span',{class:'mk'},LETTERS[pos]+'.'),h('span',{html:st.c[k]}));
+        box.appendChild(b);});
+      card.appendChild(box);
+    }else{
+      var inp=h('input',{class:'num',type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Your answer'+(st.unit?' in '+st.unit.replace(/<[^>]+>/g,''):''),placeholder:'e.g. 0.25 or 1.5e22'});
+      function check(){
+        var v=parseNum(inp.value);
+        if(isNaN(v)){msg.innerHTML='';msg.appendChild(h('div',{class:'fb no'},h('strong',{class:'s'},'✗ Enter a number'),h('div',null,'Plain numbers or scientific notation like 1.5e22 or 1.5x10^22 work.')));return}
+        var tol=st.tol||0.02;
+        if(Math.abs(v-st.ans)<=tol*Math.abs(st.ans))right();else wrong();
+      }
+      inp.addEventListener('keydown',function(e){if(e.key==='Enter')check()});
+      card.appendChild(h('div',{style:'display:flex;gap:.5rem;align-items:center;flex-wrap:wrap'},inp,st.unit?h('span',{html:st.unit}):null,h('button',{type:'button',class:'btn',onclick:check},'Check')));
+      card.appendChild(h('div',{class:'meta'},'Within about '+Math.round((st.tol||0.02)*100)+'% counts as correct.'));
+      setTimeout(function(){inp.focus()},0);
+    }
+    card.appendChild(msg);
+    root.appendChild(card);
+  }
+  render();
+}
+
+/* ---------- views ---------- */
+var app=$('app');
+function setNav(route){
+  var nav=$('topnav');nav.innerHTML='';
+  nav.appendChild(h('a',{class:'brand',href:'#/'},'⚗️ AP Chem Unit 3 Quest'));
+  [['#/','Home','home'],['#/formulas','Formula sheet','formulas'],['#/mixed','Mixed quiz','mixed'],['#/frq','FRQs','frq'],['#/resources','Resources','resources']].forEach(function(x){
+    var a=h('a',{class:'nav',href:x[0]},x[1]);if(route[0]===x[2]||(route[0]===''&&x[2]==='home'))a.setAttribute('aria-current','page');nav.appendChild(a)});
+  var chips=$('chips');chips.innerHTML='';
+  TOPICS.forEach(function(t){var a=h('a',{href:'#/t/'+t.id+'/learn',title:t.title},t.id);if(route[0]==='t'&&route[1]===t.id)a.setAttribute('aria-current','page');chips.appendChild(a)});
+}
+function viewHome(){
+  var xp=totalXP(),mx=maxXP(),nr=nextRank();
+  app.innerHTML='';
+  app.appendChild(h('h1',null,'AP Chemistry Unit 3 Quest'));
+  app.appendChild(h('p',null,'Properties of Substances and Mixtures — worth about 18–22% of the AP exam. Pick a topic, learn it, then level up through three quiz levels. Stuck? Use stepped hints. Math-heavy topics also have guided problems that check every step.'));
+  var c=h('div',{class:'card'},h('div',{class:'big'},'🏅 '+rank()),h('div',null,'XP: '+xp+' / '+mx),progressBar(xp/mx*100,'Overall XP'),
+    h('div',{class:'meta'},nr?'Next rank: '+nr[1]+' at '+nr[0]+'% of all XP.':'Top rank reached!'));
+  var cleared=0,total=TOPICS.length*3;TOPICS.forEach(function(t){[1,2,3].forEach(function(l){if(lvState(t.id,l).cleared)cleared++})});
+  c.appendChild(h('div',null,'Levels cleared: '+cleared+' / '+total));
+  c.appendChild(h('div',{class:'meta'},'Mixed quiz best: '+(S.mixed.runs?S.mixed.best+' / '+S.mixed.total:'not tried yet')));
+  app.appendChild(c);
+  app.appendChild(h('h2',null,'Topics'));
+  var g=h('div',{class:'grid'});
+  TOPICS.forEach(function(t){
+    var p=topicXP(t)/topicMax(t)*100;
+    g.appendChild(h('div',{class:'card'},h('h3',{style:'margin-top:0'},h('a',{href:'#/t/'+t.id+'/learn'},t.id+' '+t.title)),
+      h('div',null,badgeSpans(t)),progressBar(p,t.title+' progress'),h('div',{class:'meta'},Math.round(p)+'% of this topic’s XP')));});
+  app.appendChild(g);
+  app.appendChild(h('div',{class:'card'},h('b',null,'How it works. '),'Each topic has 3 levels. Clear a level by getting all but one question right (for example 3 of 4). Hints cost a little XP but never block you. Badges are shown with words as well as symbols. Progress is saved in this browser only.'));
+  app.appendChild(h('p',null,h('button',{class:'btn sec',type:'button',onclick:function(){if(confirm('Reset all progress on this device? This cannot be undone.')){S=fresh();save();route()}}},'Reset progress')));
+}
+function tabsFor(t,cur){
+  var d=h('nav',{class:'tabs','aria-label':'Topic sections'});
+  function tab(k,label,locked){var a=h('a',{href:'#/t/'+t.id+'/'+k,class:locked?'locked':''},label);if(cur===k)a.setAttribute('aria-current','page');d.appendChild(a)}
+  tab('learn','📖 Learn');
+  [1,2,3].forEach(function(l){var s=lvState(t.id,l);tab(String(l),'L'+l+' '+(s.cleared?'✓':unlocked(t.id,l)?'○':'🔒 locked'),!unlocked(t.id,l))});
+  if(t.guided&&t.guided.length)tab('guided','🧪 Guided');
+  return d;
+}
+function topicShell(t,cur){
+  app.innerHTML='';
+  app.appendChild(h('h1',null,t.id+' '+t.title));
+  app.appendChild(tabsFor(t,cur));
+}
+function viewLearn(t){
+  topicShell(t,'learn');
+  app.appendChild(h('div',{class:'note'},h('b',null,'You should be able to: '),h('span',{html:t.obj})));
+  app.appendChild(h('div',{class:'card',html:t.summary}));
+  if(t.diagram&&window.DIAGRAMS[t.diagram])app.appendChild(h('div',{class:'card',html:window.DIAGRAMS[t.diagram]()}));
+  if(t.eqs&&t.eqs.length){app.appendChild(h('h2',null,'Key equations'));t.eqs.forEach(function(e){app.appendChild(h('div',{class:'eq'},h('span',{html:e.f}),h('small',{html:e.n})))})}
+  app.appendChild(h('h2',null,'Common exam traps'));
+  t.traps.forEach(function(x){app.appendChild(h('div',{class:'trap',html:x}))});
+  var nxt=h('p',null,h('a',{class:'btn',href:'#/t/'+t.id+'/1'},'Start Level 1 →'));
+  app.appendChild(nxt);
+  navPrevNext(t);
+}
+function navPrevNext(t){
+  var i=TOPICS.indexOf(t),p=TOPICS[i-1],n=TOPICS[i+1];
+  app.appendChild(h('p',{class:'meta'},p?h('a',{href:'#/t/'+p.id+'/learn'},'← '+p.id+' '+p.title):'',p&&n?'   |   ':'',n?h('a',{href:'#/t/'+n.id+'/learn'},n.id+' '+n.title+' →'):''));
+}
+function viewLevel(t,l){
+  topicShell(t,String(l));
+  var qs=t.levels[l-1],s=lvState(t.id,l);
+  if(!unlocked(t.id,l)){
+    app.appendChild(h('div',{class:'card'},h('h2',{style:'margin-top:0'},'🔒 '+LEVELS[l].name+' is locked'),
+      h('p',null,'Clear Level '+(l-1)+' first: get '+thr(t.levels[l-2].length)+' of '+t.levels[l-2].length+' right.'),
+      h('a',{class:'btn',href:'#/t/'+t.id+'/'+(l-1)},'Go to Level '+(l-1)),' ',
+      h('a',{class:'btn sec',href:'#/t/'+t.id+'/learn'},'Review the notes')));
+    return;
+  }
+  var area=h('div',{class:'card'});app.appendChild(area);
+  function intro(){
+    area.innerHTML='';
+    area.appendChild(h('h2',{style:'margin-top:0'},LEVELS[l].name+' — '+LEVELS[l].badge));
+    area.appendChild(h('p',null,LEVELS[l].blurb));
+    area.appendChild(h('p',null,qs.length+' questions · clear with '+thr(qs.length)+' correct · up to 3 stepped hints per question.'));
+    area.appendChild(h('p',{class:'meta'},s.tries?'Best so far: '+s.best+'/'+qs.length+(s.cleared?' ✓ cleared':'')+' · Level XP: '+s.xp+'/'+qs.length*10:'Not attempted yet.'));
+    area.appendChild(h('button',{class:'btn',type:'button',onclick:start},s.tries?'Play again':'Start level'));
+  }
+  function start(){
+    var run=shuffle(qs).map(function(q){q._t=t.id;return q});
+    area.innerHTML='';
+    quiz(area,run,finish);scrollTop();
+  }
+  function finish(res){
+    var sc=res.filter(function(r){return r.ok}).length,xp=res.reduce(function(a,r){return a+r.pts},0);
+    var hints=res.reduce(function(a,r){return a+r.used},0);
+    var pass=sc>=thr(qs.length),perfect=sc===qs.length&&hints===0;
+    var old=lvState(t.id,l);
+    var wasNew=pass&&!old.cleared;
+    setLv(t.id,l,{best:Math.max(old.best,sc),xp:Math.max(old.xp,xp),cleared:old.cleared||pass,perfect:old.perfect||perfect,tries:old.tries+1});
+    area.innerHTML='';
+    area.appendChild(h('h2',{style:'margin-top:0'},pass?'✓ Level cleared! '+LEVELS[l].badge:'✗ Not cleared yet'));
+    area.appendChild(h('p',{class:'big'},sc+' / '+qs.length));
+    area.appendChild(h('p',null,'XP this run: '+xp+' · Hints used: '+hints+(perfect?' · ★ Perfect run — no hints, no misses!':'')));
+    if(!pass)area.appendChild(h('p',null,'You need '+thr(qs.length)+' correct to clear this level. Re-read the Learn page, then try again — your hints are fresh each run.'));
+    var ul=h('ul');res.forEach(function(r){ul.appendChild(h('li',null,(r.ok?'✓ ':'✗ ')+(r.ok?'Correct':'Missed')+(r.used?' (hints: '+r.used+')':'')+' — ',h('span',{html:r.q.q.replace(/<[^>]+>/g,'').slice(0,90)+'…'})))});
+    area.appendChild(ul);
+    var row=h('div',{style:'display:flex;gap:.5rem;flex-wrap:wrap'});
+    row.appendChild(h('button',{class:'btn'+(pass?' sec':''),type:'button',onclick:start},'Play again'));
+    if(pass&&l<3)row.appendChild(h('a',{class:'btn',href:'#/t/'+t.id+'/'+(l+1)},(wasNew?'🔓 Level '+(l+1)+' unlocked — ':'')+'Go to Level '+(l+1)+' →'));
+    if(pass&&l===3){var ti=TOPICS.indexOf(t);if(TOPICS[ti+1])row.appendChild(h('a',{class:'btn',href:'#/t/'+TOPICS[ti+1].id+'/learn'},'Next topic →'))}
+    row.appendChild(h('a',{class:'btn sec',href:'#/t/'+t.id+'/learn'},'Review notes'));
+    area.appendChild(row);
+    setNav(['t',t.id]);
+    var tb=document.querySelector('.tabs');if(tb)tb.replaceWith(tabsFor(t,String(l)));
+  }
+  intro();
+}
+function viewGuided(t){
+  topicShell(t,'guided');
+  var area=h('div');app.appendChild(area);
+  function list(){
+    area.innerHTML='';
+    area.appendChild(h('p',null,'Guided problems break a calculation into steps. At each step you type or pick the intermediate result and get feedback right away. Close counts: numeric steps accept answers within a small tolerance.'));
+    t.guided.forEach(function(g){var s=gdState(g.id);
+      area.appendChild(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'🧪 '+g.title),h('p',{class:'meta'},g.steps.length+' steps · '+(s.done?'✓ solved · best XP '+s.xp+'/'+g.steps.length*5:'not solved yet')),
+        h('button',{class:'btn',type:'button',onclick:function(){area.innerHTML='';var box=h('div');area.appendChild(box);guided(box,g,function(){setNav(['t',t.id]);viewGuided(t)});scrollTop()}},s.done?'Practice again':'Start problem')));});
+  }
+  list();
+}
+function viewMixed(){
+  app.innerHTML='';
+  app.appendChild(h('h1',null,'Mixed-topic quiz'));
+  var area=h('div',{class:'card'});app.appendChild(area);
+  var pool=[];TOPICS.forEach(function(t){t.levels.forEach(function(L){L.forEach(function(q){q._t=t.id;pool.push(q)})})});
+  function intro(){
+    area.innerHTML='';
+    area.appendChild(h('p',null,'15 random questions from all 13 topics and all levels, no locks. Hints are available. Your score is shown at the end with a topic breakdown.'));
+    area.appendChild(h('p',{class:'meta'},'Question bank: '+pool.length+' questions · Best score: '+(S.mixed.runs?S.mixed.best+' / '+S.mixed.total+' ('+S.mixed.runs+' run'+(S.mixed.runs>1?'s':'')+')':'none yet')));
+    area.appendChild(h('button',{class:'btn',type:'button',onclick:go},'Start 15-question quiz'));
+  }
+  function go(){
+    var run=shuffle(pool).slice(0,15);area.innerHTML='';quiz(area,run,fin);scrollTop();
+  }
+  function fin(res){
+    var sc=res.filter(function(r){return r.ok}).length;
+    S.mixed.runs++;S.mixed.last=sc;S.mixed.total=res.length;if(sc>S.mixed.best||S.mixed.runs===1)S.mixed.best=Math.max(sc,S.mixed.best);save();
+    area.innerHTML='';
+    var pct=Math.round(sc/res.length*100);
+    area.appendChild(h('h2',{style:'margin-top:0'},'Quiz complete'));
+    area.appendChild(h('p',{class:'big'},sc+' / '+res.length+' ('+pct+'%)'));
+    area.appendChild(h('p',null,pct>=80?'✓ Strong — you’re exam-ready on these.':pct>=60?'Solid start — review the topics listed below as “missed”.':'Keep going — re-read the Learn pages for the missed topics, then retry.'));
+    var by={};res.forEach(function(r){var k=r.q._t;by[k]=by[k]||{n:0,c:0};by[k].n++;if(r.ok)by[k].c++});
+    var tb=h('table',null,h('tr',null,h('th',null,'Topic'),h('th',null,'Correct'),h('th',null,'Status')));
+    Object.keys(by).sort(function(a,b){return parseFloat(a.split('.')[1])-parseFloat(b.split('.')[1])}).forEach(function(k){var x=by[k];
+      tb.appendChild(h('tr',null,h('td',null,h('a',{href:'#/t/'+k+'/learn'},k+' '+TOPICS.filter(function(t){return t.id===k})[0].title)),h('td',null,x.c+' / '+x.n),h('td',null,x.c===x.n?'✓ all correct':'✗ review')))});
+    area.appendChild(tb);
+    var miss=res.filter(function(r){return !r.ok});
+    if(miss.length){area.appendChild(h('h3',null,'Questions you missed'));miss.forEach(function(r){area.appendChild(h('details',{class:'frq'},h('summary',null,'✗ Topic '+r.q._t+' — show question & answer'),h('div',{html:r.q.q}),h('div',{class:'note'},h('b',null,'Correct answer: '),h('span',{html:r.q.c[0]})),h('div',{html:r.q.e})))})}
+    area.appendChild(h('p',null,h('button',{class:'btn',type:'button',onclick:go},'New random quiz')));
+  }
+  intro();
+}
+function viewFormulas(){
+  app.innerHTML='';
+  app.appendChild(h('h1',null,'Formula sheet & constants'));
+  app.appendChild(h('div',{class:'note',html:'<b>On the AP equation sheet?</b> “Given” means College Board prints it for you in the exam. “Memorize” means it is <b>not</b> given — know it cold. Values below follow the 2025 AP Chemistry Equations and Constants sheet.'}));
+  FORMULAS.forEach(function(sec){
+    app.appendChild(h('h2',null,sec.h));
+    var tb=h('table',null,h('tr',null,h('th',null,'Name'),h('th',null,'Equation / value'),h('th',null,'Notes'),h('th',null,'Exam')));
+    sec.rows.forEach(function(r){tb.appendChild(h('tr',null,h('td',{html:r[0]}),h('td',{html:r[1]}),h('td',{html:r[2]}),h('td',null,r[3]==='g'?'Given':'Memorize')))});
+    app.appendChild(tb);});
+  app.appendChild(h('p',{class:'meta'},'Tip: always convert temperature to kelvin, volume to liters, and check that R’s units match your pressure units.'));
+}
+function viewFrq(){
+  app.innerHTML='';
+  app.appendChild(h('h1',null,'FRQ-style practice'));
+  app.appendChild(h('p',null,'Write your own answer first (on paper), then open the model response. On the real exam you earn points for specific, complete reasoning — name the forces, compare strengths, and show units.'));
+  FRQS.forEach(function(f,i){
+    app.appendChild(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'FRQ '+(i+1)+' · '+f.title+' ('+f.topics+')'),h('div',{html:f.stem}),
+      f.parts.map(function(p,j){return h('details',{class:'frq'},h('summary',null,'('+'abcdef'[j]+') '+p.q.replace(/<[^>]+>/g,'').slice(0,100)+(p.q.length>100?'…':'')+' — show model answer'),h('div',{html:p.q}),h('div',{class:'note',html:'<b>Model answer:</b> '+p.a}))})));
+  });
+}
+function viewResources(){
+  app.innerHTML='';
+  app.appendChild(h('h1',null,'Sources & more practice'));
+  RESOURCES.forEach(function(r){app.appendChild(h('div',{class:'card'},h('a',{href:r[0],target:'_blank',rel:'noopener'},r[1]),h('div',{class:'meta',html:r[2]})))});
+  app.appendChild(h('div',{class:'note',html:'All explanations and practice questions in this guide were written fresh for this site. Gordon Watson’s notes are licensed CC BY-NC-SA 4.0 — this guide is free, non-commercial, and uses them only as a reference. “AP” is a trademark of College Board, which is not affiliated with this site.'}));
+}
+
+/* ---------- router ---------- */
+function route(){
+  var r=(location.hash||'#/').replace(/^#\/?/,'').split('/');
+  if(r[0]==='')r=[''];
+  setNav(r);
+  var t,l;
+  if(r[0]==='t'){
+    t=TOPICS.filter(function(x){return x.id===r[1]})[0];
+    if(!t){viewHome();return}
+    if(r[2]==='1'||r[2]==='2'||r[2]==='3')viewLevel(t,+r[2]);
+    else if(r[2]==='guided'&&t.guided)viewGuided(t);
+    else viewLearn(t);
+  }else if(r[0]==='formulas')viewFormulas();
+  else if(r[0]==='mixed')viewMixed();
+  else if(r[0]==='frq')viewFrq();
+  else if(r[0]==='resources')viewResources();
+  else viewHome();
+  document.title='AP Chem Unit 3 Quest'+(t?' — '+t.id+' '+t.title:'');
+  window.scrollTo(0,0);
+}
+$('foot').innerHTML='Study aid for AP® Chemistry Unit 3 (CED topics 3.1–3.13). Progress is stored only in this browser (localStorage). Built 2026-11-28.';
+window.addEventListener('hashchange',route);
+route();
+window.__apchem={S:function(){return S},route:route,parseNum:parseNum};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sneezy Penguin — a cozy home for our family's learning games.">
+  <title>Sneezy Penguin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23CDE9FA'/%3E%3Cellipse cx='16' cy='20' rx='8' ry='9' fill='%231A1A20'/%3E%3Cellipse cx='16' cy='22' rx='5' ry='6' fill='%23FFF9F2'/%3E%3Ccircle cx='16' cy='12' r='7' fill='%231A1A20'/%3E%3Cellipse cx='16' cy='13' rx='5' ry='4' fill='%23FFF9F2'/%3E%3Cellipse cx='16' cy='15.5' rx='2.2' ry='1.4' fill='%23F0A040'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1B2A4A;
+      --ink-soft: #3A4A6A;
+      --paper: #FFFFFF;
+      --sky: #CDE9FA;
+      --sky-deep: #B5D9F2;
+      --cream: #FFF6E8;
+      --peach: #FFE0B8;
+      --card-line: #C5D6E8;
+      --tag-bg: #F3F7FB;
+      --tag-line: #6B7C94;
+      --beak: #E8923A;
+      --focus: #1B2A4A;
+      --shadow: 0 10px 28px rgba(27, 42, 74, 0.12);
+      --radius: 1.5rem;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Andika, "Nunito", "Segoe UI", sans-serif;
+      font-size: 1.125rem;
+      line-height: 1.5;
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(circle at 8% 12%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 22% 28%, #fff 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 36% 8%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 58% 18%, #fff 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 74% 6%, #fff 0 2.5px, transparent 3.5px),
+        radial-gradient(circle at 88% 22%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 14% 48%, #fff 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 92% 52%, #fff 0 2px, transparent 3px),
+        linear-gradient(180deg, var(--sky) 0%, #EAF6FF 30%, var(--cream) 68%, var(--peach) 100%);
+      background-attachment: fixed;
+    }
+
+    .wrap {
+      width: min(1100px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 1.5rem 0 3rem;
+    }
+
+    header {
+      text-align: center;
+      padding: 0.5rem 0 1.75rem;
+    }
+
+    .penguin-btn {
+      position: relative;
+      display: inline-block;
+      margin: 0 auto 0.5rem;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      width: min(240px, 70vw);
+      line-height: 0;
+      border-radius: 50%;
+    }
+
+    .penguin-btn:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 6px;
+    }
+
+    .penguin-btn svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      display: block;
+    }
+
+    .penguin-figure {
+      transform-origin: 120px 250px;
+      animation: idle-bob 2.8s ease-in-out infinite;
+    }
+
+    .penguin-btn.sneezing .penguin-figure {
+      animation: sneeze-shake 0.7s ease-in-out;
+    }
+
+    .spray {
+      opacity: 0;
+      transform-origin: 148px 118px;
+    }
+
+    .penguin-btn.sneezing .spray {
+      animation: spray-out 0.7s ease-out forwards;
+    }
+
+    .bubble {
+      position: absolute;
+      left: 72%;
+      top: 6%;
+      padding: 0.45rem 0.8rem 0.4rem;
+      background: #fff;
+      color: var(--ink);
+      font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+      font-weight: 700;
+      font-size: 1.35rem;
+      line-height: 1;
+      border: 3px solid var(--ink);
+      border-radius: 1.1rem 1.1rem 1.1rem 0.35rem;
+      box-shadow: 3px 3px 0 var(--ink);
+      opacity: 0;
+      transform: scale(0.6) translateY(8px);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .penguin-btn.sneezing .bubble,
+    .bubble.show {
+      animation: bubble-pop 1.35s ease forwards;
+    }
+
+    h1 {
+      margin: 0.15rem 0 0.35rem;
+      font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+      font-weight: 800;
+      font-size: clamp(2.25rem, 7vw, 3.7rem);
+      letter-spacing: 0.01em;
+      line-height: 1.05;
+    }
+
+    .tagline {
+      margin: 0 auto;
+      max-width: 34rem;
+      color: var(--ink-soft);
+      font-size: clamp(1.05rem, 2.6vw, 1.25rem);
+    }
+
+    .hint {
+      display: inline-block;
+      margin-top: 0.55rem;
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+      border-bottom: 1.5px dashed var(--ink-soft);
+    }
+
+    .games {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    @media (min-width: 700px) {
+      .games {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.35rem;
+      }
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.45rem;
+      height: 100%;
+      padding: 1.35rem 1.3rem 1.25rem;
+      background: var(--paper);
+      border: 3px solid var(--card-line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card:hover,
+    .card:focus-visible {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 32px rgba(27, 42, 74, 0.16);
+      border-color: var(--ink);
+    }
+
+    .card:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .card-emoji {
+      display: grid;
+      place-items: center;
+      width: 3.4rem;
+      height: 3.4rem;
+      margin-bottom: 0.15rem;
+      background: var(--tag-bg);
+      border: 2px solid var(--card-line);
+      border-radius: 1rem;
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+      font-weight: 700;
+      font-size: 1.45rem;
+      line-height: 1.2;
+    }
+
+    .card p {
+      margin: 0;
+      flex: 1;
+      color: var(--ink-soft);
+      font-size: 1.05rem;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.55rem;
+      padding: 0.2rem 0.7rem 0.2rem 0.5rem;
+      background: var(--tag-bg);
+      border: 2px solid var(--tag-line);
+      border-radius: 999px;
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .play {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin-top: 0.7rem;
+      font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--ink);
+    }
+
+    .play::after {
+      content: "→";
+      font-size: 1.15rem;
+    }
+
+    footer {
+      margin-top: 2.75rem;
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 1rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes idle-bob {
+      0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+      50% { transform: translateY(-6px) rotate(1.2deg); }
+    }
+
+    @keyframes sneeze-shake {
+      0% { transform: translate(0, 0) rotate(0) scale(1); }
+      15% { transform: translate(-4px, 4px) rotate(-6deg) scale(1.04, 0.94); }
+      30% { transform: translate(6px, -2px) rotate(7deg) scale(0.96, 1.06); }
+      45% { transform: translate(-5px, 2px) rotate(-5deg) scale(1.05, 0.93); }
+      60% { transform: translate(3px, -3px) rotate(4deg) scale(0.98, 1.04); }
+      80% { transform: translate(-1px, 1px) rotate(-1deg) scale(1.02, 0.98); }
+      100% { transform: translate(0, 0) rotate(0) scale(1); }
+    }
+
+    @keyframes spray-out {
+      0% { opacity: 0; transform: scale(0.4) translate(0, 8px); }
+      25% { opacity: 1; }
+      100% { opacity: 0; transform: scale(1.25) translate(22px, -28px); }
+    }
+
+    @keyframes bubble-pop {
+      0% { opacity: 0; transform: scale(0.6) translateY(8px); }
+      18% { opacity: 1; transform: scale(1.08) translateY(0); }
+      30% { transform: scale(1) translateY(0); }
+      75% { opacity: 1; }
+      100% { opacity: 0; transform: scale(0.96) translateY(-6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .penguin-figure,
+      .penguin-btn.sneezing .penguin-figure,
+      .penguin-btn.sneezing .spray,
+      .penguin-btn.sneezing .bubble,
+      .bubble.show,
+      .card {
+        animation: none !important;
+        transition: none !important;
+      }
+      .penguin-btn.sneezing .spray { opacity: 1; }
+      .penguin-btn.sneezing .bubble,
+      .bubble.show {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <button type="button" class="penguin-btn" id="penguin-btn" aria-label="A cute penguin mid-sneeze. Tap to make it sneeze.">
+        <span class="bubble" id="bubble" aria-hidden="true">Achoo!</span>
+        <svg viewBox="0 0 240 280" role="img" aria-hidden="true">
+          <ellipse cx="120" cy="266" rx="64" ry="10" fill="#1B2A4A" opacity="0.14"/>
+          <g class="penguin-figure">
+            <!-- feet -->
+            <ellipse cx="90" cy="248" rx="24" ry="11" fill="#E8923A" transform="rotate(-14 90 248)"/>
+            <ellipse cx="150" cy="248" rx="24" ry="11" fill="#E8923A" transform="rotate(14 150 248)"/>
+            <ellipse cx="86" cy="247" rx="10" ry="4.5" fill="#F6C27A" transform="rotate(-14 86 247)"/>
+            <ellipse cx="154" cy="247" rx="10" ry="4.5" fill="#F6C27A" transform="rotate(14 154 247)"/>
+            <!-- back flipper -->
+            <ellipse cx="54" cy="168" rx="20" ry="40" fill="#1A1A20" transform="rotate(-38 54 168)"/>
+            <!-- body -->
+            <ellipse cx="120" cy="178" rx="70" ry="84" fill="#1A1A20"/>
+            <ellipse cx="120" cy="196" rx="44" ry="58" fill="#FFF9F2"/>
+            <!-- head tipped back mid-sneeze -->
+            <g transform="rotate(-10 120 170)">
+              <circle cx="120" cy="92" r="58" fill="#1A1A20"/>
+              <ellipse cx="120" cy="104" rx="42" ry="36" fill="#FFF9F2"/>
+              <!-- puffed cheeks -->
+              <circle cx="84" cy="116" r="13" fill="#FFB4B0"/>
+              <circle cx="156" cy="116" r="13" fill="#FFB4B0"/>
+              <!-- tightly squeezed eyes -->
+              <path d="M86 102 q17 -9 30 2" fill="none" stroke="#1A1A20" stroke-width="4.4" stroke-linecap="round"/>
+              <path d="M124 104 q17 -9 30 2" fill="none" stroke="#1A1A20" stroke-width="4.4" stroke-linecap="round"/>
+              <!-- open beak -->
+              <ellipse cx="120" cy="116" rx="16" ry="7" fill="#F0A040"/>
+              <path d="M107 119 Q120 123 133 119 Q120 142 107 119Z" fill="#E07A2F"/>
+              <ellipse cx="120" cy="126" rx="7.5" ry="6" fill="#8B3A1F"/>
+              <!-- head shine -->
+              <ellipse cx="98" cy="64" rx="10" ry="6" fill="#FFF9F2" opacity="0.22" transform="rotate(-30 98 64)"/>
+            </g>
+            <!-- front flipper, flung out -->
+            <ellipse cx="186" cy="158" rx="20" ry="42" fill="#1A1A20" transform="rotate(42 186 158)"/>
+            <!-- tiny droplets that stay visible so the pose reads as a sneeze -->
+            <g fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.2">
+              <ellipse cx="168" cy="78" rx="4.2" ry="6.2" transform="rotate(-32 168 78)"/>
+              <circle cx="184" cy="66" r="2.6"/>
+              <ellipse cx="178" cy="92" rx="3" ry="4.4" transform="rotate(-12 178 92)"/>
+            </g>
+          </g>
+          <!-- sneeze spray -->
+          <g class="spray">
+            <ellipse cx="158" cy="98" rx="5" ry="7.5" fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.3" transform="rotate(-28 158 98)"/>
+            <ellipse cx="176" cy="86" rx="4" ry="6" fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.3" transform="rotate(-18 176 86)"/>
+            <ellipse cx="168" cy="112" rx="3.5" ry="5.5" fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.3" transform="rotate(-8 168 112)"/>
+            <circle cx="190" cy="100" r="3.2" fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.3"/>
+            <circle cx="150" cy="80" r="2.6" fill="#E7F6FF" stroke="#5E8EAA" stroke-width="1.3"/>
+          </g>
+        </svg>
+      </button>
+      <h1>Sneezy Penguin</h1>
+      <p class="tagline">A cozy home for our learning games. Come play, study, and explore.</p>
+      <p class="hint">Tap the penguin for a surprise</p>
+    </header>
+
+    <main>
+      <h2 class="sr-only">Games and guides</h2>
+      <ul class="games" id="games"></ul>
+    </main>
+
+    <footer>
+      <p>Made with love by the Sneezy Penguin family · <span id="year">2026</span></p>
+    </footer>
+  </div>
+  <p class="sr-only" id="sneeze-status" aria-live="polite"></p>
+
+  <script>
+    const GAMES = [
+      {
+        title: "Capy's Learning Adventure",
+        description: "A playful capybara math game for little learners.",
+        url: "/capy-math/",
+        emoji: "🦫",
+        audience: "Kindergarten"
+      },
+      {
+        title: "Miles's Vroom Count",
+        description: "A counting game with cars, for little counters.",
+        url: "/miles-count/",
+        emoji: "🚗",
+        audience: "Little counters"
+      },
+      {
+        title: "AP Chem Unit 3 Quest",
+        description: "An interactive AP Chemistry Unit 3 study guide.",
+        url: "/ap-chem-unit3/",
+        emoji: "⚗️",
+        audience: "High school"
+      }
+    ];
+
+    const list = document.getElementById("games");
+    GAMES.forEach(function (game) {
+      const item = document.createElement("li");
+      const card = document.createElement("a");
+      card.className = "card";
+      card.href = game.url;
+
+      const emoji = document.createElement("span");
+      emoji.className = "card-emoji";
+      emoji.setAttribute("aria-hidden", "true");
+      emoji.textContent = game.emoji;
+
+      const title = document.createElement("h2");
+      title.textContent = game.title;
+
+      const desc = document.createElement("p");
+      desc.textContent = game.description;
+
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      const tagIcon = document.createElement("span");
+      tagIcon.setAttribute("aria-hidden", "true");
+      tagIcon.textContent = "✦";
+      tag.appendChild(tagIcon);
+      tag.appendChild(document.createTextNode(" " + game.audience));
+
+      const play = document.createElement("span");
+      play.className = "play";
+      play.textContent = "Open";
+
+      card.appendChild(emoji);
+      card.appendChild(title);
+      card.appendChild(desc);
+      card.appendChild(tag);
+      card.appendChild(play);
+      item.appendChild(card);
+      list.appendChild(item);
+    });
+
+    document.getElementById("year").textContent = String(new Date().getFullYear());
+
+    const btn = document.getElementById("penguin-btn");
+    const status = document.getElementById("sneeze-status");
+    let sneezeTimer;
+
+    function sneeze() {
+      btn.classList.remove("sneezing");
+      void btn.offsetWidth;
+      btn.classList.add("sneezing");
+      status.textContent = "Achoo!";
+      clearTimeout(sneezeTimer);
+      sneezeTimer = setTimeout(function () {
+        btn.classList.remove("sneezing");
+        status.textContent = "";
+      }, 1400);
+    }
+
+    btn.addEventListener("click", sneeze);
+  </script>
+</body>
+</html>
