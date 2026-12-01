@@ -87,48 +87,32 @@
     .hold-btn { min-width: 132px; }
     .playing .star-box, .playing .icon-btn, .playing .hold-btn { display: block; }
 
-    .prompt {
+    .hear-btn {
       position: absolute;
       left: 50%;
       top: max(10px, env(safe-area-inset-top));
       transform: translateX(-50%);
-      width: min(86vw, 560px);
-      text-align: center;
-      pointer-events: none;
+      width: 56px;
+      height: 56px;
+      min-width: 56px;
+      min-height: 56px;
+      padding: 0;
+      border: 3px solid var(--navy);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 16px;
+      font-size: 28px;
+      line-height: 1;
+      cursor: pointer;
       display: none;
       z-index: 3;
+      box-shadow: 3px 3px 0 rgba(27, 42, 74, 0.15);
     }
-    .playing .prompt.show {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: nowrap;
+    .playing .hear-btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+    .hear-btn:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
     }
-    .prompt-label {
-      display: inline-block;
-      background: #fff;
-      border: 4px solid var(--navy);
-      border-radius: 20px;
-      padding: 6px 16px 4px;
-      font-weight: 700;
-      font-size: clamp(22px, 5vw, 36px);
-      line-height: 1.15;
-      box-shadow: 4px 4px 0 rgba(27, 42, 74, 0.16);
-    }
-    .prompt-mark {
-      display: inline-block;
-      margin: 0;
-      min-width: 1.2em;
-      padding: 2px 14px;
-      background: #FFF8E7;
-      border: 4px solid var(--navy);
-      border-radius: 18px;
-      font-weight: 700;
-      font-size: clamp(32px, 7vw, 56px);
-      line-height: 1;
-    }
-    .prompt-dots { margin-top: 6px; font-size: clamp(22px, 6vw, 36px); letter-spacing: 2px; }
 
     .toast {
       position: absolute;
@@ -308,11 +292,7 @@
       <div class="star-box" id="starBox" aria-live="polite">⭐ 0</div>
       <button type="button" class="hold-btn" id="grownHold" aria-label="Grown-ups: press and hold">🔒 Grown-ups</button>
       <button type="button" class="icon-btn" id="btnGaragePlay">🚗 Garage</button>
-      <div class="prompt" id="prompt">
-        <div class="prompt-label" id="promptLabel"></div>
-        <div class="prompt-mark" id="promptMark"></div>
-        <div class="prompt-dots" id="promptDots" hidden></div>
-      </div>
+      <button type="button" class="hear-btn" id="hearBtn" hidden aria-hidden="true" aria-label="Hear the question again" title="Hear the question again">🔊</button>
       <div class="toast" id="toast" role="status"></div>
     </div>
 
@@ -346,7 +326,7 @@
           <h2>How to play</h2>
           <ol>
             <li>The car drives itself. Tap the left or right side of the screen (or use the arrow keys) to change lanes.</li>
-            <li>Listen for “Find the 7!” — or a letter — and drive through the matching gate.</li>
+            <li>Listen for “Find the 7” — or a letter — and drive through the matching gate. Tap the speaker if you want to hear it again.</li>
             <li>Puddles and cones just go “boing.” You never lose. Stars unlock new car colors and hats.</li>
           </ol>
         </div>

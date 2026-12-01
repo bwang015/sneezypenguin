@@ -1,0 +1,6 @@
+---
+description: Sneezy Penguin site rules for coding agents
+alwaysApply: true
+---
+
+Read and follow AGENTS.md at the repo root before any change. It is the source of truth for this site. Never push to `main`; open a pull request instead and wait for review.

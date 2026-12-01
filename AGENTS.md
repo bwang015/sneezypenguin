@@ -1,0 +1,99 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository.
+
+## What this site is
+
+Sneezy Penguin is a **public** hub of kids' learning games at [https://sneezypenguin.com](https://sneezypenguin.com).
+
+It is served by GitHub Pages from the `main` branch, **repo root**, of `bwang015/sneezypenguin`. The `CNAME` file sets the custom domain to `sneezypenguin.com`. `.nojekyll` tells Pages not to run Jekyll.
+
+**A push to `main` publishes the live site immediately.** Never push to `main` yourself — see [Workflow](#workflow).
+
+## Layout
+
+### Home page
+
+The hub is a single file, `index.html` (no build step). Cards are rendered from the `GAMES` array near the top of the `<script>` block.
+
+To add a card, append one object and put the game in a matching folder. Use a root-relative `url` that starts with `/`:
+
+```js
+{
+  title: "My New Game",
+  description: "A short, friendly sentence about what it is.",
+  url: "/my-new-game/",
+  emoji: "🎲",
+  audience: "Everyone"
+}
+```
+
+Fields: `title`, `description`, `url`, `emoji`, `audience`.
+
+Current cards: Capy's Learning Adventure (`/capy-math/`, Kindergarten), Vroom Count (`/miles-count/`, Little counters), AP Chem Unit 3 Quest (`/ap-chem-unit3/`, High school), Number Dash (`/number-dash/`, Preschool).
+
+### Games
+
+Each game is a self-contained `index.html`, plus readable `src/`, a `README.md`, and a `CHANGELOG.md`.
+
+**Capy's Learning Adventure** (`capy-math/`) — math and reading for late kindergarten into 1st grade (Capy the capybara; later, Marina the Mermaid). Source: `src/Capy_Math_Adventure.canvas.tsx`. `index.html` is the compiled single-file game. The original script `src/build_capy.py` needs esbuild, React shims, a prebatch HTML shell, and an Andika font file that are **not in this repo** (it also assumes older folder names). **Do not run that script here.** Edit the compiled `index.html` carefully and make the same change in the `.canvas.tsx` file. localStorage key: `capy-math-adventure-v1`. Save codes start with `CAPY-`.
+
+**Vroom Count** (`miles-count/`) — counting, early math, and Letter Land, with Yaya (and later Rex). The folder name `miles-count` is historical — do not rename it. Source: `src/Miles_Vroom_Count.canvas.tsx`. Same build situation: `src/build_miles.py` needs tooling that is **not in this repo**. Edit `index.html` carefully and mirror the change in the `.tsx`. localStorage key: `miles-vroom-count-v1` (do not rename). Save codes start with `VROOM-`.
+
+**Number Dash** (`number-dash/`) — preschool three-lane road game for numbers, letters, and picture adding. Source: `src/adaptive.js` (content and difficulty), `src/save.js`, `src/game.js`, and `src/index.src.html`. Rebuild with `python3 src/build.py` from the `number-dash/` folder. localStorage key: `sneezy-number-dash-v1`. Save codes start with `DASH-`.
+
+**AP Chem Unit 3 Quest** (`ap-chem-unit3/`) — high-school AP Chemistry Unit 3 study guide (topics 3.1–3.13). Source: `src/index.src.html`, `src/style.css`, `src/app.js`, `src/diagrams.js`, `src/extra.js`, and `src/topics/3.N.js`. Rebuild with `python3 src/build.py` from the `ap-chem-unit3/` folder. After a rebuild, confirm the Cloudflare snippet is still present: it is in the compiled `index.html` today, but not yet in `src/index.src.html`, so add it to that shell before rebuilding or it will be dropped. localStorage key: `apchem.unit3.quest.v1`. No portable save code. This guide already has a "Reset progress" button on its home page; that is only for this high-school guide — do not copy it into the kids' games.
+
+Never change localStorage keys, or save-code prefixes and formats, in a way that would break existing saves. Loading a code replaces progress on that device after a confirm; do not turn that into a silent merge or a reset.
+
+## Hard rules
+
+1. **Public site.** Never add real names of children, family, or friends; school names; locations; photos of real people; or other personal details. Character names already in the games (Capy, Marina, Yaya, Rex) are fine. Do not "clean up" historical folder names or storage keys.
+2. **Cloudflare snippet.** Every HTML page must keep this Web Analytics snippet immediately before `</body>`. New pages must include it too:
+
+   ```html
+   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "129a6f3ca7f748bf9589964afd510221"}'></script><!-- End Cloudflare Web Analytics -->
+   ```
+
+3. **No reset in kids' games.** Do not add a reset or clear-progress button to `capy-math`, `miles-count`, `number-dash`, or any new kids' game.
+4. **Color-blind safe.** The site owner is color blind. Never convey meaning by color alone — also use icons, text, or shape.
+5. **Kid-friendly.** Big touch targets, a readable font (Andika where letters matter, with a fallback), no ads, no trackers besides the Cloudflare snippet above, no external accounts, and no chat.
+6. **Do not change or delete** `CNAME` or `.nojekyll`.
+7. **Changelog.** Add a dated entry to the `CHANGELOG.md` of every folder you touch (and the root `CHANGELOG.md` if the home page or repo-wide docs change).
+8. **Stay self-contained.** Do not add new external libraries or services unless asked.
+9. **Do not generate or add photos of real kids.**
+
+## Workflow
+
+**Never push to `main`.** Always:
+
+1. Create a branch.
+2. Make the change and test it locally.
+3. Commit, push the branch, and open a **pull request**.
+4. In the PR, write a plain-English summary: what changed, why, how to test, and a screenshot if the look of a page changed.
+5. Boyang reviews and merges. Merging to `main` is what publishes the site.
+
+Local test, from the repo root:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080/` (home) or a game such as `http://localhost:8080/number-dash/`. Check the browser console for errors. Also try a narrow phone-sized window and a tablet-sized window.
+
+Explain your work to the person who asked for the change in plain, non-technical language. Ask them first before a big change: a new game, removing a feature, or changing how progress or save codes work.
+
+## Common requests
+
+**Add a new game card.** Add an object to `GAMES` in the root `index.html` (see the example above). Put the game files in a matching folder. Include the Cloudflare snippet, a `README.md`, and a `CHANGELOG.md`. Ask first if this is a whole new game.
+
+**Change text on a card.** Edit the matching object in the `GAMES` array in the root `index.html`. That is the only change needed for the title, description, emoji, or audience label.
+
+**Tweak a game's difficulty or content.**
+
+- **Capy** (`capy-math`): the Word Pond list is at the top of `src/Capy_Math_Adventure.canvas.tsx` (`WORD_LIST`, `SHAKY_WORDS`, `LOOKALIKES`). Append new words to the **end** of `WORD_LIST` (save codes use list positions; do not reorder or delete). Math questions are built by `makeAdd`, `makeSub`, `makeMissing`, `makePlace`, `makeCompare`, `makeSkip`, `makeStory`, and `makeQ` in the same file. Mirror any edit in the compiled `index.html`.
+- **Vroom Count** (`miles-count`): levels and prompts live in `src/Miles_Vroom_Count.canvas.tsx` (`makeQ`, `promptFor`, and the per-mode helpers). Letter order and unlocks: `LETTER_ORDER` and `letterPool`. Mirror the compiled `index.html`.
+- **Number Dash** (`number-dash`): pools and decoys are in `src/adaptive.js` (`NUM_POOLS`, `TRICKY_DECOYS`, `CONFUSING_LOWER`, `LETTERS_UPPER` / `LETTERS_LOWER`, `ADD_FACTS_5`, `ADD_FACTS_10`). Then run `python3 src/build.py`.
+- **AP Chem** (`ap-chem-unit3`): one file per topic in `src/topics/3.N.js`; formula sheet, FRQs, and resources in `src/extra.js`. Then run `python3 src/build.py` and confirm the Cloudflare snippet survived.
+
+**Fix a typo.** Change it in the source of truth (`src/` when the game has a working build; both `src/` and `index.html` for Capy and Vroom Count; the root `index.html` for home-page text), rebuild if that game has a working build, and add a short CHANGELOG line.

@@ -163,7 +163,7 @@ export function pickItem(strand, pool, rng) {
 
 export function pickDecoys(kind, level, correct, pool, rng, count) {
   rng = rng || Math.random;
-  count = count || 2;
+  count = count == null ? 4 : count;
   const out = [];
   const used = {};
   used[String(correct)] = true;
@@ -199,10 +199,12 @@ export function pickDecoys(kind, level, correct, pool, rng, count) {
     if (String(bag[i]) === String(correct)) continue;
     if (add(bag[i])) return out;
   }
-  // Last resort unique fillers
+  // Last resort unique fillers (keep going until we have `count` distinct options)
   let n = 1;
-  while (out.length < count && n < 99) {
-    if (add(kind === "letters" ? "x" : n)) { /* ok */ }
+  const letterAlpha = /[A-Z]/.test(String(correct)) ? LETTERS_UPPER : LETTERS_LOWER;
+  while (out.length < count && n < 120) {
+    if (kind === "letters") add(letterAlpha[(n - 1) % letterAlpha.length]);
+    else add(n);
     n++;
   }
   return out;

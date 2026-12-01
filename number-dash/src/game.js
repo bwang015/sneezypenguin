@@ -112,19 +112,20 @@ const canvas = $("c");
 const ctx = canvas.getContext("2d", { alpha: false });
 const hud = $("hud");
 const starBox = $("starBox");
-const promptEl = $("prompt");
-const promptLabel = $("promptLabel");
-const promptMark = $("promptMark");
-const promptDots = $("promptDots");
+const hearBtn = $("hearBtn");
 const toastEl = $("toast");
 const live = $("live");
 
+const NUM_LANES = 5;
+const LANE_MID = 2;
+
 let save = Save.loadSave();
+
 let screen = "start"; // start | play | garage | grown
 let running = false;
 let paused = false;
-let lane = 1;
-let laneX = 1;
+let lane = LANE_MID;
+let laneX = LANE_MID;
 let cam = 0;
 let speedMul = 1;
 let slowT = 0;
@@ -157,20 +158,23 @@ function showToast(msg, ms) {
 }
 
 function hidePrompt() {
-  promptEl.classList.remove("show");
+  if (hearBtn) {
+    hearBtn.hidden = true;
+    hearBtn.setAttribute("aria-hidden", "true");
+  }
 }
 
-function showPrompt(round) {
-  promptLabel.textContent = round.prompt;
-  promptMark.textContent = round.mark;
-  if (round.dots) {
-    promptDots.hidden = false;
-    promptDots.textContent = round.dots;
-  } else {
-    promptDots.hidden = true;
-    promptDots.textContent = "";
+function showHearBtn() {
+  if (hearBtn) {
+    hearBtn.hidden = false;
+    hearBtn.setAttribute("aria-hidden", "false");
   }
-  promptEl.classList.add("show");
+}
+
+function replayPrompt() {
+  if (!round || !round.speak) return;
+  voice.enable();
+  voice.say(round.speak, true);
 }
 
 /* ---------- rounds ---------- */
@@ -192,8 +196,8 @@ function buildRound(forced) {
     item = (forced && forced.item) || Adapt.pickItem(st, pool);
     const n = item;
     mark = String(n);
-    prompt = "Find the " + n + "!";
-    speak = "Find the " + numberWord(n) + "!";
+    prompt = "Find the " + n;
+    speak = "Find the " + n;
     yes = numberWord(n) + "!";
     const decoys = Adapt.pickDecoys("numbers", level, n, pool);
     labels = Adapt.shuffle([String(n)].concat(decoys));
@@ -205,8 +209,8 @@ function buildRound(forced) {
       const upper = lower.toUpperCase();
       item = lower;
       mark = upper;
-      prompt = "Find little " + lower + "!";
-      speak = "Find little " + lower + "!";
+      prompt = "Find little " + lower;
+      speak = "Find little " + lower;
       yes = "Little " + lower + "!";
       const decoys = Adapt.pickDecoys("letters", level, lower, pool);
       labels = Adapt.shuffle([lower].concat(decoys));
@@ -214,7 +218,7 @@ function buildRound(forced) {
       const ch = String(item);
       mark = ch;
       const isUpper = level === 1;
-      prompt = isUpper ? "Find the letter " + ch + "!" : "Find little " + ch + "!";
+      prompt = isUpper ? "Find the letter " + ch : "Find little " + ch;
       speak = prompt;
       yes = (isUpper ? ch : "Little " + ch) + "!";
       const decoys = Adapt.pickDecoys("letters", level, ch, pool);
@@ -270,11 +274,11 @@ function spawnObstaclesAndStars(budget) {
   // A few collectible stars and maybe one obstacle, not overlapping a future gate zone
   const nStars = Math.random() < 0.7 ? 1 : 2;
   for (let i = 0; i < nStars; i++) {
-    objects.push({ type: "star", lane: Math.floor(Math.random() * 3), dist: 40 + i * 22 + Math.random() * 10, taken: false });
+    objects.push({ type: "star", lane: Math.floor(Math.random() * NUM_LANES), dist: 40 + i * 22 + Math.random() * 10, taken: false });
   }
   if (Math.random() < 0.55) {
     const typ = Math.random() < 0.5 ? "cone" : "puddle";
-    const ln = Math.floor(Math.random() * 3);
+    const ln = Math.floor(Math.random() * NUM_LANES);
     objects.push({ type: typ, lane: ln, dist: 55 + Math.random() * 25, taken: false });
   }
 }
@@ -290,9 +294,9 @@ function beginGates(forced) {
   mode = "gates";
   round = buildRound(forced || (repeatItem ? { strand: repeatItem.strand, item: repeatItem.item } : null));
   repeatItem = null;
-  objects = []; // clear the road so the child can focus on the three symbols
+  objects = []; // clear the road so the child can focus on the five symbols
   objects.push({ type: "gates", dist: FAR, labels: round.labels, taken: false });
-  showPrompt(round);
+  showHearBtn();
   voice.say(round.speak, true);
   live.textContent = round.prompt;
 }
@@ -350,7 +354,7 @@ function burstSparkles() {
 
 /* ---------- input ---------- */
 function setLane(next) {
-  const n = Math.max(0, Math.min(2, next));
+  const n = Math.max(0, Math.min(NUM_LANES - 1, next));
   if (n === lane) return;
   lane = n;
   sfx("whoosh");
@@ -394,6 +398,13 @@ canvas.addEventListener("pointerdown", (e) => onPointer(e, true));
 canvas.addEventListener("touchstart", onTouchStart, { passive: false });
 canvas.addEventListener("touchmove", onTouchMove, { passive: false });
 canvas.addEventListener("touchend", onTouchEnd);
+if (hearBtn) {
+  hearBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    replayPrompt();
+  });
+}
 
 document.addEventListener("visibilitychange", () => {
   paused = document.hidden;
@@ -417,17 +428,31 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
-function project(dist, laneI) {
+function roadMetrics(dist) {
   const W = window.innerWidth, H = window.innerHeight;
   const horizon = Math.max(70, H * 0.28);
   const z = dist + 8;
   const scale = 260 / z;
-  const roadW = Math.max(80, W * 0.92) * (8 / z) * 3.1;
-  const x = W / 2 + (laneI - 1) * roadW * 0.34;
+  const margin = Math.max(10, Math.min(22, W * 0.028));
+  // Full width on phones; cap on large desktops so signs stay a friendly size.
+  const maxRoadW = Math.min(W - 2 * margin, 820);
+  // Shallow perspective: mid-distance gates stay large enough to read,
+  // and the road is never wider than maxRoadW, so all five signs stay on screen.
+  const nearT = Math.max(0, Math.min(1, (FAR - dist) / (FAR - NEAR)));
+  const easeT = Math.pow(nearT, 0.55);
+  const farW = Math.max(120, maxRoadW * 0.28);
+  const roadW = farW + (maxRoadW - farW) * easeT;
+  return { W, H, horizon, z, scale, margin, maxRoadW, roadW };
+}
+
+function project(dist, laneI) {
+  const m = roadMetrics(dist);
+  const laneW = m.roadW / NUM_LANES;
+  const x = m.W / 2 + (laneI - LANE_MID) * laneW;
   const t = 1 - (dist - NEAR) / (FAR - NEAR);
   const ease = Math.pow(Math.max(0, Math.min(1, t)), 1.25);
-  const y = horizon + (H - 36 - horizon) * ease;
-  return { x, y, scale, roadW, horizon };
+  const y = m.horizon + (m.H - 36 - m.horizon) * ease;
+  return { x, y, scale: m.scale, roadW: m.roadW, laneW, horizon: m.horizon, margin: m.margin };
 }
 
 function drawRoad(W, H) {
@@ -457,11 +482,11 @@ function drawRoad(W, H) {
   ctx.lineTo(0, horizon + 8);
   ctx.fill();
 
-  const near = project(NEAR, 1);
-  const far = project(FAR, 1);
+  const near = project(NEAR, LANE_MID);
+  const far = project(FAR, LANE_MID);
   const bottomY = H;
-  const roadNear = near.roadW * 1.15;
-  const roadFar = 36;
+  const roadNear = near.roadW;
+  const roadFar = far.roadW;
 
   // grass
   const ground = ctx.createLinearGradient(0, horizon, 0, H);
@@ -494,11 +519,12 @@ function drawRoad(W, H) {
     const d0 = (i / dashes) * (FAR - NEAR) + ((cam * 18) % ((FAR - NEAR) / dashes));
     const d1 = d0 + (FAR - NEAR) / dashes * 0.45;
     if (d1 < NEAR || d0 > FAR) continue;
-    for (const side of [-0.5, 0.5]) {
-      const a = project(Math.max(NEAR, d0), 1);
-      const b = project(Math.min(FAR, d1), 1);
-      const wa = a.roadW * 0.34 * side;
-      const wb = b.roadW * 0.34 * side;
+    // Four divider lines between the five lanes
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+      const a = project(Math.max(NEAR, d0), LANE_MID);
+      const b = project(Math.min(FAR, d1), LANE_MID);
+      const wa = (a.roadW / NUM_LANES) * k;
+      const wb = (b.roadW / NUM_LANES) * k;
       ctx.strokeStyle = "#F8FAFC";
       ctx.lineWidth = Math.max(2, a.scale * 0.12);
       ctx.beginPath();
@@ -521,9 +547,10 @@ function roundRect(x, y, w, h, r) {
 
 function drawCar(W, H) {
   const p = project(NEAR + 0.5, laneX);
-  const s = Math.max(0.7, Math.min(1.35, (H / 700) * 1.05)) * 1.15;
+  // Size the car to roughly one lane so five lanes still look clear.
+  const s = Math.max(0.45, Math.min(1.05, (p.laneW * 1.12) / 140));
   const x = p.x;
-  const y = H - 70 * s;
+  const y = H - Math.max(48, 70 * s);
   ctx.save();
   ctx.translate(x, y);
   const wiggle = Math.sin(wobble * 28) * wobble * 10;
@@ -653,31 +680,45 @@ function drawHat(hat) {
 
 function drawItem(obj, W, H) {
   if (obj.type === "gates") {
-    for (let i = 0; i < 3; i++) {
+    const n = Math.min(NUM_LANES, (obj.labels && obj.labels.length) || NUM_LANES);
+    for (let i = 0; i < n; i++) {
       const p = project(obj.dist, i);
-      const w = Math.max(36, p.roadW * 0.28);
+      const W = window.innerWidth;
+      const margin = Math.max(6, p.margin || 10);
+      let w = Math.max(28, p.laneW * 0.86);
+      // Keep the full sign inside the viewport on every size.
+      const maxHalf = Math.max(12, Math.min(p.x - margin, W - margin - p.x));
+      if (w / 2 > maxHalf) w = maxHalf * 2;
       const x = p.x, y = p.y;
-      // Cap height so the full sign (and its symbol) stay on screen as the gate approaches.
-      const h = Math.max(40, Math.min(110 * p.scale, Math.max(80, y - 64)));
+      // Cap height so the sign stays below the speaker button and on screen.
+      const hudClear = 76;
+      const maxH = Math.max(48, y - hudClear);
+      const h = Math.max(40, Math.min(maxH, w * 1.55, 130 * p.scale + 20));
       ctx.save();
       ctx.translate(x, y);
-      // posts
+      const postW = Math.max(5, Math.min(8, w * 0.1));
       ctx.fillStyle = "#4B5563";
-      ctx.fillRect(-w * 0.48, -h, 8, h);
-      ctx.fillRect(w * 0.48 - 8, -h, 8, h);
+      ctx.fillRect(-w * 0.48, -h, postW, h);
+      ctx.fillRect(w * 0.48 - postW, -h, postW, h);
       // sign — symbol lives on the cream face, not above it
-      const signH = h * 0.78;
+      const signH = h * 0.82;
       ctx.fillStyle = "#FFF8E7";
       ctx.strokeStyle = "#1B2A4A";
-      ctx.lineWidth = Math.max(3, 4 * p.scale);
-      roundRect(-w * 0.46, -h, w * 0.92, signH, 10);
+      ctx.lineWidth = Math.max(2.5, Math.min(4, w * 0.06));
+      roundRect(-w * 0.46, -h, w * 0.92, signH, Math.min(10, w * 0.12));
       ctx.fill(); ctx.stroke();
       const label = obj.labels[i];
-      const fontPx = Math.max(28, Math.min(110, signH * 0.62));
+      let fontPx = Math.max(18, Math.min(96, signH * 0.7, w * 0.72));
       ctx.fillStyle = "#1B2A4A";
       ctx.font = "700 " + fontPx + "px Andika, Nunito, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const tw = ctx.measureText(String(label)).width;
+      const maxTw = w * 0.8;
+      if (tw > maxTw && tw > 0) {
+        fontPx = fontPx * (maxTw / tw);
+        ctx.font = "700 " + fontPx + "px Andika, Nunito, sans-serif";
+      }
       ctx.fillText(String(label), 0, -h + signH * 0.52);
       ctx.restore();
     }
@@ -783,7 +824,7 @@ function frame(ts) {
       if (o.type === "gates" && !o.taken && o.dist <= carPlane) {
         o.taken = true;
         // Use the commanded lane so a late tap still counts while the car is sliding.
-        resolveGate(Math.max(0, Math.min(2, lane)));
+        resolveGate(Math.max(0, Math.min(NUM_LANES - 1, lane)));
       } else if (o.type === "star" && !o.taken && o.dist <= carPlane + 2 && o.lane === Math.round(laneX)) {
         o.taken = true;
         sfx("star");
@@ -834,7 +875,7 @@ function play() {
   running = true;
   paused = false;
   lastTs = 0;
-  lane = 1; laneX = 1;
+  lane = LANE_MID; laneX = LANE_MID;
   objects = []; sparkles = [];
   speedMul = 1; slowT = 0; wobble = 0;
   setStarsUi();
@@ -1105,8 +1146,8 @@ function boot() {
           screen: screen,
           codeOk: !!(back.save && back.save.stars === save.stars),
           loadOk: loaded.stars === save.stars,
-          hadRound: !!(r1 && r1.labels && r1.labels.length === 3),
-          round2: !!(r2 && r2.labels && r2.labels.length === 3),
+          hadRound: !!(r1 && r1.labels && r1.labels.length === 5),
+          round2: !!(r2 && r2.labels && r2.labels.length === 5),
           correct1: r1 && r1.correctLane,
           labels1: r1 && r1.labels
         });

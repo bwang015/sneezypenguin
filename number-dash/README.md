@@ -1,6 +1,6 @@
 # Number Dash
 
-A preschool driving game: a penguin zooms down a three-lane road, and the player steers to the matching number or letter.
+A preschool driving game: a penguin zooms down a five-lane road, and the player steers to the matching number or letter.
 
 Play it here: https://sneezypenguin.com/number-dash/
 
@@ -8,7 +8,7 @@ Play it here: https://sneezypenguin.com/number-dash/
 
 1. Tap **Play**. The car drives forward on its own.
 2. Tap the **left** or **right** half of the screen (or use the arrow keys) to change lanes. A swipe also works, but is not required.
-3. When you hear “Find the 7!” — or a letter — drive through the gate that shows that symbol. The target is also written large at the top of the screen.
+3. When you hear “Find the 7” — or a letter — drive through the gate that shows that symbol. The question is spoken only (it is not written on the screen). Tap the speaker button to hear it again.
 4. A correct gate earns a cheer, a sparkle, and a star. A wrong gate just says what you found and tries that same one again soon. There is no game over and no lives.
 5. Puddles and cones only go “boing” and slow the car for a moment.
 6. Between questions there is a short stretch of free driving, with a few stars to collect.
@@ -30,7 +30,7 @@ Press and hold **🔒 Grown-ups** for two seconds. That screen shows:
 
 Progress is stored only in this browser (`localStorage`). The game works offline once the page has loaded. There is no reset button.
 
-Speech starts after the first tap on **Play** (a requirement of some phones). If a device has no voices, the big on-screen prompt is still enough to play.
+Speech starts after the first tap on **Play** (a requirement of some phones). The target is not shown on screen, so a device needs a working voice to hear what to find. Tap the speaker button to hear the question again.
 
 ## Files
 

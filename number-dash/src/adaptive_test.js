@@ -73,6 +73,19 @@ ok(A.isAddingUnlocked(save), "unlocked once 8 of 1-10 are solid and level is 2")
 // tricky decoys at numbers L3 include 12 vs 21
 const d = A.pickDecoys("numbers", 3, 12, A.numbersPool(3), () => 0.1);
 ok(d.indexOf("21") >= 0 || d.indexOf(21) >= 0, "12 gets 21 as a decoy at level 3");
+eq(d.length, 4, "level 3 numbers get 4 decoys by default");
+
+// small pool 1-5 still yields 5 distinct choices (1 correct + 4 decoys)
+const dSmall = A.pickDecoys("numbers", 1, 3, A.numbersPool(1), () => 0.3);
+eq(dSmall.length, 4, "level 1 numbers (pool 1-5) get 4 decoys");
+eq(dSmall.indexOf("3") < 0, true, "decoys exclude the correct number");
+eq(new Set(dSmall).size, 4, "4 unique decoys from the small pool");
+ok(["1","2","4","5"].every((x) => dSmall.indexOf(x) >= 0), "small pool uses the other four numbers");
+
+const dLet = A.pickDecoys("letters", 3, "b", A.lettersPool(3), () => 0.2);
+eq(dLet.length, 4, "letters get 4 decoys");
+ok(["d","p","q"].some((c) => dLet.indexOf(c) >= 0), "b includes a b/d/p/q decoy");
+eq(dLet.indexOf("b") < 0, true, "letter decoys exclude the correct letter");
 
 if (fails) {
   console.error(fails + " failed");

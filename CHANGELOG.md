@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+- Added AGENTS.md for AI coding agents.
 - Added Number Dash, a preschool road game for numbers and letters, as a fourth home card.
 - Removed personal names for public sharing.
 - First version of the Sneezy Penguin home page.
