@@ -2,7 +2,7 @@
 
 An interactive, single-file study guide for **AP Chemistry Unit 3 — Properties of Substances and Mixtures** (18–22% of the AP exam), organized by College Board CED topics 3.1–3.13.
 
-Live site (once published): https://bwang015.github.io/ap-chem-unit3/
+Live site: https://sneezypenguin.com/ap-chem-unit3/
 
 ## What's inside
 - **13 topic pages** (3.1 IMFs → 3.13 Beer–Lambert): summary, key equations, "exam traps", and inline SVG diagrams where helpful.

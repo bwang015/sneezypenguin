@@ -1,3 +1,7 @@
+## 2026-11-30
+- Removed personal names for public sharing.
+- Title on the home screen and in the tab is now "Vroom Count".
+
 ## 2026-11-27 — Five number choices
 - Count, Add, Take Away, and Find the Number show 5 numbers: the right answer and 4 other numbers nearby, all inside the allowed range. An answer at the edge (like 1) still gets five, by looking a little further.
 - The number buttons shrink and wrap so five of them fit on a phone or tablet, and the phone header tightens so those buttons stay on the screen. Quick Look still offers 1 through the top number, and Bigger or Smaller is still two piles.

@@ -861,7 +861,7 @@ function decodeCode(text: string): { save: Save | null; error: string } {
 function codeSummary(s: Save): string {
   const parts = MODES.map((m) => MODE_META[m].title + " L" + s.levels[m]);
   const cars = carsFor(s.stars).length;
-  return "Miles: " + s.stars + " stars, " + parts.join(", ") + ". Buddy: " + (s.buddy === "rex" ? "Rex" : "Yaya") + ". Cars: " + cars + ".";
+  return "Progress: " + s.stars + " stars, " + parts.join(", ") + ". Buddy: " + (s.buddy === "rex" ? "Rex" : "Yaya") + ". Cars: " + cars + ".";
 }
 
 // ---------- Voice ----------
@@ -1988,8 +1988,8 @@ export default function App() {
       setHinting(false);
       const rex = save.buddy === "rex";
       const praise = rex
-        ? ["ROAR! You got it!", "Stomp stomp, yes!", "Rex is so proud!", "Dino-mite, Miles!"][rand(0, 3)]
-        : ["BOOM! You got it!", "Vroom vroom, yes!", "Yaya is so proud!", "Super job, Miles!"][rand(0, 3)];
+        ? ["ROAR! You got it!", "Stomp stomp, yes!", "Rex is so proud!", "Dino-mite!"][rand(0, 3)]
+        : ["BOOM! You got it!", "Vroom vroom, yes!", "Yaya is so proud!", "Super job!"][rand(0, 3)];
       const what = answerPhrase(q);
       let lv = save.levels[mode];
       let wait = 2600;
@@ -2455,7 +2455,7 @@ export default function App() {
     setCodePreview(null);
     setCodeInput("");
     setStreak(0);
-    setUnlockNote("Code loaded! Miles has " + s.stars + " stars.");
+    setUnlockNote("Code loaded! You have " + s.stars + " stars.");
     goScreen("home");
   }
 
@@ -2535,7 +2535,7 @@ export default function App() {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <BuddyPic buddy={save.buddy} mood={screen === "play" ? yayaMood : "idle"} size={screen === "home" ? 92 : compact ? 46 : 70} outfit={buddyOutfit} />
           <div>
-            <div style={{ fontSize: compact ? 18 : 30, fontWeight: 800, lineHeight: compact ? "22px" : "34px", color: "#0F2A4A" }}>Miles's Vroom Count</div>
+            <div style={{ fontSize: compact ? 18 : 30, fontWeight: 800, lineHeight: compact ? "22px" : "34px", color: "#0F2A4A" }}>Vroom Count</div>
             <div style={{ fontSize: compact ? 15 : 22, fontWeight: 800 }}>
               {"⭐ " + save.stars}
               {screen === "play" ? (
@@ -2635,7 +2635,7 @@ export default function App() {
             <button style={{ ...pillBtn(false), minWidth: 64, minHeight: 64, fontSize: 28, padding: 6 }} aria-label="Say the next prize" onClick={() => say(prizeSpeech)}>🔊</button>
           </div>
           <div style={{ marginTop: 18, fontSize: 14, color: "#334155", lineHeight: "20px", background: "rgba(255,255,255,0.6)", borderRadius: 14, padding: "10px 12px" }}>
-            For the grown-up: start with Count, then let Miles wander. Each road has levels 1 to 6 and moves up after 3 right in a row. A star comes only from a right answer on the very first tap: the answer buttons stay dimmed until Yaya finishes asking, and after the first tap they lock until the result shows, so spamming never earns stars. After a miss he can still answer, and the help kicks in (items light up and count along, the Add groups zoom together, Quick Look shows them again). In Bigger or Smaller, Yaya says "fewer means the little pile" on every fewer question until he gets 3 fewer questions right in a row. Count, Add, Take Away, and Find the Number each show five numbers to choose from (the right one and four others). Letter Land starts with M, P and A from his books and works up to all 26. About half the rounds are little letters (five choices), and the top level matches a big letter to its little letter. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
+            For the grown-up: start with Count, then explore freely. Each road has levels 1 to 6 and moves up after 3 right in a row. A star comes only from a right answer on the very first tap: the answer buttons stay dimmed until Yaya finishes asking, and after the first tap they lock until the result shows, so spamming never earns stars. After a miss they can still answer, and the help kicks in (items light up and count along, the Add groups zoom together, Quick Look shows them again). In Bigger or Smaller, Yaya says "fewer means the little pile" on every fewer question until they get 3 fewer questions right in a row. Count, Add, Take Away, and Find the Number each show five numbers to choose from (the right one and four others). Letter Land starts with M, P and A and works up to all 26. About half the rounds are little letters (five choices), and the top level matches a big letter to its little letter. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
             <button
@@ -2714,7 +2714,7 @@ export default function App() {
 
       {screen === "garage" ? (
         <div>
-          <p style={{ fontSize: 26, fontWeight: 900, margin: "14px 0 6px", color: "#0F2A4A" }}>🏠 Miles's Garage</p>
+          <p style={{ fontSize: 26, fontWeight: 900, margin: "14px 0 6px", color: "#0F2A4A" }}>🏠 Garage</p>
           {save.stars < GARAGE_OPEN ? (
             <div style={{ background: "#FFFFFF", border: "4px solid #0F2A4A", borderRadius: 24, padding: 18, textAlign: "center" }}>
               <svg width="260" height="170" viewBox="0 0 260 170" style={{ display: "block", margin: "0 auto", maxWidth: "100%" }} aria-label="Closed garage">
@@ -2786,7 +2786,7 @@ export default function App() {
         <div style={{ marginTop: 14 }}>
           <div style={{ background: "#FFFFFF", border: "4px solid #0F2A4A", borderRadius: 24, padding: 16, marginBottom: 16 }}>
             <div style={{ fontSize: 26, fontWeight: 900, color: "#0F2A4A" }}>📤 Get my code</div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: "#334155", margin: "4px 0 10px" }}>This code holds all of Miles's progress (stars, levels, buddy, outfits, garage). Type or paste it on another device under "Enter a code".</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: "#334155", margin: "4px 0 10px" }}>This code holds all of the saved progress (stars, levels, buddy, outfits, garage). Type or paste it on another device under "Enter a code".</div>
             <div aria-label="Save code" data-code={myCode} style={{ fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: 30, fontWeight: 900, letterSpacing: 2, wordBreak: "break-all", background: "#F1F5F9", border: "3px solid #1E3A5F", borderRadius: 16, padding: "12px 14px", color: "#0F172A", userSelect: "all" } as CSSProperties}>{myCode}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10 }}>
               <button style={pillBtn(false)} onClick={copyCode}>📋 Copy</button>

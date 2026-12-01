@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild miles/Miles_Count_Game.html from miles/Miles_Vroom_Count.canvas.tsx:
+"""Rebuild the game HTML from the canvas source (folder paths unchanged):
 canvas tsx -> standalone tsx (static theme + createRoot) -> esbuild IIFE -> spliced into the self-contained HTML shell."""
 import subprocess, os
 B = os.path.dirname(os.path.abspath(__file__))

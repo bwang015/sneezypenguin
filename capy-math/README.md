@@ -1,13 +1,13 @@
 # Capy's Learning Adventure
 
-**Math and reading games for Adalynn.** Capy the capybara (and, later, Marina the Mermaid) cheer her on through short, friendly practice games made for late kindergarten into 1st grade.
+**Math and reading games for little learners.** Capy the capybara (and, later, Marina the Mermaid) cheer the player on through short, friendly practice games made for late kindergarten into 1st grade.
 
-Play it here: https://bwang015.github.io/capy-math/
+Play it here: https://sneezypenguin.com/capy-math/
 
 ## What's inside
 
 **Reading**
-- 🔤 **Word Pond**: Capy says a word out loud, and she taps it from four written words. The words come from her nightly reading books (sight words like *the, has, goes* and short words like *sun, top, bus*). The wrong answers are look-alike words (*has / hat / his / had*), so she has to really look at the letters. Words she misses come back sooner, and words she knows show up less often.
+- 🔤 **Word Pond**: Capy says a word out loud, and the player taps it from four written words. The words come from a beginning-reader list (sight words like *the, has, goes* and short words like *sun, top, bus*). The wrong answers are look-alike words (*has / hat / his / had*), so the player has to really look at the letters. Missed words come back sooner, and known words show up less often.
 
 **Math** (every number stays under 100)
 - ➕ **Pond Picnic**: adding, including "Split it" for two-digit sums (add the tens, then the ones, then put them together)
@@ -22,14 +22,14 @@ Play it here: https://bwang015.github.io/capy-math/
 
 - A star comes only from a right answer on the **first tap**, so guessing doesn't pay. Answers stay off until the question is ready, and a fast double tap can't sneak a star in.
 - Three first-try answers in a row move a path up a level (6 levels per path).
-- Stars dress up Capy (hats, glasses, necklaces and more, up to 150 stars). At **160 stars** she meets **Marina the Mermaid**, with 8 hair colors to pick from and a long prize ladder all the way to **500 stars**: shell crowns, sparkly tails, a seahorse pet, an ocean map, a dolphin friend, a coral castle, and finally the Mermaid Queen crown and trophy.
-- The map always shows the next prize and how many more stars it takes. Her star count never goes down.
+- Stars dress up Capy (hats, glasses, necklaces and more, up to 150 stars). At **160 stars** the player meets **Marina the Mermaid**, with 8 hair colors to pick from and a long prize ladder all the way to **500 stars**: shell crowns, sparkly tails, a seahorse pet, an ocean map, a dolphin friend, a coral castle, and finally the Mermaid Queen crown and trophy.
+- The map always shows the next prize and how many more stars it takes. The star count never goes down.
 
 ## For grown-ups
 
 - Progress saves on the device (no account, no internet needed after it loads).
 - Press and hold **🔒 Grown-ups** on the map for:
-  - **Save code**: "Get my code" shows a code like `CAPY-040Z-8GGK-…` that holds all her progress. On another device, "Enter a code" shows a preview and asks before replacing anything. The code never leaves the device unless you copy it.
+  - **Save code**: "Get my code" shows a code like `CAPY-040Z-8GGK-…` that holds all of the saved progress. On another device, "Enter a code" shows a preview and asks before replacing anything. The code never leaves the device unless you copy it.
   - **Word list**: which reading words are solid, still learning, or shaky.
   - The full prize ladder.
 

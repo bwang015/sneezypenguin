@@ -1,6 +1,6 @@
 # Sneezy Penguin
 
-A kid-friendly home page for the family's learning games, plus the games themselves in this one repo (`bwang015/sneezypenguin`). It is published from the repo root on GitHub Pages, with the custom domain `sneezypenguin.com`.
+A kid-friendly home page for learning games, plus the games themselves in this one repo. It is published from the repo root on GitHub Pages, with the custom domain `sneezypenguin.com`.
 
 ## Files
 
@@ -9,7 +9,7 @@ A kid-friendly home page for the family's learning games, plus the games themsel
 - `.nojekyll` — tells GitHub Pages not to run Jekyll
 - `CHANGELOG.md` — dated notes on what changed
 - `capy-math/` — Capy's Learning Adventure
-- `miles-count/` — Miles's Vroom Count
+- `miles-count/` — Vroom Count
 - `ap-chem-unit3/` — AP Chem Unit 3 Quest
 
 ## How to add a game

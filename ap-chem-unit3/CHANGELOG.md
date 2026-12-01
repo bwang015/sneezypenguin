@@ -1,3 +1,6 @@
+## 2026-11-30
+- Removed personal names for public sharing.
+
 # Changelog
 
 ## 2026-11-28

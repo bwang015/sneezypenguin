@@ -1,5 +1,8 @@
+## 2026-11-30
+- Removed personal names for public sharing.
+
 ## 2026-11-18 — Batch 2 (commit 876dc57a8fb24d3cb44306fc24b95b0033f75e58)
-- Rebrand: "Capy's Learning Adventure" — math and reading games for Adalynn (URL unchanged).
+- Rebrand: "Capy's Learning Adventure" — math and reading games for little learners (URL unchanged).
 - Save code: press-and-hold Grown-ups button; "Get my code" / "Enter a code" (CAPY-… base32 with checksum + version), preview and confirm before overwrite; bad codes rejected.
 - Marina the Mermaid: second friend unlocks at 160 stars; 8 free hair colors (text-labeled); reward ladder to 500 stars (every 10 stars 170–240, every 15–20 stars 250–500; big milestones: seahorse pet 200, ocean map 250, dolphin 300, coral castle 400, Mermaid Queen crown + trophy 500). Next-prize preview on the map. Shared, never-decreasing star count.
 - Word Pond (reading): Capy says a word, tap it from 4 look-alike choices (Andika font embedded, OFL); spaced repetition weighted to shaky words; grown-up solid/shaky word view.

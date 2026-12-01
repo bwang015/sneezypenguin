@@ -2,10 +2,10 @@ import { useState, useEffect, useGrokTheme } from "grok/canvas";
 import type { CSSProperties, GrokTheme } from "grok/canvas";
 
 /* ===================== WORD POND WORD LIST (easy to update) =====================
-   Adalynn's reading words, from /workspace/reading/progress.md (Books 1-5, Nov 18).
+   Reading words used in Word Pond.
    To add words from a new book: APPEND them to the END of WORD_LIST (save codes refer to
    list positions, so don't reorder or delete), and add a LOOKALIKES entry for each.
-   SHAKY_WORDS start out shown more often until she gets them right. */
+   SHAKY_WORDS start out shown more often until they are answered right. */
 const WORD_LIST: string[] = [
   "I", "see", "is", "the", "in", "can", "a", "and", "on", "has", "go", "goes",
   "sat", "sun", "hot", "mud", "dig", "wet", "nap", "hug", "dog", "big", "run", "hop",
@@ -677,7 +677,7 @@ function decodeSave(code: string): Save | null {
 }
 
 function codePreview(sv: Save): string {
-  const parts = ["Adalynn: " + sv.stars + " stars", pathTitle(sv.last) + " L" + sv.levels[sv.last]];
+  const parts = ["Progress: " + sv.stars + " stars", pathTitle(sv.last) + " L" + sv.levels[sv.last]];
   const seen = Object.keys(sv.words).length;
   if (seen > 0) parts.push(seen + " Word Pond words");
   if (sv.unlocked.indexOf("mermaid") >= 0) parts.push(MERMAID_NAME + " the Mermaid unlocked");
@@ -1410,16 +1410,16 @@ function makeStory(level: number): Q {
   const a = pair.a;
   const b = pair.b;
   const addStories = [
-    "Capy has " + a + " oranges. Isla gives him " + b + " more. How many oranges does Capy have now?",
-    "Adalynn found " + a + " flowers. Miles found " + b + " more. How many flowers is that in all?",
-    "Hazel buried " + a + " toys, then buried " + b + " more. How many toys did she bury?",
+    "Capy has " + a + " oranges. A friend gives him " + b + " more. How many oranges does Capy have now?",
+    "Capy found " + a + " flowers, then found " + b + " more. How many flowers is that in all?",
+    "A puppy buried " + a + " toys, then buried " + b + " more. How many toys were buried?",
     "Capy invited " + a + " friends, and then " + b + " more came. How many friends came in all?",
   ];
   const subStories = [
     "Capy had " + a + " apples and ate " + b + " of them. How many apples are left?",
-    "Adalynn picked " + a + " flowers and gave " + b + " to Miles. How many flowers does she have left?",
+    "Capy picked " + a + " flowers and gave " + b + " away. How many flowers does he have left?",
     "There were " + a + " capybaras in the pond, and " + b + " swam away. How many are still in the pond?",
-    "Isla had " + a + " stickers and used " + b + ". How many stickers does she have left?",
+    "A friend had " + a + " stickers and used " + b + ". How many stickers are left?",
   ];
   const prompt = useSub ? subStories[rand(0, subStories.length - 1)] : addStories[rand(0, addStories.length - 1)];
   const answer = useSub ? a - b : a + b;
@@ -2781,7 +2781,7 @@ export default function App() {
           <div>
             <div style={{ fontSize: 26, fontWeight: 700, lineHeight: "30px" }}>Capy’s Learning Adventure</div>
             {screen === "home" ? (
-              <div style={{ fontSize: 15, color: theme.text.secondary }}>Math and reading games for Adalynn</div>
+              <div style={{ fontSize: 15, color: theme.text.secondary }}>Math and reading games for little learners</div>
             ) : null}
             <div style={{ fontSize: 15, color: theme.text.secondary }}>
               {"⭐ " + save.stars}
@@ -2989,16 +2989,16 @@ export default function App() {
           </div>
           <div style={{ marginTop: 22, fontSize: 13, color: theme.text.secondary, lineHeight: "19px" }}>
             For the grown-up: this is aimed at late kindergarten into 1st grade, and every number stays under 100 for
-            now. A star only comes from a right answer on the first tap. After a miss she can still answer to move on,
+            now. A star only comes from a right answer on the first tap. After a miss the player can still answer to move on,
             but that question earns no star and the streak starts over, so guessing doesn’t pay. Three first-try answers
             in a row moves a path up a level. After three in a row at level 6 a path is mastered, and more correct
             answers there don’t earn stars—try a new path for more. Pond Picnic teaches “Split it” for two-digit sums:
             add the long boats (tens), then the little capys (ones), then put them together, like 13 + 81 → 10 + 80 = 90,
-            3 + 1 = 4, 90 + 4 = 94. The steps fade as she gets streaks, and the ✂️ Split it button stays there to help.
-            Hints never give the answer, and 🔊 reads the question without the answer. Word Pond says one word from her
-            reading books and she taps it from four look-alike words; missed words come back sooner. Stars, Dress Up,
+            3 + 1 = 4, 90 + 4 = 94. The steps fade as streaks build, and the ✂️ Split it button stays there to help.
+            Hints never give the answer, and 🔊 reads the question without the answer. Word Pond says one word from the
+            reading list and the player taps it from four look-alike words; missed words come back sooner. Stars, Dress Up,
             and word practice save on this device when storage is available. Hold the Grown-ups button for the save code
-            and her word list.
+            and the word list.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -3283,7 +3283,7 @@ export default function App() {
         <div>
           <div style={{ fontSize: 24, fontWeight: 700, margin: "16px 0 4px" }}>Grown-ups</div>
           <div style={{ fontSize: 14, color: theme.text.secondary }}>
-            Move Adalynn’s progress to another device with a save code. Nothing is sent anywhere; the code holds it all.
+            Move progress to another device with a save code. Nothing is sent anywhere; the code holds it all.
           </div>
 
           <div style={sectionTitle}>📤 Get my code</div>
@@ -3399,7 +3399,7 @@ export default function App() {
             </div>
           ))}
           <div style={{ fontSize: 13, color: theme.text.tertiary }}>
-            {SHAKY_WORDS.join(", ") + " start out as shaky words (shown more often) until she gets them right. New book words are added to the list when the game is updated."}
+            {SHAKY_WORDS.join(", ") + " start out as shaky words (shown more often) until they are answered right. New book words are added to the list when the game is updated."}
           </div>
 
           <div style={sectionTitle}>🎁 Reward ladder</div>
