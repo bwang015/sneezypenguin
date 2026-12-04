@@ -1,6 +1,6 @@
 # Capy's Learning Adventure
 
-**Math and reading games for little learners.** Capy the capybara (and, later, Marina the Mermaid) cheer the player on through short, friendly practice games made for late kindergarten into 1st grade, with two newer paths that keep going into early 3rd grade.
+**Math, reading, and trivia for little learners.** Capy the capybara (and, later, Marina the Mermaid) cheer the player on through short, friendly practice games made for late kindergarten into 1st grade, with two newer math paths that keep going into early 3rd grade.
 
 Play it here: https://sneezypenguin.com/capy-math/
 
@@ -22,6 +22,9 @@ Play it here: https://sneezypenguin.com/capy-math/
 
 Shape Garden and Capy Measures are drawn entirely in code and read each question aloud. Answers never depend on color: shapes, sizes, labels, ✓ / ✗ and dashed borders carry the meaning.
 
+**Trivia**
+- 💡 **Capy Trivia**: five short questions on one topic, with two answers each. Topics are animals, dinosaurs, art, long ago, places, science, numbers, clothes, the body, space, weather, music, food, and the ocean (10 questions on each topic). A big picture (an emoji) sits with the question. Speaker buttons read the question or one answer, and only when tapped. Three or more right earns one star. The level bar moves up once per starred round, and after 14 starred rounds the path is mastered.
+
 ## Stars and prizes
 
 - A star comes only from a right answer on the **first tap**, so guessing doesn't pay. Answers stay off until the question is ready, and a fast double tap can't sneak a star in.
@@ -29,6 +32,7 @@ Shape Garden and Capy Measures are drawn entirely in code and read each question
 - Stars dress up Capy (hats, glasses, necklaces and more, up to 150 stars). At **160 stars** the player meets **Marina the Mermaid**, with 8 hair colors to pick from and a long prize ladder all the way to **500 stars**: shell crowns, sparkly tails, a seahorse pet, an ocean map, a dolphin friend, a coral castle, and finally the Mermaid Queen crown and trophy.
 - **Path prizes**: Shape Garden and Capy Measures each have ten prizes, one every 5 levels, won by reaching that level. They are not tied to stars, so the star ladder above is unchanged, and they are never taken away.
 - **Head start**: if the older math paths are at Level 4 or higher, the new paths start at Level 20 (with the prizes for levels 5–20). Otherwise they start at Level 1.
+- **Capy Trivia** adds one star when a round has 3 or more right out of 5. That star joins the same count as the other paths. After 14 starred rounds, more trivia rounds are just for fun and do not add stars.
 - The map always shows the next prize and how many more stars it takes. The star count never goes down.
 
 
@@ -49,7 +53,7 @@ A new player on a fresh device starts at Level 1. A head start to Level 20 is gi
 - Press and hold **🔒 Grown-ups** on the map for:
   - **Save code**: "Get my code" shows a code like `CAPY-040Z-8GGK-…` that holds all of the saved progress. On another device, "Enter a code" shows a preview and asks before replacing anything. The code never leaves the device unless you copy it.
   - **Word list**: which reading words are solid, still learning, or shaky.
-  - **Set a path's level**: move any path to any level (new paths 1–50, older paths 1–6). Stars and prizes are never removed.
+  - **Set a path's level**: move any path to any level (Shape Garden and Capy Measures 1–50, older paths 1–6, Capy Trivia 1–14). Stars and prizes are never removed. Moving Capy Trivia does not add stars either. Older save codes still load; a code from before trivia just starts that path at Level 1.
   - The full prize ladder.
 
 ## Updating the word list
