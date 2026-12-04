@@ -55,10 +55,10 @@ const WORD_ROUND = 8;
 const MERMAID_NAME = "Marina";
 
 type Mode = "add" | "sub" | "missing" | "place" | "compare" | "skip" | "story" | "shape" | "measure";
-type Path = Mode | "word";
+type Path = Mode | "word" | "trivia";
 type Slot = "hat" | "face" | "neck" | "hold";
 type MSlot = "friend" | "hair" | "mhead" | "mneck" | "mtail" | "mhold" | "pet" | "scene";
-type Screen = "home" | "dress" | "play" | "words" | "grownup";
+type Screen = "home" | "dress" | "play" | "words" | "grownup" | "trivia";
 type Friend = "capy" | "mermaid";
 type QKind = "number" | "choice";
 
@@ -118,6 +118,9 @@ type Save = {
   words: { [w: string]: WStat };
   wtick: number;
   last: Path;
+  /* Trivia was added after the other paths. Missing on older saves, so it defaults to not started. */
+  triviaTried: boolean;
+  triviaMastered: boolean;
 };
 
 type Item = { id: string; slot: Slot; name: string; cost: number };
@@ -125,8 +128,9 @@ type MItem = { id: string; slot: MSlot; name: string; cost: number; big?: boolea
 
 const SAVE_KEY = "capy-math-adventure-v1";
 const MODES: Mode[] = ["add", "sub", "missing", "place", "compare", "skip", "story", "shape", "measure"];
-/* PATHS order is part of the save format: new paths are only ever appended. Keep the length even (levels pack 2 per byte). */
-const PATHS: Path[] = ["add", "sub", "missing", "place", "compare", "skip", "story", "word", "shape", "measure"];
+/* PATHS order is part of the save format: new paths are only ever appended.
+   The first 8 pack 2 levels per byte. Shape, Measures, and Trivia each have their own byte. */
+const PATHS: Path[] = ["add", "sub", "missing", "place", "compare", "skip", "story", "word", "shape", "measure", "trivia"];
 const SLOTS: Slot[] = ["hat", "face", "neck", "hold"];
 
 const ITEMS: Item[] = [
@@ -252,8 +256,297 @@ const MODE_META: {
 };
 const WORD_META = { title: "Word Pond", emoji: "🔤", blurb: "Listen to the word, then tap it. Reading practice!" };
 
+/* ============ Trivia ============
+   Change TRIVIA_ROUND and TRIVIA_STAR_AT to retune a round later.
+   Each topic is a list of [emoji, question, correct answer, wrong answer].
+   Append questions, or append a whole topic. Saves store a level number, not
+   question numbers, so older saves (with no trivia yet) still load. */
+const TRIVIA_ROUND = 5;
+const TRIVIA_STAR_AT = 3;
+const TRIVIA_META = { title: "Capy Trivia", emoji: "💡" };
+
+type TriviaRaw = [string, string, string, string];
+type TriviaTopic = { id: string; title: string; emoji: string; questions: TriviaRaw[] };
+type TriviaCard = { emoji: string; prompt: string; options: [string, string]; correct: 0 | 1 };
+
+const TRIVIA_TOPICS: TriviaTopic[] = [
+  {
+    id: "animals",
+    title: "Animals",
+    emoji: "🐾",
+    questions: [
+      ["🐶", "What sound does a dog make?", "Woof", "Moo"],
+      ["🐱", "A baby cat is called a...", "Kitten", "Calf"],
+      ["🐘", "An elephant's long nose is called a...", "Trunk", "Tail"],
+      ["🐧", "Penguins are birds that can...", "Swim", "Drive a car"],
+      ["🐄", "The milk we drink often comes from a...", "Cow", "Lion"],
+      ["🐸", "A baby frog is a...", "Tadpole", "Chick"],
+      ["🐝", "Bees make...", "Honey", "Milk"],
+      ["🦇", "Many bats rest by...", "Hanging upside down", "Swimming on their backs"],
+      ["🐢", "A turtle's shell is...", "Hard", "Soft like a pillow"],
+      ["🦉", "An owl is a...", "Bird", "Fish"],
+    ],
+  },
+  {
+    id: "dinosaurs",
+    title: "Dinosaurs",
+    emoji: "🦕",
+    questions: [
+      ["🦖", "Tyrannosaurus rex walked on...", "Two legs", "Four legs"],
+      ["🦕", "Apatosaurus ate mostly...", "Plants", "Pizza"],
+      ["🦴", "Dinosaurs lived...", "Long, long ago", "In our houses today"],
+      ["🥚", "Many dinosaurs hatched from...", "Eggs", "Acorns"],
+      ["🦷", "T. rex used its big teeth to eat...", "Meat", "Only grass"],
+      ["🦕", "Apatosaurus had a very...", "Long neck", "Pair of wings"],
+      ["🪨", "Dinosaur bones found in rock are called...", "Fossils", "Feathers"],
+      ["📖", "The word dinosaur means...", "Terrible lizard", "Tiny fish"],
+      ["🐦", "Birds today are related to...", "Dinosaurs", "Sharks"],
+      ["🦕", "Stegosaurus had plates along its...", "Back", "Feet"],
+    ],
+  },
+  {
+    id: "art",
+    title: "Art",
+    emoji: "🎨",
+    questions: [
+      ["🎨", "Paint is used to make a...", "Picture", "Sandwich"],
+      ["✏️", "A pencil is a tool for...", "Drawing", "Drinking"],
+      ["🖼️", "A frame often goes around a...", "Picture", "Bowl of soup"],
+      ["🗿", "A statue is a kind of...", "Sculpture", "Song"],
+      ["🖍️", "Crayons are made of...", "Wax", "Glass"],
+      ["🎭", "A mask is worn on your...", "Face", "Foot"],
+      ["🖍️", "The primary paint colors are red, blue, and...", "Yellow", "Black"],
+      ["✂️", "A collage is made by...", "Sticking pieces together", "Melting ice"],
+      ["🖌️", "A paintbrush is used for...", "Painting", "Combing a cat"],
+      ["🖼️", "The Mona Lisa is a famous...", "Painting", "Mountain"],
+    ],
+  },
+  {
+    id: "history",
+    title: "Long Ago",
+    emoji: "🏰",
+    questions: [
+      ["🏰", "Long ago, a king or queen might live in a...", "Castle", "Cloud"],
+      ["🔥", "Long ago, people made fire so they could...", "Cook and stay warm", "Watch television"],
+      ["✉️", "Before phones, people sent news in a...", "Letter", "Text message"],
+      ["🐴", "Before cars, many people traveled by...", "Horse", "Rocket"],
+      ["👑", "A crown is something a ruler might...", "Wear on their head", "Eat for lunch"],
+      ["🏺", "Old pots help us learn about people from...", "Long ago", "Next week"],
+      ["📚", "History is the story of...", "The past", "Only tomorrow"],
+      ["🚂", "The first trains were built...", "Long ago", "This morning"],
+      ["🏛️", "A museum keeps old things so we can...", "Look at them", "Eat them"],
+      ["📜", "A book can hold a...", "Story", "Puddle"],
+    ],
+  },
+  {
+    id: "places",
+    title: "Places",
+    emoji: "🗺️",
+    questions: [
+      ["🌍", "The planet we live on is called...", "Earth", "Mars"],
+      ["🗺️", "A map shows...", "Places", "Recipes"],
+      ["🌊", "Water in the ocean is...", "Salty", "Like milk"],
+      ["🏔️", "A mountain is...", "Very high land", "A kind of fish"],
+      ["🏝️", "An island has water...", "All the way around it", "Only on top of it"],
+      ["🧭", "A compass helps you find...", "Which way is north", "Your favorite color"],
+      ["🏜️", "A desert is a place that is very...", "Dry", "Full of ocean waves"],
+      ["❄️", "The North Pole is very...", "Cold", "Hot"],
+      ["🌍", "Africa is a...", "Continent", "Planet"],
+      ["🏞️", "A river is water that...", "Flows along", "Stands still like a rock"],
+    ],
+  },
+  {
+    id: "science",
+    title: "Science",
+    emoji: "🔬",
+    questions: [
+      ["☀️", "The sun gives us...", "Light and heat", "Milk"],
+      ["🌱", "A plant needs water and light so it can...", "Grow", "Drive a car"],
+      ["🧲", "A magnet can pick up a...", "Steel paper clip", "Wooden block"],
+      ["💧", "Very cold water can turn into...", "Ice", "Sand"],
+      ["🌈", "A rainbow can show up when there is sun and...", "Rain", "A dark closet"],
+      ["⚡", "Lightning is a giant spark of...", "Electricity", "Orange juice"],
+      ["🌡️", "A thermometer tells you the...", "Temperature", "Day of the week"],
+      ["💨", "Wind is moving...", "Air", "Rocks"],
+      ["🪨", "Rocks come from the...", "Ground", "Bakery"],
+      ["🔬", "A scientist learns by looking closely and...", "Trying things out", "Guessing once and stopping"],
+    ],
+  },
+  {
+    id: "numbers",
+    title: "Numbers",
+    emoji: "🔢",
+    questions: [
+      ["🔺", "How many sides does a triangle have?", "3", "8"],
+      ["➕", "What is 1 + 1?", "2", "5"],
+      ["✋", "How many fingers are on two hands?", "10", "3"],
+      ["⭕", "How many corners does a circle have?", "No corners", "4 corners"],
+      ["📅", "Which lasts longer?", "A day", "A minute"],
+      ["🔢", "Which number is bigger?", "8", "3"],
+      ["🕐", "A round clock face usually has numbers up to...", "12", "2"],
+      ["⬛", "The sides of a square are...", "All the same length", "All different lengths"],
+      ["🍎", "You have 3 apples and eat 1. How many are left?", "2", "3"],
+      ["🔢", "Which number comes right after 9?", "10", "6"],
+    ],
+  },
+  {
+    id: "clothes",
+    title: "Clothes",
+    emoji: "👗",
+    questions: [
+      ["👟", "Shoes go on your...", "Feet", "Hands"],
+      ["🧥", "A coat is for staying...", "Warm", "Hungry"],
+      ["👒", "A hat is worn on your...", "Head", "Elbow"],
+      ["🧦", "Socks go on your feet, under your...", "Shoes", "Hat"],
+      ["👗", "A dress is something you...", "Wear", "Drink"],
+      ["☔", "Rain boots help keep feet...", "Dry", "Asleep"],
+      ["🧤", "Mittens are worn to keep hands...", "Warm", "Underwater"],
+      ["👓", "Glasses help some people...", "See clearly", "Smell flowers"],
+      ["🔘", "A button helps clothes...", "Stay closed", "Fly away"],
+      ["🧣", "A scarf is usually wrapped around your...", "Neck", "Ankle"],
+    ],
+  },
+  {
+    id: "body",
+    title: "My Body",
+    emoji: "💪",
+    questions: [
+      ["❤️", "Your heart pumps...", "Blood", "Sand"],
+      ["😮", "You breathe air in with your...", "Lungs", "Knees"],
+      ["🦷", "Teeth help you...", "Chew food", "Hear a song"],
+      ["👁️", "Eyes are for...", "Seeing", "Tasting soup"],
+      ["🦴", "Bones help your body...", "Stand and move", "Turn invisible"],
+      ["👃", "Your nose is for...", "Smelling", "Hearing a drum"],
+      ["👂", "You hear sounds with your...", "Ears", "Elbows"],
+      ["😴", "Sleep gives your body time to...", "Rest", "Turn into a rock"],
+      ["🍎", "Food gives your body energy so you can...", "Play and grow", "Become a bicycle"],
+      ["💪", "Your muscles help you...", "Move", "See in the dark"],
+    ],
+  },
+  {
+    id: "space",
+    title: "Space",
+    emoji: "🚀",
+    questions: [
+      ["🌍", "Our home in space is the planet...", "Earth", "Saturn"],
+      ["🌙", "The moon is bright because light bounces off it from the...", "Sun", "Ocean"],
+      ["⭐", "The sun is a...", "Star", "Planet"],
+      ["🚀", "A rocket can fly up into...", "Space", "A puddle"],
+      ["🪐", "Saturn is famous for its...", "Rings", "Wheels"],
+      ["🌞", "Daytime is bright because of the...", "Sun", "Moon"],
+      ["🌌", "The night sky is full of...", "Stars", "Fish"],
+      ["👨‍🚀", "To go outside a spaceship, an astronaut wears a...", "Spacesuit", "Swimsuit"],
+      ["🌕", "The moon travels around...", "Earth", "A tree"],
+      ["🔭", "A telescope helps us see things that are...", "Very far away", "Inside a sock"],
+    ],
+  },
+  {
+    id: "weather",
+    title: "Weather",
+    emoji: "⛅",
+    questions: [
+      ["🌧️", "Rain is water falling from...", "Clouds", "A toaster"],
+      ["❄️", "Snow is water that has...", "Frozen", "Caught on fire"],
+      ["🌈", "You may see a rainbow when the sun shines through...", "Raindrops", "A closed box"],
+      ["💨", "On a windy day you feel moving...", "Air", "Furniture walking by"],
+      ["⛈️", "Thunder is the loud sound made by...", "Lightning", "A whisper"],
+      ["☁️", "Clouds are made of tiny bits of...", "Water", "Flour"],
+      ["☀️", "Summer days are often...", "Warmer", "Made of juice"],
+      ["☂️", "An umbrella is handy when it...", "Rains", "Is nap time"],
+      ["🍃", "A breeze is a gentle...", "Wind", "Earthquake"],
+      ["🌤️", "Weather tells us what it is like...", "Outside", "Inside a shoe"],
+    ],
+  },
+  {
+    id: "music",
+    title: "Music",
+    emoji: "🎵",
+    questions: [
+      ["🥁", "You play a drum by...", "Hitting it", "Smelling it"],
+      ["🎹", "A piano has black and white...", "Keys", "Wings"],
+      ["🎸", "A guitar makes music with its...", "Strings", "Wheels"],
+      ["🎤", "A song is made of...", "Music", "Soup"],
+      ["🎺", "A trumpet is a...", "Musical instrument", "Kind of hat"],
+      ["👏", "The beat is the part of music you can...", "Clap along with", "Eat with a spoon"],
+      ["🎻", "A violin is often played with a...", "Bow", "Fork"],
+      ["🔊", "Loud and quiet are ways to talk about...", "Sound", "Taste"],
+      ["🔔", "A bell rings when you...", "Strike it", "Plant it in the garden"],
+      ["🎶", "People can make music by...", "Singing", "Sleeping"],
+    ],
+  },
+  {
+    id: "food",
+    title: "Food",
+    emoji: "🍎",
+    questions: [
+      ["🍎", "An apple is a...", "Fruit", "Rock"],
+      ["🍞", "Bread is baked in an...", "Oven", "Lake"],
+      ["🥛", "Most drinking milk comes from...", "Cows", "Chickens"],
+      ["🥕", "A carrot grows...", "Under the ground", "Up in the clouds"],
+      ["🍦", "Ice cream is eaten when it is...", "Cold and frozen", "Bubbling hot"],
+      ["🧀", "Cheese is made from...", "Milk", "Sand"],
+      ["🍌", "A ripe banana is often...", "Yellow", "Blue"],
+      ["🍲", "People usually eat soup with a...", "Spoon", "Shoe"],
+      ["💧", "A drink that helps your body is...", "Water", "Glue"],
+      ["🌽", "Corn grows on a...", "Plant", "Rock"],
+    ],
+  },
+  {
+    id: "ocean",
+    title: "Ocean",
+    emoji: "🌊",
+    questions: [
+      ["🐟", "A fish lives in...", "Water", "A bird's nest"],
+      ["🐋", "A whale lives in the...", "Ocean", "Desert"],
+      ["🏖️", "Many beaches are covered in...", "Sand", "Snow clouds"],
+      ["🐙", "An octopus has...", "Eight arms", "Two arms"],
+      ["🧂", "Ocean water tastes...", "Salty", "Like apple juice"],
+      ["🐚", "Some sea animals grow a hard...", "Shell", "Bicycle"],
+      ["🌊", "A wave is moving...", "Water", "Mountains"],
+      ["⭐", "A sea star lives in the...", "Ocean", "Sky"],
+      ["🪸", "Coral lives in the...", "Ocean", "Snow"],
+      ["🐬", "A dolphin breathes...", "Air", "Rocks"],
+    ],
+  },
+];
+
+function triviaBlurb(): string {
+  return TRIVIA_ROUND + " short questions on one topic. " + TRIVIA_STAR_AT + " right earns a star.";
+}
+
+/* A short round still uses the star line, but never asks for more right answers than there are questions. */
+function triviaStarNeed(roundLen: number): number {
+  const n = roundLen < 1 ? 1 : roundLen;
+  return TRIVIA_STAR_AT < n ? TRIVIA_STAR_AT : n;
+}
+
+/* One topic, TRIVIA_ROUND questions, skipping the ones used in the last round of that topic when enough are left. */
+function triviaCards(topic: TriviaTopic, avoid: string[]): TriviaCard[] {
+  const all = topic.questions;
+  const fresh: TriviaRaw[] = [];
+  for (let i = 0; i < all.length; i++) if (avoid.indexOf(all[i][1]) < 0) fresh.push(all[i]);
+  const pool = fresh.length >= TRIVIA_ROUND ? fresh : all.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = pool[i];
+    pool[i] = pool[j];
+    pool[j] = t;
+  }
+  const n = pool.length < TRIVIA_ROUND ? pool.length : TRIVIA_ROUND;
+  const out: TriviaCard[] = [];
+  for (let i = 0; i < n; i++) {
+    const q = pool[i];
+    const flip = Math.random() < 0.5;
+    const options: [string, string] = flip ? [q[3], q[2]] : [q[2], q[3]];
+    out.push({ emoji: q[0], prompt: q[1], options: options, correct: flip ? 1 : 0 });
+  }
+  return out;
+}
+
 function pathTitle(p: Path): string {
-  return p === "word" ? WORD_META.title : MODE_META[p].title;
+  if (p === "word") return WORD_META.title;
+  if (p === "trivia") return TRIVIA_META.title;
+  return MODE_META[p].title;
 }
 
 function rand(min: number, max: number): number {
@@ -332,7 +625,7 @@ function isPath(s: unknown): s is Path {
 }
 
 function defaultLevels(): Levels {
-  return { add: 1, sub: 1, missing: 1, place: 1, compare: 1, skip: 1, story: 1, word: 1, shape: 1, measure: 1 };
+  return { add: 1, sub: 1, missing: 1, place: 1, compare: 1, skip: 1, story: 1, word: 1, shape: 1, measure: 1, trivia: 1 };
 }
 
 function defaultSave(): Save {
@@ -359,6 +652,8 @@ function defaultSave(): Save {
     words: {},
     wtick: 0,
     last: "add",
+    triviaTried: false,
+    triviaMastered: false,
   };
 }
 
@@ -368,9 +663,11 @@ function clampLevel(n: number): number {
   return Math.floor(n);
 }
 
-/* Old paths have 6 levels; Shape Garden and Capy Measures have 50 small ones (batch 5). */
+/* Old paths have 6 levels; Shape Garden and Capy Measures have 50 small ones. Trivia has one level per topic. */
 function maxLevel(p: Path): number {
-  return p === "shape" || p === "measure" ? 50 : 6;
+  if (p === "shape" || p === "measure") return 50;
+  if (p === "trivia") return TRIVIA_TOPICS.length;
+  return 6;
 }
 
 function clampLevelFor(p: Path, n: number): number {
@@ -456,7 +753,8 @@ function parseSave(raw: string): Save {
         if (typeof n === "number" && isFinite(n)) next[m] = clampLevelFor(m, n);
       }
       /* saves made before batch 5 kept the new paths on a 1-6 scale: map 1..6 -> 1, 6, 11, 16, 21, 26 */
-      if (v.fmt !== 3) {
+      /* fmt 3 and 4 already store Shape Garden and Capy Measures as levels 1-50. Older saves used 1-6. */
+      if (typeof v.fmt !== "number" || v.fmt < 3) {
         for (let i = 0; i < NEW_MODES.length; i++) {
           const m = NEW_MODES[i];
           const k = Math.min(6, next[m]);
@@ -536,6 +834,8 @@ function parseSave(raw: string): Save {
       }
       base.words = normWords(out, base.wtick);
     }
+    base.triviaTried = v.triviaTried === true;
+    base.triviaMastered = v.triviaMastered === true;
     base.last = isPath(v.last) ? v.last : "add";
   } catch (e) {
     return defaultSave();
@@ -571,9 +871,18 @@ function writeSave(data: Save): void {
   try {
     const s = storage();
     if (!s) return;
-    s.setItem(SAVE_KEY, JSON.stringify({ ...data, fmt: 3 }));
+    s.setItem(SAVE_KEY, JSON.stringify({ ...data, fmt: 4 }));
   } catch (e) {
     /* storage unavailable */
+  }
+}
+
+function quiet(): void {
+  try {
+    const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
+    if (w.speechSynthesis) w.speechSynthesis.cancel();
+  } catch (e) {
+    /* no voice available */
   }
 }
 
@@ -627,8 +936,9 @@ function sayThen(text: string, done: () => void, fallbackMs: number): void {
 
 /* Save-code versions: 1 = original (8 paths, 1 mastered byte). 2 = batch 4 (10 paths packed 2 per byte, 2 mastered/tried bytes).
    3 = batch 5 (the 8 old paths packed 2 per byte, then one full byte each for Shape Garden and Capy Measures, levels 1-50).
-   v1 and v2 codes still load. */
-const CODE_VERSION = 3;
+   4 = trivia (one more level byte, plus two bits on the second mastered byte: bit 16 mastered, bit 32 opened).
+   v1, v2, and v3 codes still load. A v3 code simply has no trivia progress yet. */
+const CODE_VERSION = 4;
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 function crc16(bytes: number[]): number {
@@ -650,7 +960,7 @@ function encodeSave(sv: Save): string {
   const stars = Math.min(65535, sv.stars);
   b.push(stars >> 8, stars & 255);
   for (let i = 0; i < 8; i += 2) b.push((sv.levels[PATHS[i]] << 4) | sv.levels[PATHS[i + 1]]);
-  b.push(sv.levels.shape, sv.levels.measure);
+  b.push(sv.levels.shape, sv.levels.measure, clampLevelFor("trivia", sv.levels.trivia));
   let mm = 0;
   for (let i = 0; i < 7; i++) if (sv.mastered.indexOf(MODES[i]) >= 0) mm |= 1 << i;
   b.push(mm);
@@ -659,6 +969,9 @@ function encodeSave(sv: Save): string {
     if (sv.mastered.indexOf(MODES[i]) >= 0) mh |= 1 << (i - 7);
     if (sv.tried.indexOf(MODES[i]) >= 0) mh |= 1 << (i - 7 + 2);
   }
+  /* Bits 0-3 stay Shape Garden / Capy Measures. Trivia uses bit 16 (mastered) and bit 32 (opened). */
+  if (sv.triviaMastered) mh |= 16;
+  if (sv.triviaTried) mh |= 32;
   b.push(mh);
   const lastIdx = Math.max(0, PATHS.indexOf(sv.last));
   b.push(lastIdx | (sv.friend === "mermaid" ? 16 : 0) | (sv.ocean ? 32 : 0) | (sv.castle ? 64 : 0) | (sv.seahorse ? 128 : 0));
@@ -745,7 +1058,8 @@ function decodeSave(code: string): Save | null {
     };
     const sv = defaultSave();
     sv.stars = (next() << 8) | next();
-    const nPaths = ver === 2 ? PATHS.length : 8;
+    /* v2 packed exactly 10 paths, the list before trivia. Do not use PATHS.length. */
+    const nPaths = ver === 2 ? 10 : 8;
     for (let i = 0; i < nPaths; i += 2) {
       const x = next();
       sv.levels[PATHS[i]] = clampLevel(x >> 4);
@@ -755,10 +1069,15 @@ function decodeSave(code: string): Save | null {
       sv.levels.shape = clampLevelFor("shape", next());
       sv.levels.measure = clampLevelFor("measure", next());
     }
+    if (ver >= 4) sv.levels.trivia = clampLevelFor("trivia", next());
     const mm = next();
     const mh = ver === 1 ? 0 : next();
     sv.mastered = MODES.filter((m, i) => (i < 7 ? (mm & (1 << i)) !== 0 : (mh & (1 << (i - 7))) !== 0));
     sv.tried = MODES.filter((m, i) => i >= 7 && (mh & (1 << (i - 7 + 2))) !== 0);
+    if (ver >= 4) {
+      sv.triviaMastered = (mh & 16) !== 0;
+      sv.triviaTried = (mh & 32) !== 0;
+    }
     const f1 = next();
     sv.last = PATHS[Math.min(PATHS.length - 1, f1 & 15)];
     const f2 = next();
@@ -801,7 +1120,7 @@ function decodeSave(code: string): Save | null {
       seahorse: (f1 & 128) !== 0,
       dolphin: (f2 & 128) !== 0,
       words,
-      fmt: ver >= 3 ? 3 : 0,
+      fmt: ver >= 4 ? 4 : ver >= 3 ? 3 : 0,
     };
     return parseSave(JSON.stringify(raw));
   } catch (e) {
@@ -5341,6 +5660,17 @@ export default function App() {
   const [wpSummary, setWpSummary] = useState<boolean>(false);
   const [wpFeedback, setWpFeedback] = useState<string>("");
   const [wpStreak, setWpStreak] = useState<number>(0);
+  const [trPhase, setTrPhase] = useState<"pick" | "ask" | "result">("pick");
+  const [trTopic, setTrTopic] = useState<number>(0);
+  const [trCards, setTrCards] = useState<TriviaCard[]>([]);
+  const [trIdx, setTrIdx] = useState<number>(0);
+  const [trPicked, setTrPicked] = useState<number | null>(null);
+  const [trLocked, setTrLocked] = useState<boolean>(false);
+  const [trArmed, setTrArmed] = useState<boolean>(false);
+  const [trMarks, setTrMarks] = useState<string[]>([]);
+  const [trCorrect, setTrCorrect] = useState<number>(0);
+  const [trGotStar, setTrGotStar] = useState<boolean>(false);
+  const [trAvoid, setTrAvoid] = useState<{ [id: string]: string[] }>({});
   /* Plain mutable box (works like a ref) so rapid taps in the same moment see the latest state. */
   const [R] = useState(() => ({
     armed: false,
@@ -5356,6 +5686,8 @@ export default function App() {
     recent: [] as boolean[],
     missRun: 0,
     noteTimer: 0 as unknown as ReturnType<typeof setTimeout>,
+    trScore: 0,
+    trDone: false,
   }));
   const [levelNote, setLevelNote] = useState<string>("");
   const [levelMsg, setLevelMsg] = useState<string>("");
@@ -5384,6 +5716,14 @@ export default function App() {
     const t = setTimeout(() => say(q.parts[0].speak), 450);
     return () => clearTimeout(t);
   }, [q, screen]);
+
+  /* Trivia never speaks by itself. This only blocks a tap that lands as the answers appear. */
+  useEffect(() => {
+    if (screen !== "trivia" || trPhase !== "ask" || trLocked) return;
+    setTrArmed(false);
+    const t = setTimeout(() => setTrArmed(true), 450);
+    return () => clearTimeout(t);
+  }, [screen, trPhase, trIdx, trLocked]);
 
   useEffect(() => {
     return () => {
@@ -5910,6 +6250,95 @@ export default function App() {
     setCodeMsg("Loaded! " + codePreview(sv) + ".");
   }
 
+  function openTrivia(): void {
+    quiet();
+    setTrPhase("pick");
+    setTrPicked(null);
+    setTrLocked(false);
+    setTrGotStar(false);
+    R.trDone = false;
+    setSave((prev) => (prev.triviaTried && prev.last === "trivia" ? prev : { ...prev, triviaTried: true, last: "trivia" }));
+    setScreen("trivia");
+  }
+
+  function startTriviaRound(topicIndex: number): void {
+    const topic = TRIVIA_TOPICS[topicIndex];
+    if (!topic) return;
+    const avoid = trAvoid[topic.id] || [];
+    const cards = triviaCards(topic, avoid);
+    const used: string[] = [];
+    for (let i = 0; i < cards.length; i++) used.push(cards[i].prompt);
+    setTrAvoid((prev) => ({ ...prev, [topic.id]: used }));
+    setTrTopic(topicIndex);
+    setTrCards(cards);
+    setTrIdx(0);
+    setTrPicked(null);
+    setTrLocked(false);
+    setTrArmed(false);
+    const marks: string[] = [];
+    for (let i = 0; i < cards.length; i++) marks.push("");
+    setTrMarks(marks);
+    setTrCorrect(0);
+    R.trScore = 0;
+    R.trDone = false;
+    setTrGotStar(false);
+    setTrPhase("ask");
+    quiet();
+  }
+
+  function surpriseTrivia(): void {
+    let i = rand(0, TRIVIA_TOPICS.length - 1);
+    if (TRIVIA_TOPICS.length > 1 && trPhase !== "pick" && i === trTopic) i = (i + 1) % TRIVIA_TOPICS.length;
+    startTriviaRound(i);
+  }
+
+  function answerTrivia(i: number): void {
+    if (trPhase !== "ask" || trLocked || !trArmed) return;
+    const card = trCards[trIdx];
+    if (!card) return;
+    const right = i === card.correct;
+    if (right) {
+      R.trScore += 1;
+      setTrCorrect(R.trScore);
+    }
+    setTrMarks((m) => {
+      const next = m.slice();
+      next[trIdx] = right ? "yes" : "no";
+      return next;
+    });
+    setTrPicked(i);
+    setTrLocked(true);
+  }
+
+  function triviaNext(): void {
+    if (!trLocked || trPhase !== "ask") return;
+    quiet();
+    if (trIdx + 1 < trCards.length) {
+      setTrIdx(trIdx + 1);
+      setTrPicked(null);
+      setTrLocked(false);
+      return;
+    }
+    if (R.trDone) return;
+    R.trDone = true;
+    const need = triviaStarNeed(trCards.length);
+    const pass = R.trScore >= need;
+    const willStar = pass && !save.triviaMastered;
+    if (willStar) {
+      setSave((prev) => {
+        if (prev.triviaMastered) return prev;
+        const top = TRIVIA_TOPICS.length;
+        const lv = prev.levels.trivia;
+        const nextSave = applyStars(prev, 1);
+        const nowMastered = lv >= top;
+        const newLv = nowMastered ? lv : lv + 1;
+        return { ...nextSave, triviaMastered: nowMastered, levels: { ...nextSave.levels, trivia: newLv } };
+      });
+    }
+    setTrGotStar(willStar);
+    setTrPhase("result");
+  }
+
   const wornNames: string[] = [];
   for (let i = 0; i < SLOTS.length; i++) {
     const id = save[SLOTS[i]];
@@ -5939,6 +6368,20 @@ export default function App() {
     cursor: "pointer",
     fontFamily: theme.font.family,
   });
+
+  const hearBtn: CSSProperties = {
+    width: 64,
+    minWidth: 64,
+    minHeight: 64,
+    flexShrink: 0,
+    borderRadius: 18,
+    border: "3px solid " + theme.border.strong,
+    background: theme.fill.secondary,
+    color: theme.text.primary,
+    fontSize: 28,
+    cursor: "pointer",
+    fontFamily: theme.font.family,
+  };
 
   const showVisuals = q.visuals.length > 0 && (usingHelp || hintLevel >= q.reveal);
   const canSplit = q.helpParts.length > 0 && !usingHelp && !locked;
@@ -6016,6 +6459,8 @@ export default function App() {
               {"⭐ " + save.stars}
               {screen === "play" ? "   Level " + save.levels[mode] : ""}
               {screen === "words" ? "   Level " + save.levels.word : ""}
+              {screen === "trivia" && trPhase === "ask" ? "   Question " + (trIdx + 1) + " of " + trCards.length : ""}
+              {screen === "trivia" && trPhase !== "ask" ? "   Trivia" : ""}
               {headerWorn.length > 0 ? "   ·  " + headerWorn.join(", ") : ""}
             </div>
           </div>
@@ -6026,6 +6471,7 @@ export default function App() {
             <button
               style={pill(theme, false)}
               onClick={() => {
+                quiet();
                 R.wpToken += 1;
                 R.wpArmed = false;
                 setScreen("home");
@@ -6037,6 +6483,7 @@ export default function App() {
           <button
             style={pill(theme, screen === "dress")}
             onClick={() => {
+              quiet();
               R.wpToken += 1;
               setDressTab(save.friend);
               setScreen("dress");
@@ -6172,7 +6619,8 @@ export default function App() {
             >
               <div style={{ fontSize: 20, fontWeight: 700 }}>{"🆕 New paths to explore!"}</div>
               <div style={{ fontSize: 15, margin: "4px 0 10px", lineHeight: "22px" }}>
-                {"🌱 Shape Garden and 📏 Capy Measures are here, with 50 small levels each and a new Dress Up prize every 5 levels."}
+                {"🌱 Shape Garden and 📏 Capy Measures are here, with 50 small levels each and a new Dress Up prize every 5 levels."
+                  + (save.triviaTried ? "" : " " + TRIVIA_META.emoji + " " + TRIVIA_META.title + " is here too. " + triviaBlurb())}
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {NEW_MODES.map((m) => (
@@ -6180,7 +6628,29 @@ export default function App() {
                     {MODE_META[m].emoji + " Play " + MODE_META[m].title}
                   </button>
                 ))}
+                {!save.triviaTried ? (
+                  <button style={pill(theme, true)} onClick={openTrivia}>
+                    {TRIVIA_META.emoji + " Play " + TRIVIA_META.title}
+                  </button>
+                ) : null}
               </div>
+            </div>
+          ) : !save.triviaTried ? (
+            <div
+              aria-label="New trivia path"
+              style={{
+                padding: "12px 16px",
+                marginBottom: 12,
+                borderRadius: theme.radius.xl,
+                border: "3px solid " + theme.text.primary,
+                background: theme.fill.accentSubtle,
+              }}
+            >
+              <div style={{ fontSize: 20, fontWeight: 700 }}>{"🆕 " + TRIVIA_META.title}</div>
+              <div style={{ fontSize: 15, margin: "4px 0 10px", lineHeight: "22px" }}>{triviaBlurb()}</div>
+              <button style={pill(theme, true)} onClick={openTrivia}>
+                {TRIVIA_META.emoji + " Play " + TRIVIA_META.title}
+              </button>
             </div>
           ) : null}
 
@@ -6245,6 +6715,16 @@ export default function App() {
                 ) : null}
               </button>
             ))}
+            <button data-path="trivia" style={card} onClick={openTrivia}>
+              <div style={{ fontSize: 22, fontWeight: 700 }}>{TRIVIA_META.emoji + "  " + TRIVIA_META.title}</div>
+              <div style={{ fontSize: 14, color: theme.text.secondary, marginTop: 6 }}>{triviaBlurb()}</div>
+              {save.triviaMastered ? (
+                <div style={{ fontSize: 13, color: theme.text.tertiary, marginTop: 8 }}>{"⭐ Mastered"}</div>
+              ) : (
+                <LevelBar lv={save.levels.trivia} max={TRIVIA_TOPICS.length} theme={theme} />
+              )}
+              {!save.triviaTried ? <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{"🆕 New path!"}</div> : null}
+            </button>
           </div>
           <div style={sectionTitle}>{"🎁 Path prizes"}</div>
           {NEW_MODES.map((pm) => {
@@ -6301,6 +6781,7 @@ export default function App() {
             other math paths are at level 4 or higher starts these two paths at Level 20; everyone else starts at Level 1. The
             Grown-ups screen can set any path's level. Hold the Grown-ups button for the save code
             and the word list.
+            {" Capy Trivia asks " + TRIVIA_ROUND + " short questions on one topic. A speaker button reads just that line, and only when it is tapped. " + TRIVIA_STAR_AT + " or more right earns one star. After " + TRIVIA_TOPICS.length + " starred rounds, trivia is mastered and later rounds are just for fun."}
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -6707,7 +7188,7 @@ export default function App() {
           <div style={sectionTitle}>🎚️ Set a path's level</div>
           <div style={{ fontSize: 13, color: theme.text.secondary, marginBottom: 6, lineHeight: "19px" }}>
             Changing a level never removes stars or prizes. Moving Shape Garden or Capy Measures up also gives the prizes for the
-            levels it passes.
+            levels it passes. Moving Capy Trivia does not add or remove stars.
           </div>
           {PATHS.map((p) => (
             <label key={p} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "5px 0", fontSize: 16 }}>
@@ -7008,6 +7489,180 @@ export default function App() {
             <div style={{ textAlign: "center", marginTop: 10 }}>
               <button style={pill(theme, false)} onClick={() => nextQuestion(save.levels[mode], 0)}>
                 Try a new question
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {screen === "trivia" ? (
+        <div data-trivia-phase={trPhase}>
+          {trPhase === "pick" ? (
+            <div>
+              <p style={{ fontSize: 18, lineHeight: "26px", margin: "16px 0 12px" }}>
+                {"Pick one topic. " + triviaBlurb() + " Tap a speaker if you want to hear the words."}
+              </p>
+              <button style={{ ...pill(theme, true), width: "100%", minHeight: 64, fontSize: 22, marginBottom: 12 }} onClick={surpriseTrivia}>
+                {"🎲 Surprise me!"}
+              </button>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+                {TRIVIA_TOPICS.map((topic, i) => (
+                  <button key={topic.id} data-topic={topic.id} style={{ ...card, minHeight: 84 }} onClick={() => startTriviaRound(i)}>
+                    <div style={{ fontSize: 28 }}>{topic.emoji}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{topic.title}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {trPhase === "ask" && trCards[trIdx] ? (
+            <div style={{ maxWidth: 560, margin: "0 auto" }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: theme.text.secondary, marginTop: 16 }}>
+                {TRIVIA_TOPICS[trTopic].emoji + "  " + TRIVIA_TOPICS[trTopic].title}
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }} aria-live="polite">
+                {"Question " + (trIdx + 1) + " of " + trCards.length + "  ·  ✓ " + trCorrect + " right"}
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "10px 0" }} aria-hidden="true">
+                {trMarks.map((m, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      border: "2px solid " + theme.text.primary,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontWeight: 700,
+                      background: theme.bg.elevated,
+                    }}
+                  >
+                    {m === "yes" ? "✓" : m === "no" ? "✗" : i === trIdx ? String(i + 1) : "·"}
+                  </div>
+                ))}
+              </div>
+              <div aria-hidden="true" style={{ fontSize: 72, lineHeight: "84px", textAlign: "center" }}>
+                {trCards[trIdx].emoji}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "4px 0 14px" }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 28, fontWeight: 700, lineHeight: "36px" }}>{trCards[trIdx].prompt}</div>
+                <button type="button" aria-label="Read the question" onClick={() => say(trCards[trIdx].prompt)} style={hearBtn}>
+                  🔊
+                </button>
+              </div>
+              {trCards[trIdx].options.map((opt, i) => {
+                const show = trLocked;
+                const right = show && i === trCards[trIdx].correct;
+                const wrong = show && trPicked === i && i !== trCards[trIdx].correct;
+                const mark = right ? "✓ " : wrong ? "✗ " : "";
+                return (
+                  <div key={opt} style={{ display: "flex", gap: 8, alignItems: "stretch", marginBottom: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => answerTrivia(i)}
+                      disabled={trLocked}
+                      style={{
+                        flex: 1,
+                        minHeight: 84,
+                        padding: "12px 16px",
+                        borderRadius: 20,
+                        fontSize: 26,
+                        fontWeight: 700,
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontFamily: theme.font.family,
+                        opacity: 1,
+                        color: theme.text.primary,
+                        border: (right || wrong ? "4px " : "3px ") + (wrong ? "dashed " : "solid ") + (right ? theme.text.success : wrong ? theme.text.warning : theme.border.strong),
+                        background: right ? theme.fill.successSubtle : wrong ? theme.fill.warningSubtle : theme.bg.elevated,
+                      }}
+                    >
+                      {mark + opt}
+                    </button>
+                    <button type="button" aria-label={"Read this answer: " + opt} onClick={() => say(opt)} style={{ ...hearBtn, minHeight: 84 }}>
+                      🔊
+                    </button>
+                  </div>
+                );
+              })}
+              <div role="status" style={{ textAlign: "center", fontSize: 20, fontWeight: 700, minHeight: 32, marginTop: 6 }}>
+                {trLocked
+                  ? trPicked === trCards[trIdx].correct
+                    ? "✓ Yes! That's right."
+                    : "✗ Not this one.  ✓ " + trCards[trIdx].options[trCards[trIdx].correct]
+                  : ""}
+              </div>
+              {trLocked ? (
+                <button type="button" style={{ ...pill(theme, true), width: "100%", minHeight: 68, fontSize: 22, marginTop: 8 }} onClick={triviaNext}>
+                  {trIdx + 1 >= trCards.length ? "See my score" : "Next question"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {trPhase === "result" ? (
+            <div style={{ maxWidth: 560, margin: "12px auto 0", textAlign: "center" }} data-trivia-score={trCorrect} data-trivia-star={trGotStar ? "yes" : "no"}>
+              <div style={{ fontSize: 40, fontWeight: 700, marginTop: 8 }}>
+                {trCorrect + " out of " + trCards.length}
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "12px 0" }} aria-hidden="true">
+                {trMarks.map((m, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      border: "2px solid " + theme.text.primary,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 22,
+                      fontWeight: 700,
+                      background: theme.bg.elevated,
+                    }}
+                  >
+                    {m === "yes" ? "✓" : "✗"}
+                  </div>
+                ))}
+              </div>
+              {trGotStar ? (
+                <div style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>{"⭐ You earned a star!"}</div>
+              ) : save.triviaMastered ? (
+                <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{"✓ This path is mastered, so this round is just for fun."}</div>
+              ) : (
+                <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>
+                  {"✓ Nice try! Get " + triviaStarNeed(trCards.length) + " out of " + trCards.length + " to earn a star."}
+                </div>
+              )}
+              {trGotStar && save.triviaMastered ? (
+                <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>{"✓ Trivia stars are all done. You can keep playing for fun."}</div>
+              ) : null}
+              <div style={{ maxWidth: 360, margin: "0 auto 14px", textAlign: "left" }}>
+                {save.triviaMastered ? (
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>{"⭐ Mastered"}</div>
+                ) : (
+                  <LevelBar lv={save.levels.trivia} max={TRIVIA_TOPICS.length} theme={theme} />
+                )}
+              </div>
+              <button type="button" style={{ ...pill(theme, true), width: "100%", minHeight: 64, fontSize: 20, marginBottom: 8 }} onClick={() => startTriviaRound(trTopic)}>
+                {"Play " + TRIVIA_TOPICS[trTopic].title + " again"}
+              </button>
+              <button type="button" style={{ ...pill(theme, false), width: "100%", minHeight: 64, fontSize: 20, marginBottom: 8 }} onClick={surpriseTrivia}>
+                {"🎲 Surprise me!"}
+              </button>
+              <button
+                type="button"
+                style={{ ...pill(theme, false), width: "100%", minHeight: 64, fontSize: 20 }}
+                onClick={() => {
+                  quiet();
+                  setTrPhase("pick");
+                }}
+              >
+                Pick another topic
               </button>
             </div>
           ) : null}
