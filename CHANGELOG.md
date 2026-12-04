@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-03
+
+- Updated the workflow in AGENTS.md: contributors and their agents never push to main or merge their own PRs; Alfred reviews each PR for a clear changelog, the hard rules, and privacy, then approves and merges it, or requests changes.
+
 ## 2026-11-30
 
 - Added AGENTS.md for AI coding agents.

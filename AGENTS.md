@@ -65,13 +65,19 @@ Never change localStorage keys, or save-code prefixes and formats, in a way that
 
 ## Workflow
 
-**Never push to `main`.** Always:
+**Never push to `main`, and never merge your own pull request.** Contributors — people and their AI agents — always:
 
 1. Create a branch.
 2. Make the change and test it locally.
-3. Commit, push the branch, and open a **pull request**.
-4. In the PR, write a plain-English summary: what changed, why, how to test, and a screenshot if the look of a page changed.
-5. Boyang reviews and merges. Merging to `main` is what publishes the site.
+3. Commit, push the branch, and open a **pull request** to `main`.
+4. In the PR, write a plain-English description of what changed, why, and how to test it. Include a screenshot if the look of a page changed.
+5. Add a dated entry to the `CHANGELOG.md` of every folder you touched, clearly describing what changed. Also update the root `CHANGELOG.md` if the home page or repo-wide docs changed.
+
+**Alfred** (Boyang's assistant) automatically reviews every pull request. The review checks that the changelog clearly describes what changed, that the hard rules in this file were followed, and that privacy was protected: no real names of children, family, or friends; no school names; no locations; and no photos of real people.
+
+If the PR passes, Alfred approves and merges it. Merging to `main` is what publishes the site.
+
+If something needs to be fixed, Alfred leaves a **request changes** review that lists what to do. Do not merge it yourself. Read those review comments, fix the issues, and push the fixes to the **same branch**. That triggers a new review.
 
 Local test, from the repo root:
 
