@@ -1,3 +1,26 @@
+## 2026-12-03 — Shape Garden and Capy Measures (50 small levels each)
+- Two new paths, each with 50 small levels. Each level adds one new skill and mixes in a little review, so a level up comes often. The first 10 levels are a quick kindergarten warm-up, and the last levels reach early 3rd-grade ideas.
+  - 🌱 Shape Garden (geometry, patterns, number rules, fractions): name and sort 2D and 3D shapes; sides, corners and faces; patterns (AB, AAB, ABC, growing); number patterns and "what is the rule?"; equal parts, halves and fourths; shape riddles; composing shapes; lines of symmetry; quadrilaterals and square corners; thirds, sixths and eighths; fraction notation; comparing fractions with pictures (<, =, >); equivalent fractions with bars.
+  - 📏 Capy Measures (measurement, time, money, data): longer / shorter, balances and non-standard units; picture graphs and tally marks; clocks to the hour, half hour, 5 minutes, then 1 minute; coins (penny to quarter), dollars and change; inches and centimeters with a ruler; estimating; bar graphs and two-step graph questions; pictographs where one picture stands for 2; line plots; elapsed time; perimeter and area by counting squares; labeled rectangles.
+- Faster level-ups on the new paths: 3 first-try answers in a row, or 4 of the last 5. Each level up gets a small celebration ("🎉 Level up! Level 21 of 50"), and every path card shows "Level N of 50" with a progress bar. After 3 missed questions in a row a new path quietly moves down one level. Stars and prizes are never taken away.
+- 20 path prizes, one every 5 levels in each new path, won by reaching that level (not by stars). The star ladder and every existing unlock are unchanged. The map shows prizes won and the next mystery prize.
+- Head start: a player whose older math paths are at Level 4 or higher starts the new paths at Level 20 and gets the prizes for levels 5–20. Everyone else starts at Level 1.
+- Grown-ups (press and hold): a level picker for every path (new paths 1–50, older paths 1–6). Changing a level never removes stars or prizes.
+- Picture hints show the steps without stating the answer: jump labels on number patterns, dots in squares for area and on edges for perimeter, one-hour hop chips on clocks, number keys under pictographs, and a square-corner tester. The higher levels need no multiplication or fraction lessons first.
+- Everything is drawn in code (SVG) and questions are read aloud. No question or answer depends on color: fractions use a striped pattern, and shapes, sizes, labels, ✓ / ✗ and dashed borders carry the meaning.
+- Save compatibility: save code version 3. It still reads version 1 and 2 codes, and the local save key is unchanged. Version-2 levels 1–6 in the new paths map to levels 1, 6, 11, 16, 21, 26. Older copies of the game reject version-3 codes instead of misreading them.
+- Tests: every level of both new paths (answer among the choices, no duplicates, difficulty rising level by level, pictures match the answers), save-format tests (v1, v2, v3 codes and old local saves), a seeded old-vs-new comparison of the 7 older question generators, and browser tests (level ups, step-down, head start, picker, migration from the real older builds, every skill at 390 px and 834 px with tap targets of at least 56 px).
+
+### Levels and MAP Growth math (approx., NWEA national norms)
+These ranges are a rough guide for Shape Garden and Capy Measures, based on typical NWEA MAP Growth math RIT scores, not a test result for any one player.
+- Levels 1–10 ≈ RIT 150–159 (fall / mid kindergarten)
+- Levels 11–20 ≈ RIT 160–169 (end of kindergarten / start of 1st grade)
+- Levels 21–30 ≈ RIT 170–179 (mid-to-late 1st grade)
+- Levels 31–40 ≈ RIT 180–189 (mid 2nd grade)
+- Levels 41–50 ≈ RIT 190–199 (late 2nd grade into 3rd grade)
+- Rule of thumb: level ≈ RIT − 150 (so Level 20 is about 170, Level 50 is about 200).
+- A new player on a fresh device starts at Level 1. A head start to Level 20 is given only when an older math path on that device is already at Level 4 or higher.
+
 ## 2026-11-30
 - Removed personal names for public sharing.
 
