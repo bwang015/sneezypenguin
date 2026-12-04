@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04
+
+- Fixed the spoken prompts in Capy's Learning Adventure on iPhone and iPad (see capy-math/CHANGELOG.md).
+- Added a Testing section to AGENTS.md: a checklist for every game change and the rules for speech on iOS Safari (speech has to be unlocked from a tap), so agents don't repeat that bug.
+
 ## 2026-12-03
 
 - Updated the workflow in AGENTS.md: contributors and their agents never push to main or merge their own PRs; Alfred reviews each PR for a clear changelog, the hard rules, and privacy, then approves and merges it, or requests changes.

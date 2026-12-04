@@ -79,7 +79,15 @@ If the PR passes, Alfred approves and merges it. Merging to `main` is what publi
 
 If something needs to be fixed, Alfred leaves a **request changes** review that lists what to do. Do not merge it yourself. Read those review comments, fix the issues, and push the fixes to the **same branch**. That triggers a new review.
 
-Local test, from the repo root:
+Before opening the PR, run the checks in **Testing** below and say in the PR which ones you ran.
+
+Explain your work to the person who asked for the change in plain, non-technical language. Ask them first before a big change: a new game, removing a feature, or changing how progress or save codes work.
+
+## Testing
+
+### Local test
+
+From the repo root:
 
 ```bash
 python3 -m http.server 8080
@@ -87,7 +95,32 @@ python3 -m http.server 8080
 
 Then open `http://localhost:8080/` (home) or a game such as `http://localhost:8080/number-dash/`. Check the browser console for errors. Also try a narrow phone-sized window and a tablet-sized window.
 
-Explain your work to the person who asked for the change in plain, non-technical language. Ask them first before a big change: a new game, removing a feature, or changing how progress or save codes work.
+### Checklist for every change to a game
+
+1. **No console errors** on load and while playing.
+2. **Fits on screen** on phone and tablet sizes, in portrait and landscape, with no answer buttons cut off.
+3. **Saves still load.** Progress saved before your change still loads afterward, and an old save code still loads.
+4. **Spoken prompts work on iPhone and iPad (Safari).** See below. This has broken twice, so check it every time you touch audio, prompts, screen flow, or timers.
+5. **Hard rules** above still hold: the analytics snippet is present once, there is no reset button in kids' games, and nothing relies on color alone.
+
+### Speech on iOS Safari (read this before touching audio)
+
+The games read prompts aloud with the browser's built-in speech (`speechSynthesis`). iOS Safari (iPhone and iPad) is strict about it, and desktop Chrome will **not** catch these bugs:
+
+- **Speech must start inside a tap.** The first `speechSynthesis.speak()` must run synchronously inside a user tap handler (`click`, `pointerup`, or `touchend`; iOS does not count `touchstart` or `pointerdown`). That unlocks speech for the rest of the page session. Speech that first starts from a `setTimeout`, a `useEffect`, an animation or game loop, or after an `await` is silently dropped.
+- **Unlock early.** On the first tap anywhere (Start/Play), speak something short right away (for example "Vroom!" or the first prompt) so later timed prompts are allowed. Capy's Learning Adventure listens for the first tap anywhere and says a short "Hi!" (see `installSpeechUnlock()` in `capy-math/src/Capy_Math_Adventure.canvas.tsx`); Number Dash says "Vroom!" inside its Play tap.
+- **Do not force a voice** (`utterance.voice = ...`) or a language that may not exist on the device; iOS may ignore the utterance.
+- **Be careful with `cancel()` then `speak()`.** Calling `speak()` immediately after `cancel()` can drop the new line on Safari. Only cancel when something is speaking, or wait a moment before speaking.
+- **Keep a reference** to the current `SpeechSynthesisUtterance` (for example, in a module-level variable) so it isn't garbage-collected mid-sentence and `onend` still fires.
+- **Never block the game on `onend`.** Always have a fallback timeout in case the device never reports the end.
+- **Always offer a replay button** (🔊) for each prompt, so a child or parent can tap to hear it if an automatic prompt didn't play. Better: when an automatic prompt has not started after about 1.5 seconds (no `onstart`), make the 🔊 button pulse and add a text label, not only an animation or color.
+- **Silent switch.** On iPhone and iPad, silent mode can mute speech even when other sounds play. If testing shows no sound, turn silent mode off first, then retest. Do not mistake this for a bug, and do not mistake a real bug for this.
+
+Also call `speechSynthesis.resume()` before every `speak()`.
+
+Desktop stand-in (not a replacement for a real device): in a test, replace `speechSynthesis` with a mock that silently drops any `speak()` made outside a `click`/`pointerup`/`touchend` handler before the first unlocked speak, and any `speak()` made within about 40 ms after `cancel()`. Then check that prompts still start.
+
+How to test: on a real iPhone or iPad in Safari, with silent mode **off** and volume up, load the page fresh (close the tab first), tap Start, and confirm you hear the first prompt, a prompt on the next question that plays without a tap, and the 🔊 replay. If you can't test on a real device, say so in the PR so the owner can check it after merge.
 
 ## Common requests
 

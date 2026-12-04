@@ -880,24 +880,111 @@ function writeSave(data: Save): void {
 function quiet(): void {
   try {
     const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
+    speechSeq += 1;
+    lastCancelAt = Date.now();
+    if (stallListener) stallListener(false);
     if (w.speechSynthesis) w.speechSynthesis.cancel();
   } catch (e) {
     /* no voice available */
   }
 }
 
-function say(text: string): void {
+/* ---------- Read-aloud (browser speech) ----------
+   iPhone/iPad Safari only lets the page speak after a speech call that starts directly inside a tap, and it
+   can silently drop a speak() that comes right after cancel(). So:
+   - the first tap anywhere speaks a short "Hi!" synchronously (this unlocks speech for the rest of the visit)
+   - the current utterance is kept in a module variable (so it is not garbage-collected and onend still fires)
+   - cancel() only when something is speaking or queued, then speak() after a short pause
+   - resume() before every speak(); the default voice and language are never forced
+   - lines that start by themselves (auto prompts) report if the voice never started, so the 🔊 button can pulse */
+
+type SpeechHooks = { onstart?: () => void; onend?: () => void; onerror?: () => void; auto?: boolean };
+
+let currentUtterance: SpeechSynthesisUtterance | null = null;
+let currentIsUnlock = false;
+let speechSeq = 0;
+let lastCancelAt = 0;
+let speechStarted = false;
+let unlockTries = 0;
+let unlockAt = 0;
+let speechUnlockWanted = true; /* off on the Trivia screen: Trivia never speaks by itself, only from its own speaker buttons */
+let stallListener: ((stalled: boolean) => void) | null = null;
+
+function getSynth(): SpeechSynthesis | null {
   try {
     const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
-    if (!w.speechSynthesis) return;
-    w.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.9;
-    u.pitch = 1.15;
-    w.speechSynthesis.speak(u);
+    return w.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined" ? w.speechSynthesis : null;
   } catch (e) {
-    /* no voice available */
+    return null;
   }
+}
+
+/* Returns false when this device has no speech at all. */
+function speakText(text: string, rate: number, hooks: SpeechHooks, unlock?: boolean): boolean {
+  const synth = getSynth();
+  if (!synth) return false;
+  speechSeq += 1;
+  const seq = speechSeq;
+  const prevWasUnlock = currentIsUnlock;
+  let started = false;
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = rate;
+    u.pitch = 1.15;
+    u.onstart = () => {
+      started = true;
+      speechStarted = true;
+      clearTimeout(stallTimer);
+      if (hooks.auto && seq === speechSeq && stallListener) stallListener(false);
+      if (hooks.onstart) hooks.onstart();
+    };
+    u.onend = () => {
+      clearTimeout(stallTimer);
+      if (currentUtterance === u) currentUtterance = null;
+      if (hooks.onend) hooks.onend();
+    };
+    u.onerror = () => {
+      clearTimeout(stallTimer);
+      if (currentUtterance === u) currentUtterance = null;
+      if (hooks.onerror) hooks.onerror();
+    };
+    currentUtterance = u;
+    currentIsUnlock = !!unlock;
+    const go = (): void => {
+      if (seq !== speechSeq) return;
+      try {
+        synth.resume();
+        synth.speak(u);
+      } catch (e) {
+        /* no voice available */
+      }
+      if (hooks.auto) {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+          if (!started && seq === speechSeq && stallListener) stallListener(true);
+        }, 1500);
+      }
+    };
+    /* Let the unlock "Hi!" finish instead of cutting it; speak() simply queues behind it. */
+    const busy = (synth.speaking || synth.pending) && !(prevWasUnlock && synth.speaking && !synth.pending);
+    if (busy) {
+      synth.cancel();
+      lastCancelAt = Date.now();
+      setTimeout(go, 60);
+    } else if (Date.now() - lastCancelAt < 100) {
+      setTimeout(go, 60); /* a cancel() just happened (for example leaving a screen): give Safari a moment */
+    } else {
+      go();
+    }
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
+function say(text: string, auto?: boolean): void {
+  speakText(text, 0.9, { auto: !!auto });
 }
 
 let speakToken = 0;
@@ -914,22 +1001,30 @@ function sayThen(text: string, done: () => void, fallbackMs: number): void {
     done();
   };
   setTimeout(fire, fallbackMs);
-  try {
-    const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
-    if (!w.speechSynthesis) {
-      setTimeout(fire, 700);
-      return;
-    }
-    w.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.85;
-    u.pitch = 1.15;
-    u.onend = () => setTimeout(fire, 150);
-    u.onerror = () => setTimeout(fire, 700);
-    w.speechSynthesis.speak(u);
-  } catch (e) {
-    setTimeout(fire, 700);
-  }
+  const ok = speakText(text, 0.85, {
+    auto: true,
+    onend: () => setTimeout(fire, 150),
+    onerror: () => setTimeout(fire, 700),
+  });
+  if (!ok) setTimeout(fire, 700);
+}
+
+/* One-time unlock: the first tap anywhere speaks a short "Hi!" right inside the tap. We listen for every kind of
+   tap/key event (iOS counts touchend and click, not touchstart) and stop once a voice has actually started. */
+function installSpeechUnlock(): () => void {
+  const events = ["pointerup", "touchend", "click", "keydown"];
+  const handler = (ev: Event): void => {
+    if (speechStarted || unlockTries >= 3 || !speechUnlockWanted || !getSynth()) return;
+    const el = ev.target as Element | null;
+    if (el && el.closest && el.closest("[data-quiet]")) return; /* the Trivia buttons: their own speaker buttons unlock speech */
+    const now = Date.now();
+    if (now - unlockAt < 1500) return;
+    unlockAt = now;
+    unlockTries += 1;
+    speakText("Hi!", 0.9, {}, true);
+  };
+  events.forEach((ev) => document.addEventListener(ev, handler, true));
+  return () => events.forEach((ev) => document.removeEventListener(ev, handler, true));
 }
 
 /* ---------- Save code: packed bytes -> Crockford base32, version byte + CRC-16 ---------- */
@@ -5622,6 +5717,11 @@ function pill(theme: GrokTheme, active: boolean): CSSProperties {
   };
 }
 
+/* The 🔊 button when an automatic line never started: thick border plus a text label (not color alone), and it pulses. */
+function replayPulseStyle(theme: GrokTheme): CSSProperties {
+  return { ...pill(theme, true), border: "4px solid " + theme.text.primary };
+}
+
 export default function App() {
   const theme = useGrokTheme();
   const [save, setSave] = useState<Save>(() => loadSave());
@@ -5643,6 +5743,7 @@ export default function App() {
   const [unlockNote, setUnlockNote] = useState<string>("");
   const [masteredNote, setMasteredNote] = useState<string>("");
   const [armed, setArmed] = useState<boolean>(false);
+  const [speechStalled, setSpeechStalled] = useState<boolean>(false);
   const [celebrate, setCelebrate] = useState<{ title: string; sub: string; queen: boolean } | null>(null);
   const [holdPct, setHoldPct] = useState<number>(0);
   const [myCode, setMyCode] = useState<string>("");
@@ -5713,7 +5814,7 @@ export default function App() {
   /* Shape Garden and Capy Measures lean on pictures, so each question is also read aloud when it appears. */
   useEffect(() => {
     if (screen !== "play" || NEW_MODES.indexOf(mode) < 0) return;
-    const t = setTimeout(() => say(q.parts[0].speak), 450);
+    const t = setTimeout(() => say(q.parts[0].speak, true), 450);
     return () => clearTimeout(t);
   }, [q, screen]);
 
@@ -5724,6 +5825,21 @@ export default function App() {
     const t = setTimeout(() => setTrArmed(true), 450);
     return () => clearTimeout(t);
   }, [screen, trPhase, trIdx, trLocked]);
+
+  /* Read-aloud on iPhone/iPad: unlock speech on the first tap, and learn when an automatic line never started
+     (silent switch, volume, or a blocked voice) so the 🔊 button can pulse and say what to try. */
+  useEffect(() => {
+    speechUnlockWanted = screen !== "trivia";
+  }, [screen]);
+
+  useEffect(() => {
+    stallListener = setSpeechStalled;
+    const remove = installSpeechUnlock();
+    return () => {
+      remove();
+      stallListener = null;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -6426,6 +6542,12 @@ export default function App() {
         margin: "0 auto",
       }}
     >
+      <style>{"@keyframes capyPulse { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } } .capy-pulse { animation: capyPulse 1.1s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .capy-pulse { animation: none; } }"}</style>
+      {speechStalled && (screen === "play" || screen === "words") ? (
+        <div role="status" style={{ margin: "0 0 10px", padding: "8px 12px", borderRadius: theme.radius.lg, border: "2px dashed " + theme.text.primary, fontSize: 14, lineHeight: "20px" }}>
+          🔊 No sound yet? Tap the speaker button. Also check that the ring/silent switch is on ring and the volume is up.
+        </div>
+      ) : null}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {save.friend === "mermaid" && hasMermaid ? (
@@ -6629,7 +6751,7 @@ export default function App() {
                   </button>
                 ))}
                 {!save.triviaTried ? (
-                  <button style={pill(theme, true)} onClick={openTrivia}>
+                  <button data-quiet="1" style={pill(theme, true)} onClick={openTrivia}>
                     {TRIVIA_META.emoji + " Play " + TRIVIA_META.title}
                   </button>
                 ) : null}
@@ -6648,7 +6770,7 @@ export default function App() {
             >
               <div style={{ fontSize: 20, fontWeight: 700 }}>{"🆕 " + TRIVIA_META.title}</div>
               <div style={{ fontSize: 15, margin: "4px 0 10px", lineHeight: "22px" }}>{triviaBlurb()}</div>
-              <button style={pill(theme, true)} onClick={openTrivia}>
+              <button data-quiet="1" style={pill(theme, true)} onClick={openTrivia}>
                 {TRIVIA_META.emoji + " Play " + TRIVIA_META.title}
               </button>
             </div>
@@ -6715,7 +6837,7 @@ export default function App() {
                 ) : null}
               </button>
             ))}
-            <button data-path="trivia" style={card} onClick={openTrivia}>
+            <button data-path="trivia" data-quiet="1" style={card} onClick={openTrivia}>
               <div style={{ fontSize: 22, fontWeight: 700 }}>{TRIVIA_META.emoji + "  " + TRIVIA_META.title}</div>
               <div style={{ fontSize: 14, color: theme.text.secondary, marginTop: 6 }}>{triviaBlurb()}</div>
               {save.triviaMastered ? (
@@ -6984,13 +7106,15 @@ export default function App() {
             <div style={{ flex: 1 }} />
             {!wpSummary ? (
               <button
-                style={pill(theme, false)}
+                className={speechStalled ? "capy-pulse" : undefined}
+                style={speechStalled ? replayPulseStyle(theme) : pill(theme, false)}
                 onClick={() => {
+                  setSpeechStalled(false);
                   if (wpCards[wpIdx]) say(wpCards[wpIdx]);
                 }}
                 aria-label="Say the word again"
               >
-                🔊 Hear it again
+                {speechStalled ? "🔊 Tap to hear it" : "🔊 Hear it again"}
               </button>
             ) : null}
           </div>
@@ -7242,8 +7366,16 @@ export default function App() {
               {MODE_META[mode].emoji + "  " + MODE_META[mode].title}
             </div>
             <div style={{ flex: 1 }} />
-            <button style={pill(theme, false)} onClick={() => say(part.speak)} aria-label="Read it to me">
-              🔊
+            <button
+              className={speechStalled ? "capy-pulse" : undefined}
+              style={speechStalled ? replayPulseStyle(theme) : pill(theme, false)}
+              onClick={() => {
+                setSpeechStalled(false);
+                say(part.speak);
+              }}
+              aria-label="Read it to me"
+            >
+              {speechStalled ? "🔊 Tap to hear" : "🔊"}
             </button>
             {canSplit ? (
               <button style={pill(theme, false)} onClick={startSplit}>

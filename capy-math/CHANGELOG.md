@@ -1,3 +1,12 @@
+## 2026-12-04 — Read-aloud fix for iPhone and iPad
+
+- Fixed: the read-aloud voice was silent on iPhone and iPad (Safari). Safari only allows a web page to speak after something was spoken straight from a tap, and the game was speaking from timers and screen changes, and cancelling and speaking again too quickly.
+- The first tap anywhere now says a short "Hi!" from inside the tap, which unlocks the voice for the rest of the visit. It is skipped on Capy Trivia, which still speaks only when a speaker button is tapped.
+- Safer speaking: it only stops the current line when something is actually being said, waits a moment before the next line, keeps the current line referenced until it finishes, and wakes the voice before each line. It never picks a voice or language. The waiting-for-the-voice timeouts in Word Pond are unchanged.
+- If a line that starts by itself (the question in Shape Garden and Capy Measures, or the word in Word Pond) has not started after about 1.5 seconds, the 🔊 button turns into a bigger button that says "Tap to hear" and gently pulses, and a short note says to check that the ring/silent switch is on ring and the volume is up. It is labeled with words and a thick border, not color alone, and the pulse stops for people who ask their device for less motion.
+- Every question screen already had a 🔊 button; it now works the same way everywhere (Shape Garden, Capy Measures, all older math paths, Word Pond). No saves, save codes, levels, prizes or stars changed.
+- Tests: a browser test that imitates Safari's rules (speech ignored until a tap has spoken, and ignored right after a cancel) fails on the old build and passes now for Shape Garden, Capy Measures, Word Pond, replay, Trivia, and the "no sound at all" case; the older automatic checks still pass. This has not yet been tried on a real iPhone or iPad.
+
 ## 2026-12-04 — Capy Trivia
 
 - New map tile, 💡 Capy Trivia, sitting right after Capy Measures. It uses the same card look: emoji, title, a short line about the game, and a level bar. It says "New path!" until someone opens it.

@@ -20,7 +20,7 @@ Play it here: https://sneezypenguin.com/capy-math/
 - 🌱 **Shape Garden** (50 small levels): flat and solid shapes, sides and corners, patterns and number rules, equal parts, symmetry, then fractions with pictures (halves to eighths, comparing, equal fractions)
 - 📏 **Capy Measures** (50 small levels): longer / shorter, balances, picture and bar graphs, tally marks, clocks (hour, half hour, 5 minutes, 1 minute), coins and dollars, rulers in inches and centimeters, pictographs, line plots, elapsed time, perimeter and area
 
-Shape Garden and Capy Measures are drawn entirely in code and read each question aloud. Answers never depend on color: shapes, sizes, labels, ✓ / ✗ and dashed borders carry the meaning.
+Shape Garden and Capy Measures are drawn entirely in code and read each question aloud. The voice is the browser's built-in speech. On iPhone and iPad it is unlocked by the first tap, and if a line doesn't start by itself the 🔊 button pulses and says "Tap to hear" (check that the ring/silent switch is on ring). Answers never depend on color: shapes, sizes, labels, ✓ / ✗ and dashed borders carry the meaning.
 
 **Trivia**
 - 💡 **Capy Trivia**: five short questions on one topic, with two answers each. Topics are animals, dinosaurs, art, long ago, places, science, numbers, clothes, the body, space, weather, music, food, and the ocean (10 questions on each topic). A big picture (an emoji) sits with the question. Speaker buttons read the question or one answer, and only when tapped. Three or more right earns one star. The level bar moves up once per starred round, and after 14 starred rounds the path is mastered.
