@@ -30,7 +30,7 @@ To add a card, append one object and put the game in a matching folder. Use a ro
 
 Fields: `title`, `description`, `url`, `emoji`, `audience`.
 
-Current cards: Capy's Learning Adventure (`/capy-math/`, Kindergarten), Vroom Count (`/miles-count/`, Little counters), AP Chem Unit 3 Quest (`/ap-chem-unit3/`, High school), Number Dash (`/number-dash/`, Preschool).
+Current cards: Capy's Learning Adventure (`/capy-math/`, Kindergarten), Vroom Count (`/miles-count/`, Preschool), AP Chem Unit 3 Quest (`/ap-chem-unit3/`, High school).
 
 ### Games
 
@@ -38,9 +38,7 @@ Each game is a self-contained `index.html`, plus readable `src/`, a `README.md`,
 
 **Capy's Learning Adventure** (`capy-math/`) — math and reading for late kindergarten into 1st grade (Capy the capybara; later, Marina the Mermaid). Source: `src/Capy_Math_Adventure.canvas.tsx`. `index.html` is the compiled single-file game. The original script `src/build_capy.py` needs esbuild, React shims, a prebatch HTML shell, and an Andika font file that are **not in this repo** (it also assumes older folder names). **Do not run that script here.** Edit the compiled `index.html` carefully and make the same change in the `.canvas.tsx` file. localStorage key: `capy-math-adventure-v1`. Save codes start with `CAPY-`.
 
-**Vroom Count** (`miles-count/`) — counting, early math, and Letter Land, with Yaya (and later Rex). The folder name `miles-count` is historical — do not rename it. Source: `src/Miles_Vroom_Count.canvas.tsx`. Same build situation: `src/build_miles.py` needs tooling that is **not in this repo**. Edit `index.html` carefully and mirror the change in the `.tsx`. localStorage key: `miles-vroom-count-v1` (do not rename). Save codes start with `VROOM-`.
-
-**Number Dash** (`number-dash/`) — preschool three-lane road game for numbers, letters, and picture adding. Source: `src/adaptive.js` (content and difficulty), `src/save.js`, `src/game.js`, and `src/index.src.html`. Rebuild with `python3 src/build.py` from the `number-dash/` folder. localStorage key: `sneezy-number-dash-v1`. Save codes start with `DASH-`.
+**Vroom Count** (`miles-count/`) — early math (Add, Take Away), Letter Land, and phonics (First Sound, Rhyme Time, Letter Sounds, Blend Train), with Yaya (and later Rex). Count, Bigger or Smaller, Find the Number, and Quick Look are retired from the map but still have saved levels; do not remove them from `MODES` (save codes depend on its order). The folder name `miles-count` is historical — do not rename it. Source: `src/Miles_Vroom_Count.canvas.tsx`. Same build situation: `src/build_miles.py` needs tooling that is **not in this repo**. Edit `index.html` carefully and mirror the change in the `.tsx`. localStorage key: `miles-vroom-count-v1` (do not rename). Save codes start with `VROOM-` (code version 2 since Dec 2026; version 1 codes still load).
 
 **AP Chem Unit 3 Quest** (`ap-chem-unit3/`) — high-school AP Chemistry Unit 3 study guide (topics 3.1–3.13). Source: `src/index.src.html`, `src/style.css`, `src/app.js`, `src/diagrams.js`, `src/extra.js`, and `src/topics/3.N.js`. Rebuild with `python3 src/build.py` from the `ap-chem-unit3/` folder. After a rebuild, confirm the Cloudflare snippet is still present: it is in the compiled `index.html` today, but not yet in `src/index.src.html`, so add it to that shell before rebuilding or it will be dropped. localStorage key: `apchem.unit3.quest.v1`. No portable save code. This guide already has a "Reset progress" button on its home page; that is only for this high-school guide — do not copy it into the kids' games.
 
@@ -55,7 +53,7 @@ Never change localStorage keys, or save-code prefixes and formats, in a way that
    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "129a6f3ca7f748bf9589964afd510221"}'></script><!-- End Cloudflare Web Analytics -->
    ```
 
-3. **No reset in kids' games.** Do not add a reset or clear-progress button to `capy-math`, `miles-count`, `number-dash`, or any new kids' game.
+3. **No reset in kids' games.** Do not add a reset or clear-progress button to `capy-math`, `miles-count`, or any new kids' game.
 4. **Color-blind safe.** The site owner is color blind. Never convey meaning by color alone — also use icons, text, or shape.
 5. **Kid-friendly.** Big touch targets, a readable font (Andika where letters matter, with a fallback), no ads, no trackers besides the Cloudflare snippet above, no external accounts, and no chat.
 6. **Do not change or delete** `CNAME` or `.nojekyll`.
@@ -93,7 +91,7 @@ From the repo root:
 python3 -m http.server 8080
 ```
 
-Then open `http://localhost:8080/` (home) or a game such as `http://localhost:8080/number-dash/`. Check the browser console for errors. Also try a narrow phone-sized window and a tablet-sized window.
+Then open `http://localhost:8080/` (home) or a game such as `http://localhost:8080/miles-count/`. Check the browser console for errors. Also try a narrow phone-sized window and a tablet-sized window.
 
 ### Checklist for every change to a game
 
@@ -108,7 +106,7 @@ Then open `http://localhost:8080/` (home) or a game such as `http://localhost:80
 The games read prompts aloud with the browser's built-in speech (`speechSynthesis`). iOS Safari (iPhone and iPad) is strict about it, and desktop Chrome will **not** catch these bugs:
 
 - **Speech must start inside a tap.** The first `speechSynthesis.speak()` must run synchronously inside a user tap handler (`click`, `pointerup`, or `touchend`; iOS does not count `touchstart` or `pointerdown`). That unlocks speech for the rest of the page session. Speech that first starts from a `setTimeout`, a `useEffect`, an animation or game loop, or after an `await` is silently dropped.
-- **Unlock early.** On the first tap anywhere (Start/Play), speak something short right away (for example "Vroom!" or the first prompt) so later timed prompts are allowed. Capy's Learning Adventure listens for the first tap anywhere and says a short "Hi!" (see `installSpeechUnlock()` in `capy-math/src/Capy_Math_Adventure.canvas.tsx`); Number Dash says "Vroom!" inside its Play tap.
+- **Unlock early.** On the first tap anywhere (Start/Play), speak something short right away (for example "Vroom!" or the first prompt) so later timed prompts are allowed. Capy's Learning Adventure listens for the first tap anywhere and says a short "Hi!" (see `installSpeechUnlock()` in `capy-math/src/Capy_Math_Adventure.canvas.tsx`); Vroom Count uses the same approach with a short "Vroom!".
 - **Do not force a voice** (`utterance.voice = ...`) or a language that may not exist on the device; iOS may ignore the utterance.
 - **Be careful with `cancel()` then `speak()`.** Calling `speak()` immediately after `cancel()` can drop the new line on Safari. Only cancel when something is speaking, or wait a moment before speaking.
 - **Keep a reference** to the current `SpeechSynthesisUtterance` (for example, in a module-level variable) so it isn't garbage-collected mid-sentence and `onend` still fires.
@@ -131,8 +129,7 @@ How to test: on a real iPhone or iPad in Safari, with silent mode **off** and vo
 **Tweak a game's difficulty or content.**
 
 - **Capy** (`capy-math`): the Word Pond list is at the top of `src/Capy_Math_Adventure.canvas.tsx` (`WORD_LIST`, `SHAKY_WORDS`, `LOOKALIKES`). Append new words to the **end** of `WORD_LIST` (save codes use list positions; do not reorder or delete). Math questions are built by `makeAdd`, `makeSub`, `makeMissing`, `makePlace`, `makeCompare`, `makeSkip`, `makeStory`, and `makeQ` in the same file. Mirror any edit in the compiled `index.html`.
-- **Vroom Count** (`miles-count`): levels and prompts live in `src/Miles_Vroom_Count.canvas.tsx` (`makeQ`, `promptFor`, and the per-mode helpers). Letter order and unlocks: `LETTER_ORDER` and `letterPool`. Mirror the compiled `index.html`.
-- **Number Dash** (`number-dash`): pools and decoys are in `src/adaptive.js` (`NUM_POOLS`, `TRICKY_DECOYS`, `CONFUSING_LOWER`, `LETTERS_UPPER` / `LETTERS_LOWER`, `ADD_FACTS_5`, `ADD_FACTS_10`). Then run `python3 src/build.py`.
+- **Vroom Count** (`miles-count`): levels and prompts live in `src/Miles_Vroom_Count.canvas.tsx` (`makeQ`, `promptFor`, and the per-mode helpers). Letter order and unlocks: `LETTER_ORDER` and `letterPool`. Phonics content: `FIRST_WORDS` / `FS_LEVEL_SOUNDS` (First Sound), `RHYMES` (Rhyme Time), `LS_LEVEL_LETTERS` (Letter Sounds), `BLEND_LEVEL_WORDS` (Blend Train), `PHON` (the grown-up's "Say:" line for each sound), and `SOUND_CLIPS` (optional recorded sounds, empty for now). Single sounds are never sent to speech synthesis. Mirror the compiled `index.html`.
 - **AP Chem** (`ap-chem-unit3`): one file per topic in `src/topics/3.N.js`; formula sheet, FRQs, and resources in `src/extra.js`. Then run `python3 src/build.py` and confirm the Cloudflare snippet survived.
 
 **Fix a typo.** Change it in the source of truth (`src/` when the game has a working build; both `src/` and `index.html` for Capy and Vroom Count; the root `index.html` for home-page text), rebuild if that game has a working build, and add a short CHANGELOG line.

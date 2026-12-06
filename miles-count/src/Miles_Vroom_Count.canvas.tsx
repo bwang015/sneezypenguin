@@ -1,7 +1,7 @@
 import { useState, useEffect, useGrokTheme } from "grok/canvas";
 import type { CSSProperties } from "grok/canvas";
 
-type Mode = "count" | "add" | "take" | "compare" | "find" | "quick" | "letters";
+type Mode = "count" | "add" | "take" | "compare" | "find" | "quick" | "letters" | "fsound" | "rhyme" | "lsound" | "blend";
 type Kind = "car" | "ball" | "penguin" | "truck" | "rocket";
 type Slot = "head" | "face" | "back" | "hold";
 type Buddy = "yaya" | "rex";
@@ -27,8 +27,11 @@ type Q = {
   labels: string[];
   target: string;
   letterKind: LetterKind;
+  sound: string;
+  letters: string[];
+  itemKey: string;
 };
-type QOpts = { fewerEasy?: boolean; hint?: boolean };
+type QOpts = { fewerEasy?: boolean; hint?: boolean; review?: string[] };
 type Levels = { [K in Mode]: number };
 type Outfit = { head: string; face: string; back: string; hold: string };
 type Save = {
@@ -45,6 +48,7 @@ type Save = {
   garage: string[];
   fewerRun: number;
   fewerDone: boolean;
+  review: string[];
 };
 type Item = { id: string; slot: Slot; name: string; cost: number };
 type CarBody = "race" | "sedan" | "truck" | "bus" | "van" | "monster" | "dump" | "tow" | "mixer" | "tractor" | "pickup" | "dozer" | "jeep" | "limo";
@@ -56,7 +60,16 @@ type BoomBit = { id: number; dx: number; dy: number; delay: number; color: strin
 const SAVE_KEY = "miles-vroom-count-v1";
 const SAVE_VERSION = 3;
 const KINDS: Kind[] = ["car", "ball", "penguin", "truck", "rocket"];
-const MODES: Mode[] = ["count", "add", "take", "compare", "find", "quick", "letters"];
+// Every path that has a saved level, in save-code order. Do not reorder: save codes depend on it.
+// Count, Bigger or Smaller, Find the Number and Quick Look are retired from the map (Dec 2026) but keep their saved levels.
+const MODES: Mode[] = ["count", "add", "take", "compare", "find", "quick", "letters", "fsound", "rhyme", "lsound", "blend"];
+// Paths shown on the map, in groups.
+const MAP_GROUPS: Array<{ title: string; emoji: string; modes: Mode[] }> = [
+  { title: "Numbers", emoji: "🔢", modes: ["add", "take"] },
+  { title: "Letters", emoji: "🔤", modes: ["letters"] },
+  { title: "Sounds", emoji: "🗣️", modes: ["fsound", "rhyme", "lsound", "blend"] },
+];
+const MAP_MODES: Mode[] = ["add", "take", "letters", "fsound", "rhyme", "lsound", "blend"];
 const SLOTS: Slot[] = ["head", "face", "back", "hold"];
 const NO_OUTFIT: Outfit = { head: "none", face: "none", back: "none", hold: "none" };
 const ITEM_COLORS = [
@@ -169,6 +182,14 @@ function nextPrize(stars: number): Reward {
   return trophyReward(c);
 }
 
+// Cost of the last prize already won (0 at the start), for the car rolling toward the next prize.
+function prevPrizeCost(stars: number): number {
+  let p = 0;
+  for (let i = 0; i < REWARDS.length; i++) if (REWARDS[i].cost <= stars && REWARDS[i].cost > p) p = REWARDS[i].cost;
+  for (let c = TROPHY_START; c <= stars; c += TROPHY_STEP) if (c > p) p = c;
+  return p;
+}
+
 function rewardById(id: string): Reward | null {
   for (let i = 0; i < REWARDS.length; i++) if (REWARDS[i].id === id) return REWARDS[i];
   return null;
@@ -194,6 +215,10 @@ const MODE_META: { [K in Mode]: { title: string; emoji: string; blurb: string } 
   find: { title: "Find the Number", emoji: "🔎", blurb: "Yaya says a number. Find it!" },
   quick: { title: "Quick Look", emoji: "👀", blurb: "Peek! How many?" },
   letters: { title: "Letter Land", emoji: "🔤", blurb: "Yaya says a letter. Find it!" },
+  fsound: { title: "First Sound", emoji: "👂", blurb: "Which picture starts with the sound?" },
+  rhyme: { title: "Rhyme Time", emoji: "🎶", blurb: "Cat, hat! Find the word that rhymes." },
+  lsound: { title: "Letter Sounds", emoji: "🔡", blurb: "Which letter makes the sound?" },
+  blend: { title: "Blend Train", emoji: "🚂", blurb: "Say the sounds on the train. What word?" },
 };
 
 function rand(min: number, max: number): number {
@@ -244,6 +269,10 @@ function levelInfo(mode: Mode, lv: number): string {
   if (mode === "compare") return ["up to 5, easy", "up to 6", "up to 10", "up to 10, close", "up to 15, more or fewer", "up to 20, more or fewer"][L - 1];
   if (mode === "find") return ["1 to 5", "1 to 10", "6 to 12", "8 to 15", "10 to 20", "10 to 20, look-alikes"][L - 1];
   if (mode === "letters") return ["M, P, A, big or little", "7 letters, big or little", "13 letters, big or little", "all 26, big or little", "all 26, big or little", "big to little match"][L - 1];
+  if (mode === "fsound") return ["m and s", "m, s, f", "m, s, f, n, l", "10 sounds", "16 sounds, closer", "22 sounds, closest"][L - 1];
+  if (mode === "rhyme") return ["4 rhymes", "6 rhymes", "8 rhymes", "12 rhymes", "18 rhymes, closer", "18 rhymes, closest"][L - 1];
+  if (mode === "lsound") return ["s, a, t", "s a t p i n", "12 letters", "19 letters, closer", "24 letters, look-alikes", "all 26, look-alikes"][L - 1];
+  if (mode === "blend") return ["5 words", "10 words", "15 words", "22 words", "22 words, closer", "22 words, closest"][L - 1];
   return ["1 to 3, dice dots", "1 to 4, dice dots", "1 to 5, dice dots", "2 to 5, mixed up", "2 to 5, a bit faster", "3 to 5, fastest"][L - 1];
 }
 
@@ -335,6 +364,9 @@ function blankQ(mode: Mode, level: number): Q {
     labels: [],
     target: "",
     letterKind: "upper",
+    sound: "",
+    letters: [],
+    itemKey: "",
   };
 }
 
@@ -521,8 +553,414 @@ function makeLetters(lv: number): Q {
   return q;
 }
 
+// ---------- Phonics paths: First Sound, Rhyme Time, Letter Sounds, Blend Train ----------
+// Pictures are big emoji (no image files). Whole words and questions are read aloud by Yaya.
+// Single sounds are NOT spoken by the device voice (it says "tee" for t): a "Say:" line shows them
+// for the grown-up instead. Recorded clips can be dropped into SOUND_CLIPS later (see below).
+type PhonMode = "fsound" | "rhyme" | "lsound" | "blend";
+const PHON_MODES: PhonMode[] = ["fsound", "rhyme", "lsound", "blend"];
+function isPhon(m: Mode): boolean {
+  return m === "fsound" || m === "rhyme" || m === "lsound" || m === "blend";
+}
+
+// How the grown-up says each sound. Keyed by sound id (a letter; the "k" sound covers c and k).
+const PHON: { [id: string]: [string, string] } = {
+  a: ["ă", "short, like apple"], b: ["b", "quick lip pop, no \"uh\""], c: ["k", "quick, like cat"], d: ["d", "quick tongue tap"],
+  e: ["ĕ", "short, like egg"], f: ["fff", "hold it"], g: ["g", "quick, like go"], h: ["h", "just a breath"],
+  i: ["ĭ", "short, like itch"], j: ["j", "quick, like jam"], k: ["k", "quick, like kite"], l: ["lll", "hold it"],
+  m: ["mmm", "hold it"], n: ["nnn", "hold it"], o: ["ŏ", "short, like octopus"], p: ["p", "quick puff"],
+  q: ["kw", "like queen"], r: ["rrr", "hold it"], s: ["sss", "hold it"], t: ["t", "quick tap"],
+  u: ["ŭ", "short, like up"], v: ["vvv", "hold it"], w: ["w", "quick, like wet"], x: ["ks", "like box"],
+  y: ["y", "quick, like yes"], z: ["zzz", "hold it"],
+};
+
+// Optional recorded sound clips, keyed by the same sound id ("m", "s", "k", ...).
+// Empty for now. To add a recording, put a data: URL or a file path here, for example
+//   m: "/miles-count/sounds/m.m4a"
+// and the round shows a "Play the sound" button and plays it after Yaya asks.
+const SOUND_CLIPS: { [id: string]: string } = {};
+
+let clipAudio: HTMLAudioElement | null = null;
+function playClip(id: string): boolean {
+  const url = SOUND_CLIPS[id];
+  if (!url) return false;
+  try {
+    const A = (window as unknown as { Audio?: typeof Audio }).Audio;
+    if (!A) return false;
+    clipAudio = new A(url);
+    const p = clipAudio.play() as unknown as Promise<void> | undefined;
+    if (p && typeof p.catch === "function") p.catch(() => { /* blocked until a tap; the button still works */ });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function playClips(ids: string[]): void {
+  ids.forEach((id, i) => setTimeout(() => playClip(id), i * 800));
+}
+function hasClips(ids: string[]): boolean {
+  return ids.length > 0 && ids.every((id) => !!SOUND_CLIPS[id]);
+}
+
+// Picture words. Names stay generic (no people's names).
+const PIC: { [w: string]: string } = {
+  moon: "🌙", monkey: "🐒", mouse: "🐭", milk: "🥛",
+  sun: "☀️", sock: "🧦", snake: "🐍", seal: "🦭", spoon: "🥄", sled: "🛷", shell: "🐚", chair: "🪑",
+  fish: "🐟", fox: "🦊", fire: "🔥", foot: "🦶", frog: "🐸",
+  nose: "👃", nest: "🪺", net: "🥅",
+  lion: "🦁", leaf: "🍁", lemon: "🍋", lollipop: "🍭", leg: "🦵", log: "🪵", lock: "🔒",
+  apple: "🍎", ant: "🐜",
+  tiger: "🐯", turtle: "🐢", tooth: "🦷", tent: "⛺", ten: "🔟", tree: "🌳",
+  pig: "🐷", pizza: "🍕", penguin: "🐧", pear: "🍐", pan: "🍳", pen: "🖊️",
+  bus: "🚌", bee: "🐝", banana: "🍌", bear: "🐻", bed: "🛏️", bat: "🦇", box: "📦", bug: "🐛", boat: "⛵", bell: "🔔",
+  dog: "🐶", duck: "🦆", door: "🚪", dinosaur: "🦕", dish: "🍽️",
+  cat: "🐱", car: "🚗", cake: "🎂", cow: "🐮", key: "🔑", kite: "🪁", kangaroo: "🦘", coat: "🧥", cup: "🥤", clock: "🕐",
+  king: "🤴",
+  goat: "🐐", gorilla: "🦍", ghost: "👻",
+  hat: "🎩", horse: "🐴", house: "🏠", hen: "🐔", hammer: "🔨",
+  rabbit: "🐰", rocket: "🚀", rainbow: "🌈", robot: "🤖", ring: "💍", rat: "🐀", rock: "🪨",
+  watermelon: "🍉", whale: "🐳", worm: "🪱", web: "🕸️", wolf: "🐺",
+  juice: "🧃", jeans: "👖", jar: "🫙",
+  van: "🚐", violin: "🎻", volcano: "🌋",
+  yoyo: "🪀", yarn: "🧶",
+  zebra: "🦓",
+  octopus: "🐙", otter: "🦦",
+  egg: "🥚", elephant: "🐘", elf: "🧝",
+  umbrella: "☂️",
+  map: "🗺️", mug: "☕",
+};
+const PIC_LABEL: { [w: string]: string } = { yoyo: "yo-yo" };
+function picLabel(w: string): string {
+  return PIC_LABEL[w] || w;
+}
+function cap(w: string): string {
+  const s = picLabel(w);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// First Sound: words that start with each sound.
+const FIRST_WORDS: { [id: string]: string[] } = {
+  m: ["moon", "monkey", "mouse", "milk"],
+  s: ["sun", "sock", "snake", "seal"],
+  f: ["fish", "fox", "fire", "foot"],
+  n: ["nose", "nest", "net"],
+  l: ["lion", "leaf", "lemon", "lollipop", "leg"],
+  a: ["apple", "ant"],
+  t: ["tiger", "turtle", "tooth", "tent"],
+  p: ["pig", "pizza", "penguin", "pear"],
+  b: ["bus", "bee", "banana", "bear", "bed"],
+  d: ["dog", "duck", "door", "dinosaur"],
+  k: ["cat", "car", "cake", "cow", "key", "kite", "kangaroo"],
+  g: ["goat", "gorilla", "ghost"],
+  h: ["hat", "horse", "house", "hammer"],
+  r: ["rabbit", "rocket", "rainbow", "robot", "ring"],
+  w: ["watermelon", "whale", "worm", "web", "wolf"],
+  o: ["octopus", "otter"],
+  e: ["egg", "elephant", "elf"],
+  u: ["umbrella"],
+  j: ["juice", "jeans", "jar"],
+  v: ["van", "violin", "volcano"],
+  y: ["yoyo", "yarn"],
+  z: ["zebra"],
+};
+// Stretchy sounds first (m, s, f, n, l), then quick sounds, then the rest.
+const FS_LEVEL_SOUNDS: string[][] = [
+  ["m", "s"],
+  ["m", "s", "f"],
+  ["m", "s", "f", "n", "l"],
+  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d"],
+  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d", "k", "h", "r", "w", "o", "g"],
+  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d", "k", "h", "r", "w", "o", "g", "e", "u", "j", "v", "y", "z"],
+];
+// Sounds that are easy to mix up; used for the closer wrong answers at the top levels.
+const CLOSE_SOUND: { [id: string]: string } = {
+  m: "n", n: "m", f: "v", v: "f", s: "z", z: "s", b: "pd", p: "b", d: "tb", t: "d", k: "g", g: "kj",
+  l: "r", r: "lw", w: "r", a: "eo", e: "ai", i: "e", o: "au", u: "o", j: "g", h: "", y: "", c: "g", q: "", x: "",
+};
+// First sound of every picture word (for building wrong answers).
+const WORD_SOUND: { [w: string]: string } = { spoon: "s", sled: "s", shell: "sh", chair: "ch", frog: "f", log: "l", lock: "l", ten: "t", tree: "t",
+  pan: "p", pen: "p", bat: "b", box: "b", bug: "b", boat: "b", bell: "b", dish: "d", coat: "k", cup: "k", clock: "k", king: "k",
+  hen: "h", rat: "r", rock: "r", map: "m", mug: "m" };
+Object.keys(FIRST_WORDS).forEach((id) => FIRST_WORDS[id].forEach((w) => { WORD_SOUND[w] = id; }));
+function soundOf(w: string): string {
+  return WORD_SOUND[w] || w.charAt(0);
+}
+
+// Rhyme Time: simple rhyme families.
+const RHYMES: string[][] = [
+  ["cat", "hat", "bat", "rat"], ["dog", "frog", "log"], ["bug", "mug"], ["bee", "tree", "key"],
+  ["car", "jar"], ["fox", "box"], ["hen", "pen", "ten"], ["goat", "boat", "coat"],
+  ["cake", "snake"], ["moon", "spoon"], ["bear", "pear", "chair"], ["sock", "rock", "clock", "lock"],
+  ["house", "mouse"], ["ring", "king"], ["fish", "dish"], ["bell", "shell"], ["van", "pan"], ["bed", "sled"],
+];
+const RHYME_LEVEL_FAMILIES = [4, 6, 8, 12, 18, 18];
+function rhymeFamily(w: string): number {
+  for (let i = 0; i < RHYMES.length; i++) if (RHYMES[i].indexOf(w) >= 0) return i;
+  return -1;
+}
+
+// Letter Sounds: s a t p i n first, then the rest. Lowercase, like Letter Land's little letters.
+const LS_LEVEL_LETTERS = ["sat", "satpin", "satpinmdgock", "satpinmdgockeurhbfl", "satpinmdgockeurhbfljvwyz", "satpinmdgockeurhbfljvwyzqx"];
+function sameSound(a: string, b: string): boolean {
+  const hard = "ckq";
+  return a === b || (hard.indexOf(a) >= 0 && hard.indexOf(b) >= 0);
+}
+
+// Blend Train: short words to sound out.
+const BLEND_LEVEL_WORDS: string[][] = [
+  ["cat", "sun", "pig", "dog", "bus"],
+  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen"],
+  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen", "bat", "rat", "box", "bug", "ten"],
+  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen", "bat", "rat", "box", "bug", "ten", "van", "pan", "log", "web", "leg", "net", "cup"],
+];
+function blendPool(lv: number): string[] {
+  return BLEND_LEVEL_WORDS[Math.min(3, clampLevel(lv) - 1)];
+}
+const BLEND_NEEDS = 3; // Blend Train opens at level 3 in both First Sound and Letter Sounds.
+function blendOpen(levels: Levels): boolean {
+  return levels.fsound >= BLEND_NEEDS && levels.lsound >= BLEND_NEEDS;
+}
+
+// Missed items come back more often: the save keeps a short review list ("fs:m", "rh:cat", "ls:s", "bl:cat").
+const REVIEW_MAX = 30;
+const REVIEW_RE = /^(fs|rh|ls|bl):[a-z]{1,12}$/;
+const PHON_PREFIX: { [K in PhonMode]: string } = { fsound: "fs", rhyme: "rh", lsound: "ls", blend: "bl" };
+const lastPick: { [k: string]: string } = {};
+
+function pickTarget(mode: PhonMode, pool: string[], review: string[] | undefined): string {
+  const pre = PHON_PREFIX[mode] + ":";
+  const due = (review || []).filter((k) => k.indexOf(pre) === 0).map((k) => k.slice(pre.length)).filter((t) => pool.indexOf(t) >= 0);
+  let t = "";
+  if (due.length > 0 && Math.random() < 0.45) t = due[rand(0, due.length - 1)];
+  let guard = 0;
+  while ((!t || (t === lastPick[mode] && pool.length > 1)) && guard < 40) {
+    guard++;
+    t = pool[rand(0, pool.length - 1)];
+  }
+  lastPick[mode] = t;
+  return t;
+}
+
+function reviewAdd(list: string[], key: string): string[] {
+  const out = list.concat([key, key]);
+  return out.slice(Math.max(0, out.length - REVIEW_MAX));
+}
+function reviewDone(list: string[], key: string): string[] {
+  const i = list.indexOf(key);
+  if (i < 0) return list;
+  return list.slice(0, i).concat(list.slice(i + 1));
+}
+
+function pickFrom(list: string[], avoid: string[]): string {
+  const ok = list.filter((x) => avoid.indexOf(x) < 0);
+  return ok.length ? ok[rand(0, ok.length - 1)] : "";
+}
+
+function phonBase(mode: PhonMode, lv: number): Q {
+  const q = blankQ(mode, lv);
+  q.kind = "penguin"; // light, calm background so the pictures stand out
+  q.choices = [0, 1, 2];
+  return q;
+}
+
+function makeFirstSound(lv: number, review?: string[]): Q {
+  const q = phonBase("fsound", lv);
+  const sounds = FS_LEVEL_SOUNDS[lv - 1];
+  const id = pickTarget("fsound", sounds, review);
+  const answerWord = FIRST_WORDS[id][rand(0, FIRST_WORDS[id].length - 1)];
+  const close = (CLOSE_SOUND[id] || "").split("").filter((c) => !!FIRST_WORDS[c]);
+  const others: string[] = [];
+  const used: string[] = [id];
+  // Levels 1-4: wrong answers start with a clearly different sound. Level 5: one close sound. Level 6: up to two.
+  const wantClose = lv >= 6 ? 2 : lv >= 5 ? 1 : 0;
+  const closeMix = shuffle(close);
+  for (let i = 0; i < closeMix.length && others.length < wantClose; i++) {
+    const c = closeMix[i];
+    if (used.indexOf(c) >= 0) continue;
+    used.push(c);
+    others.push(FIRST_WORDS[c][rand(0, FIRST_WORDS[c].length - 1)]);
+  }
+  // Early levels draw wrong answers from the stretchy and quick sounds he is meeting first.
+  const far = Object.keys(FIRST_WORDS).filter((c) => used.indexOf(c) < 0 && close.indexOf(c) < 0 && (lv >= 4 || "msflntpbdkhr".indexOf(c) >= 0));
+  let guard = 0;
+  while (others.length < 2 && guard < 60) {
+    guard++;
+    const c = far[rand(0, far.length - 1)];
+    if (!c || used.indexOf(c) >= 0) continue;
+    used.push(c);
+    others.push(FIRST_WORDS[c][rand(0, FIRST_WORDS[c].length - 1)]);
+  }
+  q.labels = shuffle([answerWord].concat(others));
+  q.answer = q.labels.indexOf(answerWord);
+  q.sound = id;
+  q.target = answerWord;
+  q.itemKey = "fs:" + id;
+  return q;
+}
+
+function makeRhyme(lv: number, review?: string[]): Q {
+  const q = phonBase("rhyme", lv);
+  const fams = RHYMES.slice(0, RHYME_LEVEL_FAMILIES[lv - 1]);
+  const heads = fams.map((f) => f[0]).concat(fams.map((f) => f[1]));
+  const target = pickTarget("rhyme", heads, review);
+  const fam = RHYMES[rhymeFamily(target)];
+  const answer = pickFrom(fam, [target]);
+  const pool: string[] = [];
+  RHYMES.forEach((f, i) => { if (i !== rhymeFamily(target)) f.forEach((w) => pool.push(w)); });
+  const others: string[] = [];
+  const avoidFam = (w: string) => others.some((o) => rhymeFamily(o) === rhymeFamily(w));
+  if (lv >= 5) {
+    // Closer: a wrong answer that starts like the word Yaya says (cat... car).
+    const same = pool.filter((w) => soundOf(w) === soundOf(target));
+    if (same.length) others.push(same[rand(0, same.length - 1)]);
+  }
+  if (lv >= 6) {
+    // And one that starts like the right answer (hat... horse), so he has to listen to the ending.
+    const same = pool.filter((w) => soundOf(w) === soundOf(answer) && others.indexOf(w) < 0 && !avoidFam(w));
+    if (same.length) others.push(same[rand(0, same.length - 1)]);
+  }
+  let guard = 0;
+  while (others.length < 2 && guard < 80) {
+    guard++;
+    const w = pool[rand(0, pool.length - 1)];
+    if (others.indexOf(w) >= 0 || avoidFam(w)) continue;
+    // Early levels: keep the wrong answers sounding different at the start too.
+    if (lv <= 4 && (soundOf(w) === soundOf(target) || soundOf(w) === soundOf(answer))) continue;
+    others.push(w);
+  }
+  q.labels = shuffle([answer].concat(others));
+  q.answer = q.labels.indexOf(answer);
+  q.target = target;
+  q.itemKey = "rh:" + target;
+  return q;
+}
+
+function makeLetterSound(lv: number, review?: string[]): Q {
+  const q = phonBase("lsound", lv);
+  const pool = LS_LEVEL_LETTERS[lv - 1].split("");
+  const t = pickTarget("lsound", pool, review);
+  const set: string[] = [t];
+  const ok = (x: string) => !!x && set.every((y) => !sameSound(x, y));
+  if (lv >= 5) {
+    // Look-alike letters (b and d, m and n).
+    const la = shuffle((LOOK_LOW[t] || "").split("")).filter((x) => pool.indexOf(x) >= 0);
+    for (let i = 0; i < la.length && set.length < 2; i++) if (ok(la[i])) set.push(la[i]);
+  }
+  if (lv >= 4) {
+    // A letter with a sound that is easy to mix up (f and v, t and d).
+    const cl = shuffle((CLOSE_SOUND[t] || "").split("")).filter((x) => pool.indexOf(x) >= 0);
+    for (let i = 0; i < cl.length && set.length < 3; i++) if (ok(cl[i])) set.push(cl[i]);
+  }
+  let guard = 0;
+  while (set.length < 3 && guard < 200) {
+    guard++;
+    const x = pool[rand(0, pool.length - 1)];
+    if (ok(x)) set.push(x);
+  }
+  for (let i = 0; set.length < 3 && i < 26; i++) {
+    const x = "satpinmdgockeurhbfljvwyzqx"[i];
+    if (ok(x)) set.push(x);
+  }
+  q.labels = shuffle(set);
+  q.answer = q.labels.indexOf(t);
+  q.sound = t;
+  q.target = t;
+  q.itemKey = "ls:" + t;
+  return q;
+}
+
+function makeBlend(lv: number, review?: string[]): Q {
+  const q = phonBase("blend", lv);
+  const pool = blendPool(lv);
+  const word = pickTarget("blend", pool, review);
+  const first = word.charAt(0);
+  const rime = word.slice(1);
+  const all = Object.keys(PIC).filter((w) => w !== word);
+  const others: string[] = [];
+  if (lv >= 5) {
+    const same = all.filter((w) => sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word));
+    const w = pickFrom(same, others);
+    if (w) others.push(w);
+  }
+  if (lv >= 6) {
+    const rhyme = all.filter((w) => w.length === word.length && w.slice(1) === rime);
+    const w = pickFrom(rhyme, others);
+    if (w) others.push(w);
+  }
+  const easy = lv <= 2 ? pool.filter((w) => w !== word) : all;
+  let guard = 0;
+  while (others.length < 2 && guard < 120) {
+    guard++;
+    const w = easy[rand(0, easy.length - 1)];
+    if (others.indexOf(w) >= 0) continue;
+    // Early levels: wrong pictures start and end with different sounds.
+    if (lv <= 4 && (sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word) || w.charAt(w.length - 1) === word.charAt(word.length - 1))) continue;
+    others.push(w);
+  }
+  q.labels = shuffle([word].concat(others));
+  q.answer = q.labels.indexOf(word);
+  q.target = word;
+  q.letters = word.split("");
+  q.itemKey = "bl:" + word;
+  return q;
+}
+
+function soundIds(q: Q): string[] {
+  if (q.mode === "blend") return q.letters.map((c) => (c === "c" ? "k" : c));
+  if (q.mode === "fsound" || q.mode === "lsound") return [q.sound];
+  return [];
+}
+
+// The grown-up's line: what to say out loud, with how to say it.
+function sayLineFor(q: Q): { say: string; hint: string } {
+  if (q.mode === "fsound") return { say: "Which one starts with " + PHON[q.sound][0] + "?", hint: PHON[q.sound][0] + " (" + PHON[q.sound][1] + ")" };
+  if (q.mode === "lsound") return { say: PHON[q.sound][0], hint: PHON[q.sound][1] + ". Then: \"Which letter says it?\"" };
+  if (q.mode === "blend") {
+    const parts = q.letters.map((c) => PHON[c][0]);
+    return { say: parts.join(" · "), hint: "point to each car as you say it, then: \"What word?\"" };
+  }
+  return { say: "What rhymes with " + q.target + "?", hint: "Yaya asks this one. Say the words slowly if it helps." };
+}
+
+function phonPrompt(q: Q): string {
+  if (q.mode === "fsound") return "Which one starts with the sound?";
+  if (q.mode === "rhyme") return "What rhymes with " + q.target + "?";
+  if (q.mode === "lsound") return "Tap the letter that makes the sound!";
+  return "Say the sounds. Which picture is it?";
+}
+
+// Spoken by Yaya. Only whole words, never a single sound.
+function phonSpeech(q: Q): string {
+  const names = q.labels.map(cap);
+  const list = names[0] + ". " + names[1] + ". Or " + names[2].toLowerCase() + "?";
+  if (q.mode === "fsound") return "Listen to the sound. Which one starts with it? " + list;
+  if (q.mode === "rhyme") return "What rhymes with " + q.target + "? " + list;
+  if (q.mode === "lsound") return "Listen to the sound. Tap the letter that makes it!";
+  return "Choo choo! Listen to the sounds. Which picture is it?";
+}
+
+function phonAnswer(q: Q): { text: string; speak: string } {
+  const w = q.labels[q.answer];
+  if (q.mode === "fsound") return { text: cap(w) + " starts with " + PHON[q.sound][0] + "!", speak: cap(w) + "!" };
+  if (q.mode === "rhyme") return { text: cap(q.target) + " and " + picLabel(w) + " rhyme!", speak: cap(q.target) + ", " + picLabel(w) + ". They rhyme!" };
+  if (q.mode === "lsound") return { text: q.target + " says " + PHON[q.target][0] + "!", speak: "That's the one!" };
+  return { text: q.letters.join(" · ") + " makes " + w + "!", speak: cap(w) + "! You blended it!" };
+}
+
+function phonMissTip(q: Q): { text: string; speak: string } {
+  if (q.mode === "fsound") return { text: "Not that one. Say the sound again, then try another picture.", speak: "Not that one. Try again!" };
+  if (q.mode === "rhyme") return { text: "Not quite. Listen for the end of the word.", speak: "Not quite. What rhymes with " + q.target + "?" };
+  if (q.mode === "lsound") return { text: "Not that one. Say the sound again, then try another letter.", speak: "Not that one. Try again!" };
+  return { text: "Not that one. Say the sounds again, slowly, then try another.", speak: "Not that one. Let's say the sounds again!" };
+}
+
 function makeQ(mode: Mode, level: number, opts?: QOpts): Q {
   const lv = clampLevel(level);
+  const review = opts ? opts.review : undefined;
+  if (mode === "fsound") return makeFirstSound(lv, review);
+  if (mode === "rhyme") return makeRhyme(lv, review);
+  if (mode === "lsound") return makeLetterSound(lv, review);
+  if (mode === "blend") return makeBlend(lv, review);
   if (mode === "add") return makeAdd(lv);
   if (mode === "take") return makeTake(lv);
   if (mode === "compare") return makeCompare(lv, opts);
@@ -536,6 +974,7 @@ const FEWER_HINT = "Fewer means the little pile.";
 
 function promptFor(q: Q, takeGone: boolean): string {
   const k = q.kind;
+  if (isPhon(q.mode)) return phonPrompt(q);
   if (q.mode === "count") return "How many " + noun(k, 2) + "?";
   if (q.mode === "add") return q.a + " " + noun(k, q.a) + " + " + q.b + " " + noun(k, q.b) + ". How many in all?";
   if (q.mode === "take") {
@@ -554,6 +993,7 @@ function promptFor(q: Q, takeGone: boolean): string {
 
 function speechFor(q: Q): string {
   const k = q.kind;
+  if (isPhon(q.mode)) return phonSpeech(q);
   if (q.mode === "count") return "How many " + noun(k, 2) + "? Count them!";
   if (q.mode === "add") {
     return "Here " + (q.a === 1 ? "is " : "are ") + q.a + " " + noun(k, q.a) + ". And here " + (q.b === 1 ? "is " : "are ") + q.b + " more. How many " + noun(k, 2) + " in all?";
@@ -571,7 +1011,7 @@ function speechFor(q: Q): string {
 }
 
 function defaultLevels(): Levels {
-  return { count: 1, add: 1, take: 1, compare: 1, find: 1, quick: 1, letters: 1 };
+  return { count: 1, add: 1, take: 1, compare: 1, find: 1, quick: 1, letters: 1, fsound: 1, rhyme: 1, lsound: 1, blend: 1 };
 }
 
 function emptyGarage(): string[] {
@@ -583,7 +1023,7 @@ function emptyGarage(): string[] {
 function defaultSave(): Save {
   return {
     v: SAVE_VERSION, stars: 0, levels: defaultLevels(), head: "none", face: "none", back: "none", hold: "none", unlocked: ["none"],
-    buddy: "yaya", rex: { ...NO_OUTFIT }, garage: emptyGarage(), fewerRun: 0, fewerDone: false,
+    buddy: "yaya", rex: { ...NO_OUTFIT }, garage: emptyGarage(), fewerRun: 0, fewerDone: false, review: [],
   };
 }
 
@@ -652,7 +1092,7 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
     const v = JSON.parse(raw) as {
       v?: unknown; stars?: unknown; level?: unknown; levels?: unknown;
       head?: unknown; face?: unknown; back?: unknown; hold?: unknown; unlocked?: unknown;
-      buddy?: unknown; rex?: unknown; garage?: unknown; fewerRun?: unknown; fewerDone?: unknown;
+      buddy?: unknown; rex?: unknown; garage?: unknown; fewerRun?: unknown; fewerDone?: unknown; review?: unknown;
     };
     if (!v || typeof v !== "object") return { save: base, migrated: false };
     if (typeof v.stars === "number" && isFinite(v.stars) && v.stars >= 0) base.stars = Math.floor(v.stars);
@@ -694,6 +1134,10 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
     base.garage = normalizeGarage(v.garage, base.stars);
     if (typeof v.fewerRun === "number" && isFinite(v.fewerRun)) base.fewerRun = Math.max(0, Math.min(3, Math.floor(v.fewerRun)));
     base.fewerDone = v.fewerDone === true;
+    // Phonics review list (added Dec 2026; older saves simply have none).
+    if (Array.isArray(v.review)) {
+      base.review = v.review.filter((k): k is string => typeof k === "string" && REVIEW_RE.test(k)).slice(-REVIEW_MAX);
+    }
   } catch (e) {
     return { save: defaultSave(), migrated: false };
   }
@@ -730,7 +1174,10 @@ function writeSave(data: Save): void {
 
 // ---------- Save code: packed bits -> base32 (no I, L, O, U) with a version and a CRC-16 check: 80 bits = VROOM-XXXX-XXXX-XXXX-XXXX (longer only if he rearranged his garage) ----------
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const CODE_VERSION = 1;
+// Code versions: 1 = the first 7 paths. 2 = Dec 2026, the same layout with 4 more path levels (the phonics paths).
+// Version 1 codes still load (the phonics paths start at level 1).
+const CODE_VERSION = 2;
+const CODE_MODE_COUNT: { [v: number]: number } = { 1: 7, 2: 11 };
 const CODE_PREFIX = "VROOM";
 
 function slotIds(list: Item[], slot: Slot): string[] {
@@ -815,10 +1262,11 @@ function decodeCode(text: string): { save: Save | null; error: string } {
     return v;
   };
   const version = read(8);
-  if (version !== CODE_VERSION) return bad;
+  const modeCount = CODE_MODE_COUNT[version];
+  if (!modeCount) return bad;
   const stars = read(13);
   const levels = defaultLevels();
-  for (let i = 0; i < MODES.length; i++) {
+  for (let i = 0; i < modeCount; i++) {
     const lv = read(3) + 1;
     if (lv > 6) return bad;
     levels[MODES[i]] = lv;
@@ -859,43 +1307,156 @@ function decodeCode(text: string): { save: Save | null; error: string } {
 }
 
 function codeSummary(s: Save): string {
-  const parts = MODES.map((m) => MODE_META[m].title + " L" + s.levels[m]);
+  const parts = MAP_MODES.map((m) => MODE_META[m].title + " L" + s.levels[m]);
   const cars = carsFor(s.stars).length;
   return "Progress: " + s.stars + " stars, " + parts.join(", ") + ". Buddy: " + (s.buddy === "rex" ? "Rex" : "Yaya") + ". Cars: " + cars + ".";
 }
 
 // ---------- Voice ----------
-function say(text: string): void {
-  sayThen(text, null);
+/* iPhone/iPad Safari only lets the page speak after a speech call that starts directly inside a tap, and it
+   can silently drop a speak() that comes right after cancel(). So (same approach as Capy's Learning Adventure):
+   - the first tap anywhere speaks a short "Vroom!" synchronously (this unlocks speech for the rest of the visit)
+   - the current utterance is kept in a module variable (so it is not garbage-collected and onend still fires)
+   - cancel() only when something is speaking or queued, then speak() about 60 ms later
+   - resume() before every speak(); the default voice and language are never forced
+   - lines that start by themselves report if the voice never started, so the 🔊 button can pulse with a label */
+type SpeechHooks = { onstart?: () => void; onend?: () => void; onerror?: () => void; auto?: boolean };
+
+let currentUtterance: SpeechSynthesisUtterance | null = null;
+let currentIsUnlock = false;
+let speechSeq = 0;
+let lastCancelAt = 0;
+let speechStarted = false;
+let unlockTries = 0;
+let unlockAt = 0;
+let stallListener: ((stalled: boolean) => void) | null = null;
+
+function getSynth(): SpeechSynthesis | null {
+  try {
+    const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
+    return w.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined" ? w.speechSynthesis : null;
+  } catch (e) {
+    return null;
+  }
 }
 
-let speechSeq = 0;
-// Speak, then call done when Yaya has finished (or after a fallback timeout, e.g. an iPad with no voice that never fires "end").
+/* Returns false when this device has no speech at all. */
+function speakText(text: string, rate: number, hooks: SpeechHooks, unlock?: boolean): boolean {
+  const synth = getSynth();
+  if (!synth) return false;
+  speechSeq += 1;
+  const seq = speechSeq;
+  const prevWasUnlock = currentIsUnlock;
+  let started = false;
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = rate;
+    u.pitch = 1.15;
+    u.onstart = () => {
+      started = true;
+      speechStarted = true;
+      clearTimeout(stallTimer);
+      if (hooks.auto && seq === speechSeq && stallListener) stallListener(false);
+      if (hooks.onstart) hooks.onstart();
+    };
+    u.onend = () => {
+      clearTimeout(stallTimer);
+      if (currentUtterance === u) currentUtterance = null;
+      if (hooks.onend) hooks.onend();
+    };
+    u.onerror = () => {
+      clearTimeout(stallTimer);
+      if (currentUtterance === u) currentUtterance = null;
+      if (hooks.onerror) hooks.onerror();
+    };
+    currentUtterance = u;
+    currentIsUnlock = !!unlock;
+    const go = (): void => {
+      if (seq !== speechSeq) return;
+      try {
+        synth.resume();
+        synth.speak(u);
+      } catch (e) {
+        /* no voice available */
+      }
+      if (hooks.auto) {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+          if (!started && seq === speechSeq && stallListener) stallListener(true);
+        }, 1500);
+      }
+    };
+    /* Let the unlock "Vroom!" finish instead of cutting it; speak() simply queues behind it. */
+    const busy = (synth.speaking || synth.pending) && !(prevWasUnlock && synth.speaking && !synth.pending);
+    if (busy) {
+      synth.cancel();
+      lastCancelAt = Date.now();
+      setTimeout(go, 60);
+    } else if (Date.now() - lastCancelAt < 100) {
+      setTimeout(go, 60); /* a cancel() just happened (for example leaving a screen): give Safari a moment */
+    } else {
+      go();
+    }
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
+/* Stop talking (leaving a screen). Only cancels when something is speaking, and remembers when, so the next line waits. */
+function stopSpeech(): void {
+  const synth = getSynth();
+  if (!synth) return;
+  speechSeq += 1;
+  try {
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      lastCancelAt = Date.now();
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function say(text: string): void {
+  speakText(text, 0.85, {});
+}
+
+/* Speak, then call done when Yaya has finished (or after a fallback timeout, e.g. an iPad with no voice that never fires "end"). */
 function sayThen(text: string, done: (() => void) | null, minMs?: number): void {
-  const seq = ++speechSeq;
+  if (!done) { say(text); return; }
   const start = Date.now();
   let fired = false;
+  let seq = -1;
   const finish = () => {
     if (fired) return;
     fired = true;
-    if (!done) return;
     const wait = Math.max(0, (minMs || 0) - (Date.now() - start));
     setTimeout(done, wait);
   };
-  if (done) setTimeout(finish, Math.min(6000, 900 + text.length * 65));
-  try {
-    const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
-    if (!w.speechSynthesis) { finish(); return; }
-    w.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.85;
-    u.pitch = 1.15;
-    u.onend = () => { if (seq === speechSeq) finish(); };
-    u.onerror = () => { if (seq === speechSeq) finish(); };
-    w.speechSynthesis.speak(u);
-  } catch (e) {
-    finish();
-  }
+  setTimeout(finish, Math.min(6000, 900 + text.length * 65));
+  const ok = speakText(text, 0.85, {
+    auto: true,
+    onend: () => { if (seq === speechSeq) setTimeout(finish, 150); },
+    onerror: () => { if (seq === speechSeq) setTimeout(finish, 700); },
+  });
+  seq = speechSeq;
+  if (!ok) setTimeout(finish, 700);
+}
+
+/* One-time unlock: the first tap anywhere speaks a short "Vroom!" right inside the tap. We listen for every kind of
+   tap/key event (iOS counts touchend and click, not touchstart) and stop once a voice has actually started. */
+function installSpeechUnlock(): () => void {
+  const events = ["pointerup", "touchend", "click", "keydown"];
+  const handler = (): void => {
+    if (speechStarted || unlockTries >= 3 || !getSynth()) return;
+    const now = Date.now();
+    if (now - unlockAt < 1500) return;
+    unlockAt = now;
+    unlockTries += 1;
+    speakText("Vroom!", 0.9, {}, true);
+  };
+  events.forEach((ev) => document.addEventListener(ev, handler, true));
+  return () => events.forEach((ev) => document.removeEventListener(ev, handler, true));
 }
 
 function makeBoomBits(): BoomBit[] {
@@ -1817,6 +2378,7 @@ function upTo(n: number, start?: number): number[] {
 }
 
 function answerPhrase(q: Q): string {
+  if (isPhon(q.mode)) return phonAnswer(q).text;
   if (q.mode === "compare") return "That pile has " + (q.ask === "more" ? "more" : "fewer") + "!";
   if (q.mode === "letters") return "It's " + (q.letterKind === "upper" ? "" : "little ") + q.target + ".";
   return "It's " + q.answer + ".";
@@ -1839,8 +2401,10 @@ export default function App() {
   }, []);
   const [save, setSave] = useState<Save>(boot.save);
   const [screen, setScreen] = useState<Screen>("home");
-  const [mode, setMode] = useState<Mode>("count");
-  const [q, setQ] = useState<Q>(() => makeQ("count", boot.save.levels.count));
+  const [mode, setMode] = useState<Mode>("add");
+  const [q, setQ] = useState<Q>(() => makeQ("add", boot.save.levels.add));
+  const [nextLv, setNextLv] = useState<number>(0);
+  const [speechStalled, setSpeechStalled] = useState<boolean>(false);
   const [streak, setStreak] = useState<number>(0);
   const [missed, setMissed] = useState<boolean>(false);
   const [wrongs, setWrongs] = useState<number[]>([]);
@@ -1878,6 +2442,17 @@ export default function App() {
     writeSave(save);
   }, [save]);
 
+  // Read-aloud on iPhone/iPad: unlock speech on the first tap, and learn when an automatic line never started
+  // (silent switch, volume, or a blocked voice) so the 🔊 button can pulse and say "Tap to hear".
+  useEffect(() => {
+    stallListener = setSpeechStalled;
+    const remove = installSpeechUnlock();
+    return () => {
+      remove();
+      stallListener = null;
+    };
+  }, []);
+
   useEffect(() => {
     setHop(true);
     const t = setTimeout(() => setHop(false), 450);
@@ -1908,9 +2483,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [hinting, hintCount, live.length]);
 
-  function newQuestion(m: Mode, lv: number, fewerDone?: boolean): void {
+  function newQuestion(m: Mode, lv: number, fewerDone?: boolean, review?: string[]): void {
     const fd = fewerDone == null ? save.fewerDone : fewerDone;
-    const nq = makeQ(m, lv, { fewerEasy: !fd, hint: !fd });
+    const nq = makeQ(m, lv, { fewerEasy: !fd, hint: !fd, review: review || save.review });
     // New question: answers stay locked until Yaya finishes asking (or a fallback timer), so no taps carry over.
     gate = { id: gate.id + 1, busy: true, tapped: false, missed: false, done: false };
     const gid = gate.id;
@@ -1931,21 +2506,37 @@ export default function App() {
     setReveal(false);
     setBoom(false);
     setPeekId(0);
+    setNextLv(0);
+    setSpeechStalled(false);
     sayThen(speechFor(nq), () => {
       if (gate.id === gid) {
         gate.busy = false;
         setReady(true);
+        // A recorded sound clip (when one has been added) plays after Yaya asks.
+        const ids = soundIds(nq);
+        if (hasClips(ids)) playClips(ids);
       }
     }, 700);
   }
 
+  function nextPhonics(): void {
+    if (!nextLv) return;
+    newQuestion(mode, nextLv, save.fewerDone, save.review);
+  }
+
   function startMode(m: Mode): void {
+    if (m === "blend" && !blendOpen(save.levels)) {
+      const msg = "Blend Train opens at level " + BLEND_NEEDS + " in First Sound and Letter Sounds.";
+      setUnlockNote("🔒 " + msg);
+      say("Blend Train opens soon! Play First Sound and Letter Sounds to open it.");
+      return;
+    }
     activeToken++;
     setMode(m);
     setStreak(0);
     setUnlockNote("");
     setScreen("play");
-    newQuestion(m, save.levels[m], save.fewerDone);
+    newQuestion(m, save.levels[m], save.fewerDone, save.review);
   }
 
   function goScreen(s: Screen): void {
@@ -1954,10 +2545,8 @@ export default function App() {
     setScreen(s);
     setBoom(false);
     setGaragePick(-1);
-    try {
-      const w = window as unknown as { speechSynthesis?: SpeechSynthesis };
-      if (w.speechSynthesis) w.speechSynthesis.cancel();
-    } catch (e) { /* ignore */ }
+    setNextLv(0);
+    stopSpeech();
   }
 
   function startHint(): void {
@@ -2015,13 +2604,21 @@ export default function App() {
         const earned = unlockedFor(stars);
         for (let i = 0; i < earned.length; i++) if (unlocked.indexOf(earned[i]) < 0) unlocked.push(earned[i]);
         const garage = normalizeGarage(save.garage, stars);
-        setSave({ ...save, stars, unlocked, garage, fewerRun, fewerDone, levels: { ...save.levels, [mode]: lv } });
+        const review = isPhon(q.mode) ? reviewDone(save.review, q.itemKey) : save.review;
+        setSave({ ...save, stars, unlocked, garage, fewerRun, fewerDone, review, levels: { ...save.levels, [mode]: lv } });
         let msg = praise + " ⭐ " + what;
-        let speak = praise;
+        let speak = isPhon(q.mode) ? praise + " " + phonAnswer(q).speak : praise;
         if (isFewer && fewerDone && !save.fewerDone) msg += " You know FEWER now!";
         if (up) {
           msg += " Level up! Now level " + lv + ".";
           speak += " Level up!";
+          if (mode === "fsound" || mode === "lsound") {
+            const nl = { ...save.levels, [mode]: lv };
+            if (blendOpen(nl) && !blendOpen(save.levels)) {
+              msg += " 🚂 Blend Train is open!";
+              speak += " The Blend Train is open!";
+            }
+          }
         }
         if (fresh.length > 0) {
           const note = unlockMessage(fresh);
@@ -2037,15 +2634,21 @@ export default function App() {
         setStreak(0);
         if (isFewer && save.fewerRun !== fewerRun) setSave({ ...save, fewerRun });
         setFeedback("You got it! " + what + " The next one is a star chance.");
-        say("You got it! Next one is a star chance.");
+        say("You got it! " + (isPhon(q.mode) ? phonAnswer(q).speak + " " : "") + "Next one is a star chance.");
       }
       const finalLv = lv;
       const fd = fewerDone;
+      if (isPhon(q.mode)) {
+        // Phonics paths are grown-up paced: a Next button instead of moving on by itself.
+        setNextLv(finalLv);
+        return;
+      }
       setTimeout(() => {
         if (token === activeToken) newQuestion(mode, finalLv, fd);
       }, wait);
       return;
     }
+    const firstMiss = !gate.missed;
     gate.missed = true;
     setWrongs((w) => w.concat([n]));
     setMissed(true);
@@ -2076,6 +2679,11 @@ export default function App() {
         speak = "Not that one. " + speechFor(q);
         setReveal(true);
       }
+    } else if (isPhon(q.mode)) {
+      const t = phonMissTip(q);
+      tip = t.text;
+      speak = t.speak;
+      if (firstMiss) setSave({ ...save, review: reviewAdd(save.review, q.itemKey) });
     } else if (q.mode === "quick") {
       tip = "Let's look again and count them.";
       startHint();
@@ -2319,6 +2927,7 @@ export default function App() {
         </div>
       );
     }
+    if (isPhon(q.mode)) return renderPhonField();
     if (q.mode === "letters") {
       const shown = q.letterKind === "upper" ? q.target : q.target.toLowerCase();
       if (q.letterKind === "match") {
@@ -2358,6 +2967,62 @@ export default function App() {
                 <div style={{ fontSize: 24, fontWeight: 900 }}>How many did you see?</div>
               </div>
             )}
+        </div>
+      </div>
+    );
+  }
+
+  function renderPhonField() {
+    const bubble: CSSProperties = { background: "#FFFFFF", border: "5px solid #1E3A5F", borderRadius: 24, padding: "8px 14px", fontSize: tight ? 18 : 24, fontWeight: 900, color: "#0F2A4A", minWidth: 0, textAlign: "center" };
+    const kidFont = 'Andika, ui-rounded, "Nunito", Arial, sans-serif';
+    if (q.mode === "rhyme") {
+      return (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, width: "100%", height: "100%", minHeight: 0 }}>
+          <Yaya mood={yayaMood} size={tight ? 56 : 80} outfit={outfit} />
+          <div aria-label={"Rhymes with " + q.target} style={{ ...bubble, padding: "4px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: tight ? 40 : "clamp(44px, 8vh, 76px)", lineHeight: 1 }}>{PIC[q.target]}</span>
+            <span style={{ fontSize: tight ? 26 : 38 }}>{picLabel(q.target)}</span>
+            <span aria-hidden="true" style={{ fontSize: tight ? 22 : 30 }}>{"🎶"}</span>
+          </div>
+        </div>
+      );
+    }
+    if (q.mode === "blend") {
+      const carW = tight ? 64 : "clamp(70px, 14vw, 120px)";
+      return (
+        <div aria-label="Blend Train" style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 6, width: "100%", height: "100%", minHeight: 0, flexWrap: "nowrap" }}>
+          <div aria-hidden="true" style={{ fontSize: tight ? 54 : "clamp(60px, 13vw, 110px)", lineHeight: 1 }}>{"🚂"}</div>
+          {q.letters.map((c, i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ width: carW, aspectRatio: "1 / 1", background: "#FFFFFF", border: "5px solid #1E3A5F", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: kidFont, fontWeight: 900, fontSize: tight ? 46 : "clamp(52px, 10vw, 92px)", lineHeight: 1, color: "#0F172A", boxSizing: "border-box" }}>{c}</div>
+              <div aria-hidden="true" style={{ fontSize: 18, lineHeight: "18px", letterSpacing: 10, color: "#1F2937" }}>{"●●"}</div>
+            </div>
+          ))}
+          {locked ? (
+            <div style={{ ...bubble, alignSelf: "center", display: "flex", alignItems: "center", gap: 6 }}>
+              <span>{"="}</span>
+              <span style={{ fontSize: tight ? 40 : 60, lineHeight: 1 }}>{PIC[q.target]}</span>
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+    const done = locked;
+    let doneText = "";
+    if (done && q.mode === "fsound") doneText = cap(q.labels[q.answer]) + " starts with " + PHON[q.sound][0] + "!";
+    if (done && q.mode === "lsound") doneText = q.target + " says " + PHON[q.target][0] + "!";
+    return (
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", height: "100%", minHeight: 0 }}>
+        <Yaya mood={yayaMood} size={tight ? 56 : 90} outfit={outfit} />
+        <div style={bubble}>
+          {done ? (
+            <span>
+              {q.mode === "lsound" ? <span style={{ fontFamily: kidFont, fontSize: tight ? 40 : 60, lineHeight: 1, marginRight: 8 }}>{q.target}</span> : <span style={{ fontSize: tight ? 40 : 60, lineHeight: 1, marginRight: 8 }}>{PIC[q.labels[q.answer]]}</span>}
+              <span>{doneText}</span>
+            </span>
+          ) : (
+            <span>{"👂 Listen for the sound!"}</span>
+          )}
         </div>
       </div>
     );
@@ -2482,14 +3147,24 @@ export default function App() {
   const lvNow = save.levels[mode];
   const inRow = streak % 3;
   const letterChoices = q.mode === "letters";
-  const letterPlay = screen === "play" && letterChoices;
+  const phonPlay = screen === "play" && isPhon(q.mode);
+  // Letter Land and the phonics paths fill exactly one screen (no scrolling) so the choices never fall off.
+  const letterPlay = screen === "play" && (letterChoices || phonPlay);
   // Short phones: tighten the header so five letter tiles still sit on screen.
   const shortPlay = letterPlay && vpH <= 760;
   const findChoices = q.mode === "find";
   const roadNumbers = q.mode === "count" || q.mode === "add" || q.mode === "take";
   // Narrow phones: a shorter header so five number buttons sit on the screen.
   const snug = screen === "play" && (roadNumbers || findChoices) && vpW <= 540;
-  const compact = shortPlay || snug;
+  const compact = shortPlay || snug || (phonPlay && vpW <= 540);
+  const tight = phonPlay && vpH <= 520;
+  // Rhyme Time on a short landscape phone: the question line already says it, so skip the Say line to keep the picture visible.
+  const sayLine = phonPlay && !(tight && q.mode === "rhyme") ? sayLineFor(q) : null;
+  const clipIds = phonPlay ? soundIds(q) : [];
+  const roadFrom = prevPrizeCost(save.stars);
+  const roadPct = Math.max(0, Math.min(1, (save.stars - roadFrom) / Math.max(1, prize.cost - roadFrom)));
+  // Three big picture buttons; also capped by height so they fit on a short landscape phone.
+  const picSize = tight ? "min(112px, calc((100% - 28px) / 3), 27vh)" : "min(190px, calc((100% - 32px) / 3), 25vh)";
   // Five letter tiles: three across on a phone, up to five on a wider screen, still a big tap target.
   // Find the Number stays big, but five 150px buttons cannot sit on a phone, so they shrink to three across and wrap.
   // Count, Add, and Take Away do the same at a smaller size. Quick Look keeps 1..max at the old sizes.
@@ -2503,7 +3178,7 @@ export default function App() {
   const choiceGap = letterChoices ? 12 : findChoices ? 10 : 16;
 
   return (
-    <div style={{
+    <div className="miles-root" style={{
       fontFamily: font,
       color: "#1E3A5F",
       background: "linear-gradient(#7EC8E3, #FDE68A 55%, #FDBA74)",
@@ -2529,6 +3204,19 @@ export default function App() {
         @keyframes miles-zoom-r { 0% { transform: translateX(140px) scale(0.8); opacity: 0.3; } 100% { transform: translateX(0) scale(1); opacity: 1; } }
         @keyframes miles-stomp { 0%, 100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-14px) rotate(-7deg); } 50% { transform: translateY(0) rotate(0deg) scaleY(0.93); } 75% { transform: translateY(-14px) rotate(7deg); } }
         @keyframes miles-pop-in { 0% { transform: translate(-50%, -50%) scale(0.3); } 100% { transform: translate(-50%, -50%) scale(1); } }
+        @keyframes miles-bounce { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-16px) scale(1.06); } 55% { transform: translateY(0) scale(0.97); } 75% { transform: translateY(-6px) scale(1.02); } }
+        @keyframes miles-wiggle { 0%, 100% { transform: translateX(0) rotate(0deg); } 20% { transform: translateX(-8px) rotate(-3deg); } 40% { transform: translateX(8px) rotate(3deg); } 60% { transform: translateX(-5px) rotate(-2deg); } 80% { transform: translateX(5px) rotate(2deg); } }
+        @keyframes miles-fade-x { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.05); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+        @keyframes miles-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+        .miles-bounce { animation: miles-bounce 650ms ease-out both; }
+        .miles-wiggle { animation: miles-wiggle 500ms ease-in-out both; }
+        .miles-fade-x { animation: miles-fade-x 1400ms ease-out forwards; }
+        .miles-pulse { animation: miles-pulse 1.1s ease-in-out infinite; }
+        .miles-road-car { transition: left 900ms ease-out; }
+        @media (prefers-reduced-motion: reduce) {
+          .miles-root *, .miles-root *::before, .miles-root *::after { animation: none !important; transition: none !important; }
+          .miles-confetti, .miles-fade-x { display: none !important; }
+        }
       `}</style>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: compact ? 6 : 10, flexShrink: letterPlay ? 0 : undefined }}>
@@ -2557,7 +3245,7 @@ export default function App() {
       </div>
 
       {unlockNote ? (
-        <div style={{ marginTop: 12, padding: "10px 14px", borderRadius: 18, background: "#FFFFFF", border: "3px solid #1E3A5F", fontWeight: 800, fontSize: 18, color: "#0F2A4A" }}>
+        <div style={tight ? { display: "none" } : { marginTop: compact ? 6 : 12, padding: "10px 14px", borderRadius: 18, background: "#FFFFFF", border: "3px solid #1E3A5F", fontWeight: 800, fontSize: 18, color: "#0F2A4A", flexShrink: letterPlay ? 0 : undefined }}>
           {"🎁 " + unlockNote}
         </div>
       ) : null}
@@ -2566,7 +3254,7 @@ export default function App() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0 12px" }}>
             <div style={{ background: "#FFFFFF", border: "3px solid #1E3A5F", borderRadius: 20, padding: "10px 16px", fontSize: 22, fontWeight: 800, color: "#0F2A4A" }}>
-              {"💬 Yaya says: Let's start with Count! Pick a road to play."}
+              {"💬 Yaya says: Pick a road to play! Try the new Sounds roads."}
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 14px" }}>
@@ -2590,36 +3278,55 @@ export default function App() {
               );
             })}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
-            {MODES.map((m) => {
-              const lv = save.levels[m];
-              const pips = upTo(6).map((k) => (k < lv ? "●" : "○")).join(" ");
-              return (
-                <button key={m} onClick={() => startMode(m)} aria-label={MODE_META[m].title} style={{
-                  position: "relative",
-                  textAlign: "left",
-                  background: "#FFFFFF",
-                  border: m === "count" ? "5px solid #0F2A4A" : "4px solid #1E3A5F",
-                  borderRadius: 26,
-                  padding: "16px 16px 14px",
-                  cursor: "pointer",
-                  fontFamily: font,
-                  color: "#0F2A4A",
-                  boxShadow: "0 6px 0 rgba(15,42,74,0.45)",
-                  minHeight: 150,
-                }}>
-                  {m === "count" ? (
-                    <div style={{ position: "absolute", top: -14, right: 14, background: "#FDE68A", border: "3px solid #0F2A4A", borderRadius: 9999, padding: "2px 10px", fontSize: 15, fontWeight: 900 }}>⭐ Start here</div>
-                  ) : null}
-                  <div style={{ fontSize: 44, lineHeight: "50px" }}>{MODE_META[m].emoji}</div>
-                  <div style={{ fontSize: 26, fontWeight: 900, lineHeight: "30px" }}>{MODE_META[m].title}</div>
-                  <div style={{ fontSize: 16, color: "#334155", marginTop: 4, fontWeight: 700 }}>{MODE_META[m].blurb}</div>
-                  <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>{"Level " + lv + " of 6  " + pips}</div>
-                  <div style={{ fontSize: 13, color: "#475569", fontWeight: 700 }}>{levelInfo(m, lv)}</div>
-                </button>
-              );
-            })}
-          </div>
+          {MAP_GROUPS.map((g) => (
+            <div key={g.title} style={{ marginBottom: 6 }}>
+              <div style={{ fontSize: 24, fontWeight: 900, color: "#0F2A4A", margin: "12px 0 8px" }}>
+                {g.emoji + " " + g.title}
+                {g.title === "Sounds" ? <span style={{ marginLeft: 10, fontSize: 15, background: "#FFFFFF", border: "3px solid #0F2A4A", borderRadius: 9999, padding: "1px 10px", verticalAlign: "middle" }}>{"✨ New"}</span> : null}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+                {g.modes.map((m) => {
+                  const lv = save.levels[m];
+                  const pips = upTo(6).map((k) => (k < lv ? "●" : "○")).join(" ");
+                  const shut = m === "blend" && !blendOpen(save.levels);
+                  return (
+                    <button key={m} onClick={() => startMode(m)} aria-label={MODE_META[m].title + (shut ? ", locked" : "")} aria-disabled={shut} data-map-mode={m} style={{
+                      position: "relative",
+                      textAlign: "left",
+                      background: shut ? "rgba(255,255,255,0.7)" : "#FFFFFF",
+                      border: shut ? "4px dashed #475569" : "4px solid #1E3A5F",
+                      borderRadius: 26,
+                      padding: "16px 16px 14px",
+                      cursor: "pointer",
+                      fontFamily: font,
+                      color: "#0F2A4A",
+                      boxShadow: shut ? "none" : "0 6px 0 rgba(15,42,74,0.45)",
+                      minHeight: 150,
+                    }}>
+                      {shut ? (
+                        <div style={{ position: "absolute", top: -14, right: 14, background: "#FFFFFF", border: "3px dashed #0F2A4A", borderRadius: 9999, padding: "2px 10px", fontSize: 15, fontWeight: 900 }}>🔒 Opens soon</div>
+                      ) : null}
+                      <div style={{ fontSize: 44, lineHeight: "50px", opacity: shut ? 0.6 : 1 }}>{MODE_META[m].emoji}</div>
+                      <div style={{ fontSize: 26, fontWeight: 900, lineHeight: "30px" }}>{MODE_META[m].title}</div>
+                      <div style={{ fontSize: 16, color: "#334155", marginTop: 4, fontWeight: 700 }}>{MODE_META[m].blurb}</div>
+                      {shut ? (
+                        <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>
+                          {"Opens at level " + BLEND_NEEDS + " in:"}
+                          <div>{(save.levels.fsound >= BLEND_NEEDS ? "✓ " : "○ ") + "First Sound (level " + save.levels.fsound + ")"}</div>
+                          <div>{(save.levels.lsound >= BLEND_NEEDS ? "✓ " : "○ ") + "Letter Sounds (level " + save.levels.lsound + ")"}</div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>{"Level " + lv + " of 6  " + pips}</div>
+                          <div style={{ fontSize: 13, color: "#475569", fontWeight: 700 }}>{levelInfo(m, lv)}</div>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
           <div aria-label="Next prize" style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 14, background: "#FFFFFF", border: "4px solid #0F2A4A", borderRadius: 24, padding: "10px 14px", boxShadow: "0 6px 0 rgba(15,42,74,0.35)" }}>
             <div style={{ position: "relative", width: 110, display: "flex", justifyContent: "center", flex: "0 0 110px" }}>
               <div style={{ filter: "brightness(0)", opacity: 0.55 }}>
@@ -2635,7 +3342,7 @@ export default function App() {
             <button style={{ ...pillBtn(false), minWidth: 64, minHeight: 64, fontSize: 28, padding: 6 }} aria-label="Say the next prize" onClick={() => say(prizeSpeech)}>🔊</button>
           </div>
           <div style={{ marginTop: 18, fontSize: 14, color: "#334155", lineHeight: "20px", background: "rgba(255,255,255,0.6)", borderRadius: 14, padding: "10px 12px" }}>
-            For the grown-up: start with Count, then explore freely. Each road has levels 1 to 6 and moves up after 3 right in a row. A star comes only from a right answer on the very first tap: the answer buttons stay dimmed until Yaya finishes asking, and after the first tap they lock until the result shows, so spamming never earns stars. After a miss they can still answer, and the help kicks in (items light up and count along, the Add groups zoom together, Quick Look shows them again). In Bigger or Smaller, Yaya says "fewer means the little pile" on every fewer question until they get 3 fewer questions right in a row. Count, Add, Take Away, and Find the Number each show five numbers to choose from (the right one and four others). Letter Land starts with M, P and A and works up to all 26. About half the rounds are little letters (five choices), and the top level matches a big letter to its little letter. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
+            For the grown-up: pick any road. Each road has levels 1 to 6 and moves up after 3 right in a row. A star comes only from a right answer on the very first tap: the answer buttons stay dimmed until Yaya finishes asking, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together: Yaya reads the question and names the pictures, but the device voice can't say single sounds well, so a "Say:" line at the top shows you the sound to say (for example "mmm (hold it)" or "t (quick tap)"). First Sound starts with stretchy sounds (m, s, f, n, l). Rhyme Time uses simple rhymes like cat and hat. Letter Sounds starts with s, a, t, p, i, n in little letters. Blend Train opens at level 3 in First Sound and Letter Sounds: point to each train car and say its sound, then ask "What word?". Sounds he misses come back more often. On the Sounds roads you tap Next when you're ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
             <button
@@ -2827,9 +3534,23 @@ export default function App() {
 
       {screen === "play" ? (
         <div data-mode={q.mode} data-answer={q.answer} data-level={q.level} data-ready={ready && !resolving ? "1" : "0"} data-qid={qNum} data-letter-kind={q.mode === "letters" ? q.letterKind : ""} style={letterPlay ? { flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" } : undefined}>
+          {sayLine ? (
+            <div aria-label="For the grown-up to say" data-say={sayLine.say} style={{ display: "flex", alignItems: "center", gap: 10, marginTop: tight ? 2 : 8, padding: tight ? "2px 10px" : "6px 12px", background: "#FFFBEB", border: "3px dashed #0F2A4A", borderRadius: 16, flexShrink: 0 }}>
+              <span aria-hidden="true" style={{ fontSize: tight ? 20 : 28 }}>🗣️</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: tight ? 18 : 22, fontWeight: 900, color: "#0F2A4A", lineHeight: tight ? "22px" : "28px" }}>
+                  {"Say: "}<span style={{ fontSize: tight ? 22 : 30, fontFamily: q.mode === "lsound" || q.mode === "blend" ? 'Andika, ui-rounded, "Nunito", Arial, sans-serif' : "inherit" }}>{sayLine.say}</span>
+                </div>
+                {!tight ? <div style={{ fontSize: 15, fontWeight: 700, color: "#334155" }}>{"Grown-up: " + sayLine.hint}</div> : null}
+              </div>
+              {hasClips(clipIds) ? (
+                <button style={{ ...pillBtn(false), minHeight: 44, padding: "4px 12px", fontSize: 16 }} onClick={() => playClips(clipIds)} aria-label="Play the sound">🔈 Play the sound</button>
+              ) : null}
+            </div>
+          ) : null}
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: letterPlay || snug ? "4px 0 6px" : "12px 0 10px", flexShrink: letterPlay ? 0 : undefined }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: compact ? 22 : 28, fontWeight: 900, lineHeight: compact ? "26px" : "34px", color: "#0F2A4A" }}>{promptFor(q, gone)}</div>
+              <div style={{ fontSize: tight ? 18 : compact ? 22 : 28, fontWeight: 900, lineHeight: tight ? "22px" : compact ? "26px" : "34px", color: "#0F2A4A" }}>{promptFor(q, gone)}</div>
               {q.mode === "compare" ? (
                 <div style={{ display: "inline-block", marginTop: 6, fontSize: 30, fontWeight: 900, padding: "4px 16px", borderRadius: 16, background: "#FFFFFF", border: "4px solid #0F2A4A" }}>
                   {q.ask === "more" ? "⬆️ MORE" : "⬇️ FEWER"}
@@ -2843,11 +3564,16 @@ export default function App() {
                   <span aria-hidden="true" style={{ fontSize: 14, letterSpacing: -2 }}>●●●●●●●●</span>
                 </div>
               ) : null}
-              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4, color: "#334155" }}>
+              <div style={{ fontSize: tight ? 13 : 16, fontWeight: 800, marginTop: tight ? 0 : 4, color: "#334155" }}>
                 {"In a row: " + upTo(3).map((k) => (k < inRow ? "●" : "○")).join(" ") + "   ·   " + levelInfo(mode, lvNow)}
               </div>
             </div>
-            <button style={{ ...pillBtn(false), minWidth: compact ? 46 : 70, minHeight: compact ? 46 : 70, fontSize: compact ? 22 : 32, padding: compact ? 4 : 8 }} onClick={() => say(speechFor(q))} aria-label="Read it to me">🔊</button>
+            <button
+              className={speechStalled ? "miles-pulse" : undefined}
+              style={{ ...pillBtn(false), minWidth: compact ? 46 : 70, minHeight: compact ? 46 : 70, fontSize: speechStalled ? (compact ? 15 : 18) : compact ? 22 : 32, padding: compact ? 4 : 8, border: speechStalled ? "5px solid #0F2A4A" : "3px solid #1E3A5F" }}
+              onClick={() => { setSpeechStalled(false); say(speechFor(q)); }}
+              aria-label={speechStalled ? "Tap to hear it" : "Read it to me"}
+            >{speechStalled ? "🔊 Tap to hear" : "🔊"}</button>
           </div>
 
           <div style={{ position: "relative", flex: letterPlay ? "1 1 auto" : undefined, minHeight: letterPlay ? 0 : undefined, display: letterPlay ? "flex" : undefined }}>
@@ -2877,7 +3603,7 @@ export default function App() {
                   </div>
                 ) : null}
                 {boomBits.map((bit) => (
-                  <div key={bit.id} style={{
+                  <div key={bit.id} className="miles-confetti" style={{
                     position: "absolute",
                     left: "50%",
                     top: "50%",
@@ -2911,8 +3637,71 @@ export default function App() {
             ) : null}
           </div>
 
+          {phonPlay ? (
+            <div aria-label={"Car on the road to the next prize: " + (prize.cost - save.stars) + " more stars"} style={{ position: "relative", height: tight ? 30 : 40, marginTop: 6, background: "#6B7280", borderRadius: 14, border: "3px solid #1E3A5F", flexShrink: 0, overflow: "hidden" }}>
+              <div aria-hidden="true" style={{ position: "absolute", left: 12, right: 52, top: "50%", borderTop: "3px dashed #F8FAFC" }} />
+              <div aria-hidden="true" key={"car-" + prize.cost} className="miles-road-car" style={{ position: "absolute", top: "50%", left: "calc((100% - 96px) * " + roadPct.toFixed(3) + " + 8px)", transform: "translateY(-50%) scaleX(-1)", fontSize: tight ? 22 : 30, lineHeight: 1 }}>{"🚗"}</div>
+              <div aria-hidden="true" style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", fontSize: tight ? 22 : 30, lineHeight: 1 }}>{"🏠"}</div>
+              <div style={{ position: "absolute", right: 46, top: "50%", transform: "translateY(-50%)", fontSize: tight ? 12 : 14, fontWeight: 900, color: "#FFFFFF", background: "#374151", borderRadius: 8, padding: "1px 6px" }}>{(prize.cost - save.stars) + " ⭐ to go"}</div>
+            </div>
+          ) : null}
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 800, minHeight: letterPlay ? 0 : 24, color: "#334155", marginTop: letterPlay ? 2 : 6, flexShrink: letterPlay ? 0 : undefined }}>{!ready && !locked ? "👂 Listen first…" : ""}</div>
-          {q.mode !== "compare" ? (
+          {phonPlay ? (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: tight ? 10 : 14, margin: "4px 0", flexWrap: "nowrap", flexShrink: 0 }}>
+              {q.choices.map((n) => {
+                const right = picked === n;
+                const wrong = wrongs.indexOf(n) >= 0;
+                const waiting = !ready || (resolving && !locked);
+                const w = q.labels[n];
+                const isLetter = q.mode === "lsound";
+                const showWord = !isLetter && (q.mode !== "blend" || locked);
+                return (
+                  <button key={qNum + "-" + n} onClick={() => choose(n)} aria-label={"Answer " + picLabel(w)} data-choice={n} disabled={waiting || locked} className={right ? "miles-bounce" : wrong ? "miles-wiggle" : undefined} style={{
+                    position: "relative",
+                    width: picSize,
+                    aspectRatio: "1 / 1",
+                    boxSizing: "border-box",
+                    flexShrink: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    padding: 0,
+                    borderRadius: 30,
+                    cursor: "pointer",
+                    fontFamily: font,
+                    border: right ? "7px solid #15803D" : wrong ? "5px dashed #64748B" : "5px solid #1E3A5F",
+                    background: right ? "#BBF7D0" : wrong ? "#E2E8F0" : "#FFFFFF",
+                    color: wrong ? "#64748B" : "#0F172A",
+                    opacity: waiting ? 0.45 : wrong ? 0.7 : 1,
+                    boxShadow: "0 6px 0 " + (right ? "#15803D" : "#64748B"),
+                  }}>
+                    <span style={{ fontSize: isLetter ? (tight ? 56 : "clamp(60px, 13vh, 110px)") : (tight ? 44 : "clamp(48px, 10vh, 92px)"), lineHeight: 1, fontWeight: 900, fontFamily: isLetter ? 'Andika, ui-rounded, "Nunito", Arial, sans-serif' : "inherit" }}>{isLetter ? w : PIC[w]}</span>
+                    {showWord ? <span style={{ fontSize: tight ? 14 : 20, fontWeight: 900, lineHeight: 1.1 }}>{picLabel(w)}</span> : null}
+                    {right ? (
+                      <span aria-hidden="true" style={{ position: "absolute", top: -14, right: -10, width: tight ? 40 : 56, height: tight ? 40 : 56, borderRadius: "50%", background: "#FFFFFF", border: "5px solid #0F172A", display: "flex", alignItems: "center", justifyContent: "center", fontSize: tight ? 26 : 36, fontWeight: 900, color: "#0F172A", boxSizing: "border-box" }}>✓</span>
+                    ) : null}
+                    {wrong ? (
+                      <span aria-hidden="true" style={{ position: "absolute", top: 4, right: 8, fontSize: 26, fontWeight: 900, color: "#0F172A" }}>✗</span>
+                    ) : null}
+                    {wrong ? (
+                      <span aria-hidden="true" className="miles-fade-x" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: tight ? 70 : 110, fontWeight: 900, color: "#0F172A", textShadow: "0 0 6px #FFFFFF, 0 0 12px #FFFFFF", pointerEvents: "none" }}>✗</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+              {tight && nextLv > 0 ? (
+                <button data-next="1" onClick={nextPhonics} aria-label="Next question" style={{ ...pillBtn(true), minHeight: 64, fontSize: 20, padding: "6px 18px", flexShrink: 0 }}>{"Next ➜"}</button>
+              ) : null}
+            </div>
+          ) : null}
+          {phonPlay && nextLv > 0 && !tight ? (
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 4, flexShrink: 0 }}>
+              <button data-next="1" onClick={nextPhonics} aria-label="Next question" style={{ ...pillBtn(true), minHeight: tight ? 48 : 64, fontSize: tight ? 20 : 26, padding: tight ? "6px 26px" : "10px 34px" }}>{"Next ➜"}</button>
+            </div>
+          ) : null}
+          {q.mode !== "compare" && !phonPlay ? (
             <div style={{ display: "flex", justifyContent: "center", alignItems: letterChoices || findChoices || roadNumbers ? "center" : undefined, gap: choiceGap, margin: letterChoices ? "6px 0 4px" : "8px 0 10px", flexWrap: "wrap", flexShrink: letterChoices ? 0 : undefined }}>
               {q.choices.map((n) => {
                 const right = picked === n;
@@ -2954,7 +3743,7 @@ export default function App() {
             </div>
           ) : null}
 
-          <div style={{ textAlign: "center", fontSize: 24, minHeight: letterPlay ? 0 : 36, fontWeight: 900, color: "#0F2A4A", marginTop: q.mode === "compare" ? 14 : 0, flexShrink: letterPlay ? 0 : undefined }}>{feedback}</div>
+          <div style={{ display: tight ? "none" : undefined, textAlign: "center", fontSize: compact && phonPlay ? 18 : 24, minHeight: letterPlay ? 0 : 36, fontWeight: 900, color: "#0F2A4A", marginTop: q.mode === "compare" ? 14 : 0, flexShrink: letterPlay ? 0 : undefined }}>{feedback}</div>
         </div>
       ) : null}
     </div>

@@ -1,3 +1,17 @@
+## 2026-12-06 — Sounds roads (phonics), fewer number roads
+- New "Sounds" group on the map with four paths, levels 1–6 each, up a level after 3 right in a row, stars for a right first tap:
+  - 👂 First Sound: "Which one starts with the sound?" Tap 1 of 3 big emoji pictures. Starts with stretchy sounds (m, s), then f, n, l, then quick sounds, up to 22 sounds. Top levels use closer sounds (m/n, f/v, b/p).
+  - 🎶 Rhyme Time: "What rhymes with cat?" Tap 1 of 3 pictures. 18 simple rhyme families (cat/hat, dog/frog, bug/mug…). Top levels add wrong answers that start with the same sound.
+  - 🔡 Letter Sounds: "Tap the letter that makes the sound." 3 little letters; s a t first, then s a t p i n, up to all 26, with look-alike letters (b/d) and close sounds (f/v) at the top levels. Never shows c and k (or q) together.
+  - 🚂 Blend Train: train cars show a short word's letters (c a t); tap the matching picture. Opens at level 3 in First Sound and Letter Sounds, and the map shows a dashed 🔒 "Opens soon" card with the progress toward it until then.
+- Single sounds are never spoken by the device voice. A "Say:" line at the top of each Sounds round shows the grown-up what to say and how (for example "mmm (hold it)", "t (quick tap)"). Yaya still reads the questions and names the pictures. Every round has an empty slot for a recorded sound clip (`SOUND_CLIPS`), so recordings can be added later without a rebuild of the game logic.
+- Sounds rounds are grown-up paced: a Next button after each answer instead of moving on by itself.
+- Feedback does not rely on color: a right answer gets a big ✓ badge, a bounce, and a car that rolls along a road toward the 🏠 garage (next prize). A wrong answer gets a gentle wiggle and a big ✗ that fades, then the card stays marked with a dashed border and a small ✗ so he can try another. All motion is turned off when the device asks for reduced motion.
+- Missed sounds and words come back more often (a short review list kept with the saved progress).
+- Removed from the map: Count, Find the Number, Quick Look, and Bigger or Smaller. Their saved levels are kept, every star, outfit, Rex item, and car is kept, and the star total does not change.
+- Read-aloud now uses the same iPhone/iPad-safe speech as Capy's Learning Adventure: the first tap says "Vroom!" to unlock speech, it never speaks right after cancel(), it keeps a reference to the current line, it never forces a voice, and the 🔊 button pulses with a "Tap to hear" label if a line didn't start.
+- Save codes are now version 2 (they also hold the four new path levels). Old VROOM- codes still load; the new paths just start at level 1. Saved progress on the device loads as before (same storage key and format, with two optional new fields).
+
 ## 2026-11-30
 - Removed personal names for public sharing.
 - Title on the home screen and in the tab is now "Vroom Count".
