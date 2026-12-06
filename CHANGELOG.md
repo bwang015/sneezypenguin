@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06 (later)
+
+- Vroom Count: the four Sounds roads now have 20 small levels each, step down after 3 misses, and stay silent for the grown-up to read the "Say:" line out loud (see miles-count/CHANGELOG.md).
+- AGENTS.md: Vroom Count notes updated (save-code version 3, 20-level Sounds roads, silent Sounds roads, no more `SOUND_CLIPS`).
+
 ## 2026-12-06
 
 - Removed Number Dash (`/number-dash/`) and its home-page card, at the owner's request. Its preschool letters and numbers now live in Vroom Count.

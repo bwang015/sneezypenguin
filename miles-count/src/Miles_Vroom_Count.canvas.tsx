@@ -49,6 +49,7 @@ type Save = {
   fewerRun: number;
   fewerDone: boolean;
   review: string[];
+  blendOpen: boolean;
 };
 type Item = { id: string; slot: Slot; name: string; cost: number };
 type CarBody = "race" | "sedan" | "truck" | "bus" | "van" | "monster" | "dump" | "tow" | "mixer" | "tractor" | "pickup" | "dozer" | "jeep" | "limo";
@@ -58,7 +59,8 @@ type Reward = { id: string; kind: RewardKind; name: string; cost: number };
 type BoomBit = { id: number; dx: number; dy: number; delay: number; color: string; shape: "star" | "circle" | "sq" };
 
 const SAVE_KEY = "miles-vroom-count-v1";
-const SAVE_VERSION = 3;
+// 4 = Dec 2026: the four Sounds paths have 20 levels (older saves kept 1-6 there and are converted on load).
+const SAVE_VERSION = 4;
 const KINDS: Kind[] = ["car", "ball", "penguin", "truck", "rocket"];
 // Every path that has a saved level, in save-code order. Do not reorder: save codes depend on it.
 // Count, Bigger or Smaller, Find the Number and Quick Look are retired from the map (Dec 2026) but keep their saved levels.
@@ -218,7 +220,7 @@ const MODE_META: { [K in Mode]: { title: string; emoji: string; blurb: string } 
   fsound: { title: "First Sound", emoji: "👂", blurb: "Which picture starts with the sound?" },
   rhyme: { title: "Rhyme Time", emoji: "🎶", blurb: "Cat, hat! Find the word that rhymes." },
   lsound: { title: "Letter Sounds", emoji: "🔡", blurb: "Which letter makes the sound?" },
-  blend: { title: "Blend Train", emoji: "🚂", blurb: "Say the sounds on the train. What word?" },
+  blend: { title: "Blend Train", emoji: "🚂", blurb: "Hear the sounds. Which picture is it?" },
 };
 
 function rand(min: number, max: number): number {
@@ -262,17 +264,14 @@ function clampLevel(n: number): number {
 }
 
 function levelInfo(mode: Mode, lv: number): string {
-  const L = clampLevel(lv);
+  const L = clampLevelFor(mode, lv);
+  if (isPhon(mode)) return phonLevelInfo(mode as PhonMode, L);
   if (mode === "count") return ["up to 5", "up to 10", "up to 10, spread out", "up to 15", "up to 20, rows of 10", "up to 20, rows of 10"][L - 1];
   if (mode === "add") return ["totals up to 5", "totals up to 5", "totals up to 10", "totals up to 10", "totals up to 20", "totals up to 20"][L - 1];
   if (mode === "take") return ["start with 5", "start with 5", "start with 10", "start with 10", "start with 20", "start with 20"][L - 1];
   if (mode === "compare") return ["up to 5, easy", "up to 6", "up to 10", "up to 10, close", "up to 15, more or fewer", "up to 20, more or fewer"][L - 1];
   if (mode === "find") return ["1 to 5", "1 to 10", "6 to 12", "8 to 15", "10 to 20", "10 to 20, look-alikes"][L - 1];
   if (mode === "letters") return ["M, P, A, big or little", "7 letters, big or little", "13 letters, big or little", "all 26, big or little", "all 26, big or little", "big to little match"][L - 1];
-  if (mode === "fsound") return ["m and s", "m, s, f", "m, s, f, n, l", "10 sounds", "16 sounds, closer", "22 sounds, closest"][L - 1];
-  if (mode === "rhyme") return ["4 rhymes", "6 rhymes", "8 rhymes", "12 rhymes", "18 rhymes, closer", "18 rhymes, closest"][L - 1];
-  if (mode === "lsound") return ["s, a, t", "s a t p i n", "12 letters", "19 letters, closer", "24 letters, look-alikes", "all 26, look-alikes"][L - 1];
-  if (mode === "blend") return ["5 words", "10 words", "15 words", "22 words", "22 words, closer", "22 words, closest"][L - 1];
   return ["1 to 3, dice dots", "1 to 4, dice dots", "1 to 5, dice dots", "2 to 5, mixed up", "2 to 5, a bit faster", "3 to 5, fastest"][L - 1];
 }
 
@@ -554,9 +553,8 @@ function makeLetters(lv: number): Q {
 }
 
 // ---------- Phonics paths: First Sound, Rhyme Time, Letter Sounds, Blend Train ----------
-// Pictures are big emoji (no image files). Whole words and questions are read aloud by Yaya.
-// Single sounds are NOT spoken by the device voice (it says "tee" for t): a "Say:" line shows them
-// for the grown-up instead. Recorded clips can be dropped into SOUND_CLIPS later (see below).
+// Pictures are big emoji (no image files). The Sounds roads are played together with a grown-up and make NO sound
+// of their own (no speech): a "Say:" line shows the grown-up what to say, and the child taps a picture or letter.
 type PhonMode = "fsound" | "rhyme" | "lsound" | "blend";
 const PHON_MODES: PhonMode[] = ["fsound", "rhyme", "lsound", "blend"];
 function isPhon(m: Mode): boolean {
@@ -574,60 +572,31 @@ const PHON: { [id: string]: [string, string] } = {
   y: ["y", "quick, like yes"], z: ["zzz", "hold it"],
 };
 
-// Optional recorded sound clips, keyed by the same sound id ("m", "s", "k", ...).
-// Empty for now. To add a recording, put a data: URL or a file path here, for example
-//   m: "/miles-count/sounds/m.m4a"
-// and the round shows a "Play the sound" button and plays it after Yaya asks.
-const SOUND_CLIPS: { [id: string]: string } = {};
-
-let clipAudio: HTMLAudioElement | null = null;
-function playClip(id: string): boolean {
-  const url = SOUND_CLIPS[id];
-  if (!url) return false;
-  try {
-    const A = (window as unknown as { Audio?: typeof Audio }).Audio;
-    if (!A) return false;
-    clipAudio = new A(url);
-    const p = clipAudio.play() as unknown as Promise<void> | undefined;
-    if (p && typeof p.catch === "function") p.catch(() => { /* blocked until a tap; the button still works */ });
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-function playClips(ids: string[]): void {
-  ids.forEach((id, i) => setTimeout(() => playClip(id), i * 800));
-}
-function hasClips(ids: string[]): boolean {
-  return ids.length > 0 && ids.every((id) => !!SOUND_CLIPS[id]);
-}
-
-// Picture words. Names stay generic (no people's names).
+// Picture words. Names stay generic (no people's names). No picture word has a digraph (sh, ch, th, ph, wh, gh, ng, ck)
+// or a consonant blend (st, fr, sn, nt, lk, pl, ...): doubled letters like ll or pp are one sound and are fine.
 const PIC: { [w: string]: string } = {
-  moon: "🌙", monkey: "🐒", mouse: "🐭", milk: "🥛",
-  sun: "☀️", sock: "🧦", snake: "🐍", seal: "🦭", spoon: "🥄", sled: "🛷", shell: "🐚", chair: "🪑",
-  fish: "🐟", fox: "🦊", fire: "🔥", foot: "🦶", frog: "🐸",
-  nose: "👃", nest: "🪺", net: "🥅",
-  lion: "🦁", leaf: "🍁", lemon: "🍋", lollipop: "🍭", leg: "🦵", log: "🪵", lock: "🔒",
-  apple: "🍎", ant: "🐜",
-  tiger: "🐯", turtle: "🐢", tooth: "🦷", tent: "⛺", ten: "🔟", tree: "🌳",
-  pig: "🐷", pizza: "🍕", penguin: "🐧", pear: "🍐", pan: "🍳", pen: "🖊️",
-  bus: "🚌", bee: "🐝", banana: "🍌", bear: "🐻", bed: "🛏️", bat: "🦇", box: "📦", bug: "🐛", boat: "⛵", bell: "🔔",
-  dog: "🐶", duck: "🦆", door: "🚪", dinosaur: "🦕", dish: "🍽️",
-  cat: "🐱", car: "🚗", cake: "🎂", cow: "🐮", key: "🔑", kite: "🪁", kangaroo: "🦘", coat: "🧥", cup: "🥤", clock: "🕐",
-  king: "🤴",
-  goat: "🐐", gorilla: "🦍", ghost: "👻",
-  hat: "🎩", horse: "🐴", house: "🏠", hen: "🐔", hammer: "🔨",
-  rabbit: "🐰", rocket: "🚀", rainbow: "🌈", robot: "🤖", ring: "💍", rat: "🐀", rock: "🪨",
-  watermelon: "🍉", whale: "🐳", worm: "🪱", web: "🕸️", wolf: "🐺",
-  juice: "🧃", jeans: "👖", jar: "🫙",
-  van: "🚐", violin: "🎻", volcano: "🌋",
-  yoyo: "🪀", yarn: "🧶",
-  zebra: "🦓",
-  octopus: "🐙", otter: "🦦",
-  egg: "🥚", elephant: "🐘", elf: "🧝",
-  umbrella: "☂️",
-  map: "🗺️", mug: "☕",
+  moon: "🌙", mouse: "🐭", mug: "☕", map: "🗺️",
+  sun: "☀️", seal: "🦭", soap: "🧼", sofa: "🛋️",
+  fire: "🔥", foot: "🦶", fairy: "🧚",
+  nose: "👃", net: "🥅", nut: "🥜",
+  lion: "🦁", leaf: "🍁", lemon: "🍋", leg: "🦵", log: "🪵", ladder: "🪜", lake: "🏞️",
+  alien: "👽", avocado: "🥑",
+  tiger: "🐯", ten: "🔟", taco: "🌮", tap: "🚰", tie: "👔",
+  pig: "🐷", pizza: "🍕", pear: "🍐", pan: "🍳", pen: "🖊️", pie: "🥧",
+  bus: "🚌", bee: "🐝", banana: "🍌", bear: "🐻", bed: "🛏️", bat: "🦇", bug: "🐛", boat: "⛵", bone: "🦴", ball: "⚽",
+  dog: "🐶", door: "🚪", dinosaur: "🦕", doll: "🪆", donut: "🍩",
+  cat: "🐱", car: "🚗", cake: "🎂", cow: "🐮", key: "🔑", kite: "🪁", coat: "🧥", cup: "🥤", can: "🥫", cone: "🍦", camel: "🐪", cap: "🧢",
+  goat: "🐐", gorilla: "🦍", guitar: "🎸",
+  hat: "🎩", house: "🏠", hammer: "🔨", hen: "🐔", hippo: "🦛",
+  rabbit: "🐰", robot: "🤖", rat: "🐀", rose: "🌹", radio: "📻",
+  web: "🕸️", water: "💧", wave: "🌊", wall: "🧱",
+  otter: "🦦",
+  egg: "🥚", eye: "👁️",
+  up: "⬆️", ice: "🧊",
+  juice: "🧃", jar: "🫙", jet: "✈️",
+  van: "🚐", violin: "🎻", vase: "🏺",
+  yoyo: "🪀", yam: "🍠",
+  zap: "⚡", zero: "0️⃣",
 };
 const PIC_LABEL: { [w: string]: string } = { yoyo: "yo-yo" };
 function picLabel(w: string): string {
@@ -638,87 +607,136 @@ function cap(w: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// First Sound: words that start with each sound.
-const FIRST_WORDS: { [id: string]: string[] } = {
-  m: ["moon", "monkey", "mouse", "milk"],
-  s: ["sun", "sock", "snake", "seal"],
-  f: ["fish", "fox", "fire", "foot"],
-  n: ["nose", "nest", "net"],
-  l: ["lion", "leaf", "lemon", "lollipop", "leg"],
-  a: ["apple", "ant"],
-  t: ["tiger", "turtle", "tooth", "tent"],
-  p: ["pig", "pizza", "penguin", "pear"],
-  b: ["bus", "bee", "banana", "bear", "bed"],
-  d: ["dog", "duck", "door", "dinosaur"],
-  k: ["cat", "car", "cake", "cow", "key", "kite", "kangaroo"],
-  g: ["goat", "gorilla", "ghost"],
-  h: ["hat", "horse", "house", "hammer"],
-  r: ["rabbit", "rocket", "rainbow", "robot", "ring"],
-  w: ["watermelon", "whale", "worm", "web", "wolf"],
-  o: ["octopus", "otter"],
-  e: ["egg", "elephant", "elf"],
-  u: ["umbrella"],
-  j: ["juice", "jeans", "jar"],
-  v: ["van", "violin", "volcano"],
-  y: ["yoyo", "yarn"],
-  z: ["zebra"],
-};
-// Stretchy sounds first (m, s, f, n, l), then quick sounds, then the rest.
-const FS_LEVEL_SOUNDS: string[][] = [
-  ["m", "s"],
-  ["m", "s", "f"],
-  ["m", "s", "f", "n", "l"],
-  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d"],
-  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d", "k", "h", "r", "w", "o", "g"],
-  ["m", "s", "f", "n", "l", "a", "t", "p", "b", "d", "k", "h", "r", "w", "o", "g", "e", "u", "j", "v", "y", "z"],
+// Pictures that are easy to mistake for each other: never shown together in one question.
+const CLASH: string[][] = [
+  ["cup", "mug", "juice", "water"], ["cat", "tiger", "lion"], ["rat", "mouse"], ["ten", "zero"], ["tap", "water", "wave"], ["cap", "hat"], ["jar", "vase"],
+  ["bee", "bug"], ["pie", "pizza", "cake"],
 ];
-// Sounds that are easy to mix up; used for the closer wrong answers at the top levels.
+function clash(a: string, b: string): boolean {
+  return a === b || CLASH.some((g) => g.indexOf(a) >= 0 && g.indexOf(b) >= 0);
+}
+function clashAny(w: string, list: string[]): boolean {
+  return list.some((x) => clash(w, x));
+}
+// Pick a word from the list that does not clash with anything in "avoid".
+function pickClear(list: string[], avoid: string[]): string {
+  const ok = list.filter((w) => !clashAny(w, avoid));
+  return ok.length ? ok[rand(0, ok.length - 1)] : "";
+}
+
+// Levels: 20 small steps on each Sounds road. Everything here is listening and sound recognition, never reading.
+const PHON_MAX_LEVEL = 20;
+function groupsUpTo(groups: string[][], count: number): string[] {
+  let out: string[] = [];
+  for (let i = 0; i < Math.min(count, groups.length); i++) out = out.concat(groups[i]);
+  return out;
+}
+function levelRange(): number[] {
+  const out: number[] = [];
+  for (let i = 1; i <= PHON_MAX_LEVEL; i++) out.push(i);
+  return out;
+}
+
+// First Sound: words that start with each sound (a sound can be a letter's sound; c and k both say "k").
+const FIRST_WORDS: { [id: string]: string[] } = {
+  m: ["moon", "mouse", "mug", "map"],
+  s: ["sun", "seal", "soap", "sofa"],
+  f: ["fire", "foot", "fairy"],
+  n: ["nose", "net", "nut"],
+  l: ["lion", "leaf", "lemon", "leg", "log", "ladder"],
+  a: ["alien", "avocado"],
+  t: ["tiger", "ten", "taco", "tap"],
+  p: ["pig", "pizza", "pear", "pan", "pen", "pie"],
+  b: ["bus", "bee", "banana", "bear", "bed", "bat", "bug", "boat", "bone", "ball"],
+  d: ["dog", "door", "dinosaur", "doll", "donut"],
+  k: ["cat", "car", "cake", "cow", "key", "kite", "coat", "cup", "can", "cone", "camel"],
+  g: ["goat", "gorilla", "guitar"],
+  h: ["hat", "house", "hammer", "hen", "hippo"],
+  r: ["rabbit", "robot", "rat", "rose", "radio"],
+  w: ["web", "water", "wave", "wall"],
+  o: ["otter"],
+  e: ["egg"],
+  u: ["up"],
+  j: ["juice", "jar", "jet"],
+  v: ["van", "violin", "vase"],
+  y: ["yoyo", "yam"],
+  z: ["zap", "zero"],
+};
+// Stretchy sounds first (m, s, f, n, l), then quick sounds one at a time. All 22 sounds are in by level 15.
+// (There is no clear first-sound picture for i, q or x, so those three are only on the Letter Sounds road.)
+const FS_GROUPS: string[][] = [
+  ["m", "s"], ["f"], ["n"], ["l"], ["a"], ["t"], ["p"], ["b"], ["d"], ["k", "h"], ["r", "w"], ["g", "o"], ["e", "u"], ["j", "v"], ["y", "z"],
+];
+const FS_LEVEL_SOUNDS: string[][] = levelRange().map((lv) => groupsUpTo(FS_GROUPS, lv));
+// Sounds that are easy to mix up; used for the closer wrong answers at the higher levels.
 const CLOSE_SOUND: { [id: string]: string } = {
   m: "n", n: "m", f: "v", v: "f", s: "z", z: "s", b: "pd", p: "b", d: "tb", t: "d", k: "g", g: "kj",
   l: "r", r: "lw", w: "r", a: "eo", e: "ai", i: "e", o: "au", u: "o", j: "g", h: "", y: "", c: "g", q: "", x: "",
 };
-// First sound of every picture word (for building wrong answers).
-const WORD_SOUND: { [w: string]: string } = { spoon: "s", sled: "s", shell: "sh", chair: "ch", frog: "f", log: "l", lock: "l", ten: "t", tree: "t",
-  pan: "p", pen: "p", bat: "b", box: "b", bug: "b", boat: "b", bell: "b", dish: "d", coat: "k", cup: "k", clock: "k", king: "k",
-  hen: "h", rat: "r", rock: "r", map: "m", mug: "m" };
+// First sound of every picture word (for building wrong answers). Words not in a First Sound list are listed here.
+const WORD_SOUND: { [w: string]: string } = { lake: "l", cap: "k", wall: "w", eye: "i", tie: "t", ice: "i" };
 Object.keys(FIRST_WORDS).forEach((id) => FIRST_WORDS[id].forEach((w) => { WORD_SOUND[w] = id; }));
 function soundOf(w: string): string {
   return WORD_SOUND[w] || w.charAt(0);
 }
 
-// Rhyme Time: simple rhyme families.
+// Rhyme Time: simple rhyme families, easiest first. One new family per level, all 18 by level 18.
+// No family relies on a blend or digraph (frog, snake, spoon, clock, shell, dish, ring... are not used).
 const RHYMES: string[][] = [
-  ["cat", "hat", "bat", "rat"], ["dog", "frog", "log"], ["bug", "mug"], ["bee", "tree", "key"],
-  ["car", "jar"], ["fox", "box"], ["hen", "pen", "ten"], ["goat", "boat", "coat"],
-  ["cake", "snake"], ["moon", "spoon"], ["bear", "pear", "chair"], ["sock", "rock", "clock", "lock"],
-  ["house", "mouse"], ["ring", "king"], ["fish", "dish"], ["bell", "shell"], ["van", "pan"], ["bed", "sled"],
+  ["cat", "hat", "bat", "rat"], ["dog", "log"], ["hen", "pen", "ten"], ["bug", "mug"], ["map", "cap", "tap"], ["van", "pan", "can"],
+  ["leg", "egg"], ["car", "jar"], ["bee", "key"], ["goat", "boat", "coat"], ["house", "mouse"], ["bear", "pear"],
+  ["cake", "lake"], ["nose", "rose"], ["bone", "cone"], ["pie", "tie", "eye"], ["cup", "up"], ["ball", "wall"],
 ];
-const RHYME_LEVEL_FAMILIES = [4, 6, 8, 12, 18, 18];
+function rhymeFamCount(lv: number): number {
+  return Math.min(RHYMES.length, Math.max(1, lv));
+}
 function rhymeFamily(w: string): number {
   for (let i = 0; i < RHYMES.length; i++) if (RHYMES[i].indexOf(w) >= 0) return i;
   return -1;
 }
+function rhymeTargets(lv: number): string[] {
+  let out: string[] = [];
+  RHYMES.slice(0, rhymeFamCount(lv)).forEach((f) => { out = out.concat(f); });
+  return out;
+}
 
-// Letter Sounds: s a t p i n first, then the rest. Lowercase, like Letter Land's little letters.
-const LS_LEVEL_LETTERS = ["sat", "satpin", "satpinmdgock", "satpinmdgockeurhbfl", "satpinmdgockeurhbfljvwyz", "satpinmdgockeurhbfljvwyzqx"];
+// Letter Sounds: lowercase letters, like Letter Land's little letters. Stretchy sounds first, b and d far apart.
+// 26 letters, 1 or 2 new ones a level, all in by level 14.
+const LS_GROUPS: string[][] = [
+  ["m", "s"], ["f", "n"], ["l", "a"], ["t", "p"], ["b"], ["d"], ["k", "c"], ["h", "r"], ["w", "g"], ["o", "e"], ["u", "i"], ["j", "v"], ["y", "z"], ["q", "x"],
+];
+const LS_LEVEL_LETTERS: string[] = levelRange().map((lv) => groupsUpTo(LS_GROUPS, lv).join(""));
+const LS_FILL_ORDER = "msfnlatpbdkchrwgoeuijvyzqx";
 function sameSound(a: string, b: string): boolean {
   const hard = "ckq";
   return a === b || (hard.indexOf(a) >= 0 && hard.indexOf(b) >= 0);
 }
 
-// Blend Train: short words to sound out.
-const BLEND_LEVEL_WORDS: string[][] = [
-  ["cat", "sun", "pig", "dog", "bus"],
-  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen"],
-  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen", "bat", "rat", "box", "bug", "ten"],
-  ["cat", "sun", "pig", "dog", "bus", "hat", "map", "bed", "fox", "hen", "bat", "rat", "box", "bug", "ten", "van", "pan", "log", "web", "leg", "net", "cup"],
+// Blend Train: the grown-up says the separate sounds, the child taps the picture. Listening only: no letters, no text on the cars.
+// Two-sound words first (up, bee, egg...), then three-sound words (sun, dog, cat...). No four-sound or blend words.
+const BLEND_ADD: string[][] = [
+  ["up", "bee"], ["egg"], ["key"], ["cow", "ice"], ["pie", "tie"],
+  ["sun", "dog"], ["cat"], ["pig"], ["bus", "hat"], ["map"], ["bed"], ["hen", "bat"], ["rat"], ["bug", "ten"], ["van"], ["pan", "log"], ["web"],
+  ["leg", "net"], ["cup", "mug"], ["pen"],
 ];
+const BLEND_LEVEL_WORDS: string[][] = levelRange().map((lv) => groupsUpTo(BLEND_ADD, lv));
 function blendPool(lv: number): string[] {
-  return BLEND_LEVEL_WORDS[Math.min(3, clampLevel(lv) - 1)];
+  return BLEND_LEVEL_WORDS[clampLevelFor("blend", lv) - 1];
 }
-const BLEND_NEEDS = 3; // Blend Train opens at level 3 in both First Sound and Letter Sounds.
-function blendOpen(levels: Levels): boolean {
+// The sounds the grown-up says, one per train car. Three-sound words use each letter's sound.
+const BLEND_SPECIAL: { [w: string]: string[] } = {
+  up: ["ŭ", "p"], bee: ["b", "ē"], egg: ["ĕ", "g"], key: ["k", "ē"], cow: ["k", "ow"], ice: ["ī", "sss"], pie: ["p", "ī"], tie: ["t", "ī"],
+};
+function blendSounds(w: string): string[] {
+  return BLEND_SPECIAL[w] || w.split("").map((c) => PHON[c][0]);
+}
+const BLEND_NEEDS = 10; // Blend Train opens at level 10 in both First Sound and Letter Sounds.
+function blendReached(levels: Levels): boolean {
   return levels.fsound >= BLEND_NEEDS && levels.lsound >= BLEND_NEEDS;
+}
+// Once open it stays open, even if a step-down later takes a level back under 10.
+function blendOpen(s: { levels: Levels; blendOpen: boolean }): boolean {
+  return s.blendOpen || blendReached(s.levels);
 }
 
 // Missed items come back more often: the save keeps a short review list ("fs:m", "rh:cat", "ls:s", "bl:cat").
@@ -765,30 +783,42 @@ function phonBase(mode: PhonMode, lv: number): Q {
 
 function makeFirstSound(lv: number, review?: string[]): Q {
   const q = phonBase("fsound", lv);
-  const sounds = FS_LEVEL_SOUNDS[lv - 1];
-  const id = pickTarget("fsound", sounds, review);
-  const answerWord = FIRST_WORDS[id][rand(0, FIRST_WORDS[id].length - 1)];
-  const close = (CLOSE_SOUND[id] || "").split("").filter((c) => !!FIRST_WORDS[c]);
+  const pool = FS_LEVEL_SOUNDS[lv - 1];
+  const id = pickTarget("fsound", pool, review);
+  const answerWord = pickClear(FIRST_WORDS[id], []);
+  const closeAll = (CLOSE_SOUND[id] || "").split("");
+  const close = closeAll.filter((c) => !!FIRST_WORDS[c] && pool.indexOf(c) >= 0);
   const others: string[] = [];
   const used: string[] = [id];
-  // Levels 1-4: wrong answers start with a clearly different sound. Level 5: one close sound. Level 6: up to two.
-  const wantClose = lv >= 6 ? 2 : lv >= 5 ? 1 : 0;
+  const taken = (): string[] => others.concat([answerWord]);
+  // Levels 1-10: wrong answers start with a clearly different sound. Levels 11-17: one sound-alike (m/n, f/v). Levels 18-20: two.
+  const wantClose = lv >= 18 ? 2 : lv >= 11 ? 1 : 0;
   const closeMix = shuffle(close);
   for (let i = 0; i < closeMix.length && others.length < wantClose; i++) {
     const c = closeMix[i];
-    if (used.indexOf(c) >= 0) continue;
+    const w = pickClear(FIRST_WORDS[c], taken());
+    if (!w) continue;
     used.push(c);
-    others.push(FIRST_WORDS[c][rand(0, FIRST_WORDS[c].length - 1)]);
+    others.push(w);
   }
-  // Early levels draw wrong answers from the stretchy and quick sounds he is meeting first.
-  const far = Object.keys(FIRST_WORDS).filter((c) => used.indexOf(c) < 0 && close.indexOf(c) < 0 && (lv >= 4 || "msflntpbdkhr".indexOf(c) >= 0));
-  let guard = 0;
-  while (others.length < 2 && guard < 60) {
-    guard++;
-    const c = far[rand(0, far.length - 1)];
-    if (!c || used.indexOf(c) >= 0) continue;
-    used.push(c);
-    others.push(FIRST_WORDS[c][rand(0, FIRST_WORDS[c].length - 1)]);
+  // Wrong answers come from sounds he already knows at this level; the first levels borrow the next easy sounds.
+  const cand = pool.filter((c) => c !== id);
+  for (let i = 0; i < FS_GROUPS.length && cand.length < 6; i++) {
+    FS_GROUPS[i].forEach((c) => { if (c !== id && cand.indexOf(c) < 0 && cand.length < 6) cand.push(c); });
+  }
+  const far = shuffle(cand.filter((c) => used.indexOf(c) < 0 && closeAll.indexOf(c) < 0));
+  for (let i = 0; i < far.length && others.length < 2; i++) {
+    const w = pickClear(FIRST_WORDS[far[i]], taken());
+    if (!w) continue;
+    used.push(far[i]);
+    others.push(w);
+  }
+  const rest = shuffle(Object.keys(FIRST_WORDS).filter((c) => used.indexOf(c) < 0 && closeAll.indexOf(c) < 0));
+  for (let i = 0; i < rest.length && others.length < 2; i++) {
+    const w = pickClear(FIRST_WORDS[rest[i]], taken());
+    if (!w) continue;
+    used.push(rest[i]);
+    others.push(w);
   }
   q.labels = shuffle([answerWord].concat(others));
   q.answer = q.labels.indexOf(answerWord);
@@ -800,32 +830,30 @@ function makeFirstSound(lv: number, review?: string[]): Q {
 
 function makeRhyme(lv: number, review?: string[]): Q {
   const q = phonBase("rhyme", lv);
-  const fams = RHYMES.slice(0, RHYME_LEVEL_FAMILIES[lv - 1]);
-  const heads = fams.map((f) => f[0]).concat(fams.map((f) => f[1]));
-  const target = pickTarget("rhyme", heads, review);
-  const fam = RHYMES[rhymeFamily(target)];
-  const answer = pickFrom(fam, [target]);
+  const target = pickTarget("rhyme", rhymeTargets(lv), review);
+  const fi = rhymeFamily(target);
+  const answer = pickClear(RHYMES[fi].filter((w) => w !== target), [target]);
   const pool: string[] = [];
-  RHYMES.forEach((f, i) => { if (i !== rhymeFamily(target)) f.forEach((w) => pool.push(w)); });
+  RHYMES.forEach((f, i) => { if (i !== fi) f.forEach((w) => pool.push(w)); });
   const others: string[] = [];
-  const avoidFam = (w: string) => others.some((o) => rhymeFamily(o) === rhymeFamily(w));
-  if (lv >= 5) {
-    // Closer: a wrong answer that starts like the word Yaya says (cat... car).
-    const same = pool.filter((w) => soundOf(w) === soundOf(target));
+  const taken = (): string[] => others.concat([target, answer]);
+  const okWord = (w: string): boolean => others.indexOf(w) < 0 && !clashAny(w, taken()) && !others.some((o) => rhymeFamily(o) === rhymeFamily(w));
+  // Levels 9-14: one wrong answer that starts like the word asked about (cat... cap). Levels 15-20: and one that starts like the right answer.
+  if (lv >= 9) {
+    const same = pool.filter((w) => soundOf(w) === soundOf(target) && okWord(w));
     if (same.length) others.push(same[rand(0, same.length - 1)]);
   }
-  if (lv >= 6) {
-    // And one that starts like the right answer (hat... horse), so he has to listen to the ending.
-    const same = pool.filter((w) => soundOf(w) === soundOf(answer) && others.indexOf(w) < 0 && !avoidFam(w));
+  if (lv >= 15) {
+    const same = pool.filter((w) => soundOf(w) === soundOf(answer) && okWord(w));
     if (same.length) others.push(same[rand(0, same.length - 1)]);
   }
   let guard = 0;
-  while (others.length < 2 && guard < 80) {
+  while (others.length < 2 && guard < 200) {
     guard++;
     const w = pool[rand(0, pool.length - 1)];
-    if (others.indexOf(w) >= 0 || avoidFam(w)) continue;
+    if (!okWord(w)) continue;
     // Early levels: keep the wrong answers sounding different at the start too.
-    if (lv <= 4 && (soundOf(w) === soundOf(target) || soundOf(w) === soundOf(answer))) continue;
+    if (lv < 9 && (soundOf(w) === soundOf(target) || soundOf(w) === soundOf(answer))) continue;
     others.push(w);
   }
   q.labels = shuffle([answer].concat(others));
@@ -841,24 +869,27 @@ function makeLetterSound(lv: number, review?: string[]): Q {
   const t = pickTarget("lsound", pool, review);
   const set: string[] = [t];
   const ok = (x: string) => !!x && set.every((y) => !sameSound(x, y));
-  if (lv >= 5) {
-    // Look-alike letters (b and d, m and n).
+  const lookAlike = (): void => {
     const la = shuffle((LOOK_LOW[t] || "").split("")).filter((x) => pool.indexOf(x) >= 0);
-    for (let i = 0; i < la.length && set.length < 2; i++) if (ok(la[i])) set.push(la[i]);
-  }
-  if (lv >= 4) {
-    // A letter with a sound that is easy to mix up (f and v, t and d).
+    for (let i = 0; i < la.length; i++) if (ok(la[i])) { set.push(la[i]); return; }
+  };
+  const soundAlike = (): void => {
     const cl = shuffle((CLOSE_SOUND[t] || "").split("")).filter((x) => pool.indexOf(x) >= 0);
-    for (let i = 0; i < cl.length && set.length < 3; i++) if (ok(cl[i])) set.push(cl[i]);
-  }
+    for (let i = 0; i < cl.length; i++) if (ok(cl[i])) { set.push(cl[i]); return; }
+  };
+  // Levels 9-12: one sound-alike (f/v, t/d). Levels 13-15: one look-alike (b/d, m/n). Levels 16-20: one of each.
+  if (lv >= 16) { lookAlike(); soundAlike(); }
+  else if (lv >= 13) lookAlike();
+  else if (lv >= 9) soundAlike();
   let guard = 0;
   while (set.length < 3 && guard < 200) {
     guard++;
     const x = pool[rand(0, pool.length - 1)];
     if (ok(x)) set.push(x);
   }
-  for (let i = 0; set.length < 3 && i < 26; i++) {
-    const x = "satpinmdgockeurhbfljvwyzqx"[i];
+  // The first levels only know two or three letters: borrow the next easy ones as wrong answers.
+  for (let i = 0; set.length < 3 && i < LS_FILL_ORDER.length; i++) {
+    const x = LS_FILL_ORDER[i];
     if (ok(x)) set.push(x);
   }
   q.labels = shuffle(set);
@@ -874,88 +905,108 @@ function makeBlend(lv: number, review?: string[]): Q {
   const pool = blendPool(lv);
   const word = pickTarget("blend", pool, review);
   const first = word.charAt(0);
-  const rime = word.slice(1);
+  const fam = rhymeFamily(word);
   const all = Object.keys(PIC).filter((w) => w !== word);
   const others: string[] = [];
-  if (lv >= 5) {
-    const same = all.filter((w) => sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word));
-    const w = pickFrom(same, others);
-    if (w) others.push(w);
+  const taken = (): string[] => others.concat([word]);
+  const okWord = (w: string): boolean => others.indexOf(w) < 0 && !clashAny(w, taken());
+  // Levels 11-20: one wrong picture that starts like the word. Levels 16-20: and one that rhymes with it.
+  if (lv >= 11) {
+    const same = all.filter((w) => okWord(w) && (sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word)));
+    if (same.length) others.push(same[rand(0, same.length - 1)]);
   }
-  if (lv >= 6) {
-    const rhyme = all.filter((w) => w.length === word.length && w.slice(1) === rime);
-    const w = pickFrom(rhyme, others);
-    if (w) others.push(w);
+  if (lv >= 16 && fam >= 0) {
+    const rhyme = all.filter((w) => okWord(w) && rhymeFamily(w) === fam);
+    if (rhyme.length) others.push(rhyme[rand(0, rhyme.length - 1)]);
   }
-  const easy = lv <= 2 ? pool.filter((w) => w !== word) : all;
   let guard = 0;
-  while (others.length < 2 && guard < 120) {
+  while (others.length < 2 && guard < 300) {
     guard++;
-    const w = easy[rand(0, easy.length - 1)];
-    if (others.indexOf(w) >= 0) continue;
-    // Early levels: wrong pictures start and end with different sounds.
-    if (lv <= 4 && (sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word) || w.charAt(w.length - 1) === word.charAt(word.length - 1))) continue;
+    const w = all[rand(0, all.length - 1)];
+    if (!okWord(w)) continue;
+    // Early levels: wrong pictures start and end with different sounds, and never rhyme with the word.
+    if (lv < 11 && (sameSound(w.charAt(0), first) || soundOf(w) === soundOf(word) || w.charAt(w.length - 1) === word.charAt(word.length - 1) || (fam >= 0 && rhymeFamily(w) === fam))) continue;
     others.push(w);
   }
   q.labels = shuffle([word].concat(others));
   q.answer = q.labels.indexOf(word);
   q.target = word;
-  q.letters = word.split("");
+  q.letters = blendSounds(word); // one sound per train car (not shown as text on the cars)
   q.itemKey = "bl:" + word;
   return q;
-}
-
-function soundIds(q: Q): string[] {
-  if (q.mode === "blend") return q.letters.map((c) => (c === "c" ? "k" : c));
-  if (q.mode === "fsound" || q.mode === "lsound") return [q.sound];
-  return [];
 }
 
 // The grown-up's line: what to say out loud, with how to say it.
 function sayLineFor(q: Q): { say: string; hint: string } {
   if (q.mode === "fsound") return { say: "Which one starts with " + PHON[q.sound][0] + "?", hint: PHON[q.sound][0] + " (" + PHON[q.sound][1] + ")" };
   if (q.mode === "lsound") return { say: PHON[q.sound][0], hint: PHON[q.sound][1] + ". Then: \"Which letter says it?\"" };
-  if (q.mode === "blend") {
-    const parts = q.letters.map((c) => PHON[c][0]);
-    return { say: parts.join(" · "), hint: "point to each car as you say it, then: \"What word?\"" };
-  }
-  return { say: "What rhymes with " + q.target + "?", hint: "Yaya asks this one. Say the words slowly if it helps." };
+  if (q.mode === "blend") return { say: q.letters.join(" · "), hint: "one sound per car, no \"uh\" after it. Point to each car as you say it, then: \"What word?\"" };
+  return { say: "What rhymes with " + q.target + "?", hint: "Say it slowly. Name the pictures out loud if it helps." };
 }
 
 function phonPrompt(q: Q): string {
   if (q.mode === "fsound") return "Which one starts with the sound?";
   if (q.mode === "rhyme") return "What rhymes with " + q.target + "?";
   if (q.mode === "lsound") return "Tap the letter that makes the sound!";
-  return "Say the sounds. Which picture is it?";
+  return "Listen to the sounds. Which picture is it?";
 }
 
-// Spoken by Yaya. Only whole words, never a single sound.
-function phonSpeech(q: Q): string {
-  const names = q.labels.map(cap);
-  const list = names[0] + ". " + names[1] + ". Or " + names[2].toLowerCase() + "?";
-  if (q.mode === "fsound") return "Listen to the sound. Which one starts with it? " + list;
-  if (q.mode === "rhyme") return "What rhymes with " + q.target + "? " + list;
-  if (q.mode === "lsound") return "Listen to the sound. Tap the letter that makes it!";
-  return "Choo choo! Listen to the sounds. Which picture is it?";
-}
-
-function phonAnswer(q: Q): { text: string; speak: string } {
+function phonAnswer(q: Q): { text: string } {
   const w = q.labels[q.answer];
-  if (q.mode === "fsound") return { text: cap(w) + " starts with " + PHON[q.sound][0] + "!", speak: cap(w) + "!" };
-  if (q.mode === "rhyme") return { text: cap(q.target) + " and " + picLabel(w) + " rhyme!", speak: cap(q.target) + ", " + picLabel(w) + ". They rhyme!" };
-  if (q.mode === "lsound") return { text: q.target + " says " + PHON[q.target][0] + "!", speak: "That's the one!" };
-  return { text: q.letters.join(" · ") + " makes " + w + "!", speak: cap(w) + "! You blended it!" };
+  if (q.mode === "fsound") return { text: cap(w) + " starts with " + PHON[q.sound][0] + "!" };
+  if (q.mode === "rhyme") return { text: cap(q.target) + " and " + picLabel(w) + " rhyme!" };
+  if (q.mode === "lsound") return { text: q.target + " says " + PHON[q.target][0] + "!" };
+  return { text: q.letters.join(" · ") + " makes " + picLabel(w) + "!" };
 }
 
-function phonMissTip(q: Q): { text: string; speak: string } {
-  if (q.mode === "fsound") return { text: "Not that one. Say the sound again, then try another picture.", speak: "Not that one. Try again!" };
-  if (q.mode === "rhyme") return { text: "Not quite. Listen for the end of the word.", speak: "Not quite. What rhymes with " + q.target + "?" };
-  if (q.mode === "lsound") return { text: "Not that one. Say the sound again, then try another letter.", speak: "Not that one. Try again!" };
-  return { text: "Not that one. Say the sounds again, slowly, then try another.", speak: "Not that one. Let's say the sounds again!" };
+function phonMissTip(q: Q): { text: string } {
+  if (q.mode === "fsound") return { text: "Not that one. Say the sound again, then try another picture." };
+  if (q.mode === "rhyme") return { text: "Not quite. Listen for the end of the word." };
+  if (q.mode === "lsound") return { text: "Not that one. Say the sound again, then try another letter." };
+  return { text: "Not that one. Say the sounds again, slowly, then try another." };
+}
+
+// Level moves. Up: every 3 right first taps in a row. Down (Sounds roads only): 3 missed questions in a row drops one level, never below 1.
+const STEP_DOWN_MISSES = 3;
+function maxLevelFor(mode: Mode): number {
+  return isPhon(mode) ? PHON_MAX_LEVEL : 6;
+}
+function clampLevelFor(mode: Mode, n: number): number {
+  const top = maxLevelFor(mode);
+  if (!isFinite(n) || n < 1) return 1;
+  if (n > top) return top;
+  return Math.floor(n);
+}
+// "streak" is the number of right first taps in a row, counting the one just earned.
+function levelAfterStar(mode: Mode, lv: number, streak: number): number {
+  return streak % 3 === 0 && lv < maxLevelFor(mode) ? lv + 1 : lv;
+}
+// "missRun" is the number of missed questions in a row, counting the one just missed.
+function levelAfterMiss(mode: Mode, lv: number, missRun: number): { lv: number; missRun: number; down: boolean } {
+  if (isPhon(mode) && missRun >= STEP_DOWN_MISSES) return { lv: Math.max(1, lv - 1), missRun: 0, down: lv > 1 };
+  return { lv, missRun, down: false };
+}
+// Saves made before the 20-level Sounds roads kept levels 1-6 on those roads: old level N becomes 3N - 2 (1, 4, 7, 10, 13, 16).
+function phonLevelFromOld(n: number): number {
+  return Math.max(1, Math.min(PHON_MAX_LEVEL, 3 * Math.max(1, Math.min(6, Math.floor(n))) - 2));
+}
+// The old Blend Train gate (level 3 in both roads), kept so a road that was already open stays open.
+function oldBlendOpen(fs: number, ls: number): boolean {
+  return fs >= 3 && ls >= 3;
+}
+
+function phonLevelInfo(mode: PhonMode, L: number): string {
+  if (mode === "fsound") return FS_LEVEL_SOUNDS[L - 1].length + " sounds" + (L >= 18 ? ", closest" : L >= 11 ? ", closer" : "");
+  if (mode === "rhyme") {
+    const n = rhymeFamCount(L);
+    return n + " rhyme " + (n === 1 ? "family" : "families") + (L >= 15 ? ", closest" : L >= 9 ? ", closer" : "");
+  }
+  if (mode === "lsound") return LS_LEVEL_LETTERS[L - 1].length + " letters" + (L >= 16 ? ", look-alikes" : L >= 9 ? ", closer" : "");
+  return blendPool(L).length + " pictures, " + (L >= 6 ? "3 sounds" : "2 sounds") + (L >= 11 ? ", closer" : "");
 }
 
 function makeQ(mode: Mode, level: number, opts?: QOpts): Q {
-  const lv = clampLevel(level);
+  const lv = clampLevelFor(mode, level);
   const review = opts ? opts.review : undefined;
   if (mode === "fsound") return makeFirstSound(lv, review);
   if (mode === "rhyme") return makeRhyme(lv, review);
@@ -993,7 +1044,7 @@ function promptFor(q: Q, takeGone: boolean): string {
 
 function speechFor(q: Q): string {
   const k = q.kind;
-  if (isPhon(q.mode)) return phonSpeech(q);
+  if (isPhon(q.mode)) return ""; // the Sounds roads never speak
   if (q.mode === "count") return "How many " + noun(k, 2) + "? Count them!";
   if (q.mode === "add") {
     return "Here " + (q.a === 1 ? "is " : "are ") + q.a + " " + noun(k, q.a) + ". And here " + (q.b === 1 ? "is " : "are ") + q.b + " more. How many " + noun(k, 2) + " in all?";
@@ -1023,7 +1074,7 @@ function emptyGarage(): string[] {
 function defaultSave(): Save {
   return {
     v: SAVE_VERSION, stars: 0, levels: defaultLevels(), head: "none", face: "none", back: "none", hold: "none", unlocked: ["none"],
-    buddy: "yaya", rex: { ...NO_OUTFIT }, garage: emptyGarage(), fewerRun: 0, fewerDone: false, review: [],
+    buddy: "yaya", rex: { ...NO_OUTFIT }, garage: emptyGarage(), fewerRun: 0, fewerDone: false, review: [], blendOpen: false,
   };
 }
 
@@ -1092,22 +1143,30 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
     const v = JSON.parse(raw) as {
       v?: unknown; stars?: unknown; level?: unknown; levels?: unknown;
       head?: unknown; face?: unknown; back?: unknown; hold?: unknown; unlocked?: unknown;
-      buddy?: unknown; rex?: unknown; garage?: unknown; fewerRun?: unknown; fewerDone?: unknown; review?: unknown;
+      buddy?: unknown; rex?: unknown; garage?: unknown; fewerRun?: unknown; fewerDone?: unknown; review?: unknown; blendOpen?: unknown;
     };
     if (!v || typeof v !== "object") return { save: base, migrated: false };
     if (typeof v.stars === "number" && isFinite(v.stars) && v.stars >= 0) base.stars = Math.floor(v.stars);
     if (v.levels && typeof v.levels === "object") {
       const lv = v.levels as { [k: string]: unknown };
+      // Before version 4 the Sounds roads had levels 1-6: convert old level N to about 3N - 2 so nobody starts over.
+      const legacy = v.v !== SAVE_VERSION;
       for (let i = 0; i < MODES.length; i++) {
         const n = lv[MODES[i]];
-        if (typeof n === "number" && isFinite(n)) base.levels[MODES[i]] = clampLevel(n);
+        if (typeof n === "number" && isFinite(n)) {
+          base.levels[MODES[i]] = legacy && isPhon(MODES[i]) ? phonLevelFromOld(n) : clampLevelFor(MODES[i], n);
+        }
+      }
+      if (legacy) {
+        const of = lv.fsound, ol = lv.lsound;
+        if (typeof of === "number" && typeof ol === "number" && oldBlendOpen(clampLevel(of), clampLevel(ol))) base.blendOpen = true;
       }
     } else if (typeof v.level === "number" && isFinite(v.level)) {
       // Old one-screen game: one level for everything (counted to 5, 7, then 10).
       const old = clampLevel(v.level);
       base.levels.count = old <= 2 ? 1 : old <= 4 ? 2 : 3;
       migrated = true;
-    } else if (v.v !== 2 && v.v !== SAVE_VERSION) {
+    } else if (v.v !== 2 && v.v !== 3 && v.v !== SAVE_VERSION) {
       migrated = true;
     }
     // Unlocks always follow the star count (stars never go down), so nothing earned can be lost.
@@ -1138,6 +1197,8 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
     if (Array.isArray(v.review)) {
       base.review = v.review.filter((k): k is string => typeof k === "string" && REVIEW_RE.test(k)).slice(-REVIEW_MAX);
     }
+    // Blend Train, once open, stays open (a step-down can take a level back under 10).
+    base.blendOpen = base.blendOpen || v.blendOpen === true || blendReached(base.levels);
   } catch (e) {
     return { save: defaultSave(), migrated: false };
   }
@@ -1172,12 +1233,16 @@ function writeSave(data: Save): void {
   } catch (e) { /* storage unavailable */ }
 }
 
-// ---------- Save code: packed bits -> base32 (no I, L, O, U) with a version and a CRC-16 check: 80 bits = VROOM-XXXX-XXXX-XXXX-XXXX (longer only if he rearranged his garage) ----------
+// ---------- Save code: packed bits -> base32 (no I, L, O, U) with a version and a CRC-16 check: about 100 bits = VROOM plus 5 groups of 4 (longer only if he rearranged his garage) ----------
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-// Code versions: 1 = the first 7 paths. 2 = Dec 2026, the same layout with 4 more path levels (the phonics paths).
-// Version 1 codes still load (the phonics paths start at level 1).
-const CODE_VERSION = 2;
-const CODE_MODE_COUNT: { [v: number]: number } = { 1: 7, 2: 11 };
+// Code versions: 1 = the first 7 paths. 2 = the same layout plus 4 more path levels (the Sounds paths, levels 1-6, 3 bits each).
+// 3 = Dec 2026: the 4 Sounds paths have 20 levels, so each takes 5 bits, and one extra bit remembers that Blend Train is open.
+// Versions 1 and 2 still load: the Sounds levels are converted (old level N becomes 3N - 2) and a Blend Train that was open stays open.
+const CODE_VERSION = 3;
+const CODE_MODE_COUNT: { [v: number]: number } = { 1: 7, 2: 11, 3: 11 };
+function levelBits(mode: Mode): number {
+  return isPhon(mode) ? 5 : 3;
+}
 const CODE_PREFIX = "VROOM";
 
 function slotIds(list: Item[], slot: Slot): string[] {
@@ -1212,10 +1277,11 @@ function encodeSave(s: Save): string {
   pushBits(bits, CODE_VERSION, 8);
   const stars = Math.min(8191, s.stars);
   pushBits(bits, stars, 13);
-  for (let i = 0; i < MODES.length; i++) pushBits(bits, clampLevel(s.levels[MODES[i]]) - 1, 3);
+  for (let i = 0; i < MODES.length; i++) pushBits(bits, clampLevelFor(MODES[i], s.levels[MODES[i]]) - 1, levelBits(MODES[i]));
   pushBits(bits, s.buddy === "rex" ? 1 : 0, 1);
   pushBits(bits, Math.max(0, Math.min(3, s.fewerRun)), 2);
   pushBits(bits, s.fewerDone ? 1 : 0, 1);
+  pushBits(bits, blendOpen(s) ? 1 : 0, 1);
   const garage = normalizeGarage(s.garage, stars);
   const custom = garage.join(",") !== defaultGarage(stars).join(",");
   pushBits(bits, custom ? 1 : 0, 1);
@@ -1266,14 +1332,21 @@ function decodeCode(text: string): { save: Save | null; error: string } {
   if (!modeCount) return bad;
   const stars = read(13);
   const levels = defaultLevels();
+  let oldFs = 1;
+  let oldLs = 1;
   for (let i = 0; i < modeCount; i++) {
-    const lv = read(3) + 1;
-    if (lv > 6) return bad;
-    levels[MODES[i]] = lv;
+    const m = MODES[i];
+    const wide = version >= 3 && isPhon(m);
+    const lv = read(wide ? 5 : 3) + 1;
+    if (lv > (wide ? PHON_MAX_LEVEL : 6)) return bad;
+    if (m === "fsound") oldFs = lv;
+    if (m === "lsound") oldLs = lv;
+    levels[m] = isPhon(m) && version < 3 ? phonLevelFromOld(lv) : lv;
   }
   const buddy: Buddy = read(1) ? "rex" : "yaya";
   const fewerRun = read(2);
   const fewerDone = read(1) === 1;
+  const blendFlag = version >= 3 ? read(1) === 1 : oldBlendOpen(oldFs, oldLs);
   const custom = read(1) === 1;
   const yaya: Outfit = { ...NO_OUTFIT };
   const rex: Outfit = { ...NO_OUTFIT };
@@ -1302,7 +1375,7 @@ function decodeCode(text: string): { save: Save | null; error: string } {
   if (rest < 0 || rest >= 5) return bad;
   for (let i = pos; i < bits.length; i++) if (bits[i] !== 0) return bad;
   if (crc !== crc16(payload)) return bad;
-  const obj = { v: SAVE_VERSION, stars, levels, head: yaya.head, face: yaya.face, back: yaya.back, hold: yaya.hold, buddy, rex, garage, fewerRun, fewerDone };
+  const obj = { v: SAVE_VERSION, stars, levels, head: yaya.head, face: yaya.face, back: yaya.back, hold: yaya.hold, buddy, rex, garage, fewerRun, fewerDone, blendOpen: blendFlag };
   return { save: parseSave(JSON.stringify(obj)).save, error: "" };
 }
 
@@ -1322,6 +1395,19 @@ function codeSummary(s: Save): string {
    - lines that start by themselves report if the voice never started, so the 🔊 button can pulse with a label */
 type SpeechHooks = { onstart?: () => void; onend?: () => void; onerror?: () => void; auto?: boolean };
 
+/* The four Sounds roads show a grown-up "Say:" line and never speak (the grown-up says the sounds). This is on while one is
+   open, and also stops the very first "Vroom!" unlock when the first tap of the visit is a Sounds card. */
+let quietSpeech = false;
+function onSoundsCard(ev: Event): boolean {
+  try {
+    const t = ev.target as Element | null;
+    const card = t && typeof t.closest === "function" ? t.closest("[data-map-mode]") : null;
+    const m = card ? card.getAttribute("data-map-mode") : null;
+    return !!m && isPhon(m as Mode);
+  } catch (e) {
+    return false;
+  }
+}
 let currentUtterance: SpeechSynthesisUtterance | null = null;
 let currentIsUnlock = false;
 let speechSeq = 0;
@@ -1342,6 +1428,7 @@ function getSynth(): SpeechSynthesis | null {
 
 /* Returns false when this device has no speech at all. */
 function speakText(text: string, rate: number, hooks: SpeechHooks, unlock?: boolean): boolean {
+  if (quietSpeech) return false;
   const synth = getSynth();
   if (!synth) return false;
   speechSeq += 1;
@@ -1447,7 +1534,8 @@ function sayThen(text: string, done: (() => void) | null, minMs?: number): void 
    tap/key event (iOS counts touchend and click, not touchstart) and stop once a voice has actually started. */
 function installSpeechUnlock(): () => void {
   const events = ["pointerup", "touchend", "click", "keydown"];
-  const handler = (): void => {
+  const handler = (ev: Event): void => {
+    if (quietSpeech || onSoundsCard(ev)) return;
     if (speechStarted || unlockTries >= 3 || !getSynth()) return;
     const now = Date.now();
     if (now - unlockAt < 1500) return;
@@ -2406,6 +2494,7 @@ export default function App() {
   const [nextLv, setNextLv] = useState<number>(0);
   const [speechStalled, setSpeechStalled] = useState<boolean>(false);
   const [streak, setStreak] = useState<number>(0);
+  const [missRun, setMissRun] = useState<number>(0);
   const [missed, setMissed] = useState<boolean>(false);
   const [wrongs, setWrongs] = useState<number[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -2508,13 +2597,20 @@ export default function App() {
     setPeekId(0);
     setNextLv(0);
     setSpeechStalled(false);
+    if (isPhon(m)) {
+      // The Sounds roads never speak. A short pause keeps a stray tap from the last question from counting.
+      setTimeout(() => {
+        if (gate.id === gid) {
+          gate.busy = false;
+          setReady(true);
+        }
+      }, 450);
+      return;
+    }
     sayThen(speechFor(nq), () => {
       if (gate.id === gid) {
         gate.busy = false;
         setReady(true);
-        // A recorded sound clip (when one has been added) plays after Yaya asks.
-        const ids = soundIds(nq);
-        if (hasClips(ids)) playClips(ids);
       }
     }, 700);
   }
@@ -2525,21 +2621,23 @@ export default function App() {
   }
 
   function startMode(m: Mode): void {
-    if (m === "blend" && !blendOpen(save.levels)) {
+    if (m === "blend" && !blendOpen(save)) {
       const msg = "Blend Train opens at level " + BLEND_NEEDS + " in First Sound and Letter Sounds.";
       setUnlockNote("🔒 " + msg);
-      say("Blend Train opens soon! Play First Sound and Letter Sounds to open it.");
       return;
     }
+    quietSpeech = isPhon(m);
     activeToken++;
     setMode(m);
     setStreak(0);
+    setMissRun(0);
     setUnlockNote("");
     setScreen("play");
     newQuestion(m, save.levels[m], save.fewerDone, save.review);
   }
 
   function goScreen(s: Screen): void {
+    quietSpeech = false;
     activeToken++;
     gate.busy = true;
     setScreen(s);
@@ -2596,7 +2694,8 @@ export default function App() {
       if (star) {
         const s = streak + 1;
         setStreak(s);
-        const up = s % 3 === 0 && lv < 6;
+        setMissRun(0);
+        const up = levelAfterStar(mode, lv, s) > lv;
         if (up) lv = lv + 1;
         const stars = save.stars + 1;
         const fresh = rewardsBetween(save.stars, stars);
@@ -2605,16 +2704,16 @@ export default function App() {
         for (let i = 0; i < earned.length; i++) if (unlocked.indexOf(earned[i]) < 0) unlocked.push(earned[i]);
         const garage = normalizeGarage(save.garage, stars);
         const review = isPhon(q.mode) ? reviewDone(save.review, q.itemKey) : save.review;
-        setSave({ ...save, stars, unlocked, garage, fewerRun, fewerDone, review, levels: { ...save.levels, [mode]: lv } });
+        setSave({ ...save, stars, unlocked, garage, fewerRun, fewerDone, review, levels: { ...save.levels, [mode]: lv }, blendOpen: save.blendOpen || blendReached({ ...save.levels, [mode]: lv }) });
         let msg = praise + " ⭐ " + what;
-        let speak = isPhon(q.mode) ? praise + " " + phonAnswer(q).speak : praise;
+        let speak = praise;
         if (isFewer && fewerDone && !save.fewerDone) msg += " You know FEWER now!";
         if (up) {
           msg += " Level up! Now level " + lv + ".";
           speak += " Level up!";
           if (mode === "fsound" || mode === "lsound") {
             const nl = { ...save.levels, [mode]: lv };
-            if (blendOpen(nl) && !blendOpen(save.levels)) {
+            if (blendReached(nl) && !blendOpen(save)) {
               msg += " 🚂 Blend Train is open!";
               speak += " The Blend Train is open!";
             }
@@ -2629,12 +2728,12 @@ export default function App() {
           wait = 2200;
         }
         setFeedback(msg);
-        say(speak);
+        if (!isPhon(q.mode)) say(speak);
       } else {
         setStreak(0);
         if (isFewer && save.fewerRun !== fewerRun) setSave({ ...save, fewerRun });
         setFeedback("You got it! " + what + " The next one is a star chance.");
-        say("You got it! " + (isPhon(q.mode) ? phonAnswer(q).speak + " " : "") + "Next one is a star chance.");
+        if (!isPhon(q.mode)) say("You got it! Next one is a star chance.");
       }
       const finalLv = lv;
       const fd = fewerDone;
@@ -2682,8 +2781,18 @@ export default function App() {
     } else if (isPhon(q.mode)) {
       const t = phonMissTip(q);
       tip = t.text;
-      speak = t.speak;
-      if (firstMiss) setSave({ ...save, review: reviewAdd(save.review, q.itemKey) });
+      if (firstMiss) {
+        // 3 missed questions in a row drop the road one level (never below 1); a right first tap starts the count over.
+        const r = levelAfterMiss(mode, save.levels[mode], missRun + 1);
+        setMissRun(r.missRun);
+        const review = reviewAdd(save.review, q.itemKey);
+        if (r.down) {
+          tip += " Let's practice at level " + r.lv + " for a bit.";
+          setSave({ ...save, review, levels: { ...save.levels, [mode]: r.lv } });
+        } else {
+          setSave({ ...save, review });
+        }
+      }
     } else if (q.mode === "quick") {
       tip = "Let's look again and count them.";
       startHint();
@@ -2691,7 +2800,7 @@ export default function App() {
       startHint();
     }
     setFeedback(tip);
-    say(speak || tip);
+    if (!isPhon(q.mode)) say(speak || tip);
     setTimeout(() => {
       if (gate.id === gid && !gate.done) {
         gate.busy = false;
@@ -2981,7 +3090,6 @@ export default function App() {
           <Yaya mood={yayaMood} size={tight ? 56 : 80} outfit={outfit} />
           <div aria-label={"Rhymes with " + q.target} style={{ ...bubble, padding: "4px 14px", display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: tight ? 40 : "clamp(44px, 8vh, 76px)", lineHeight: 1 }}>{PIC[q.target]}</span>
-            <span style={{ fontSize: tight ? 26 : 38 }}>{picLabel(q.target)}</span>
             <span aria-hidden="true" style={{ fontSize: tight ? 22 : 30 }}>{"🎶"}</span>
           </div>
         </div>
@@ -2990,12 +3098,13 @@ export default function App() {
     if (q.mode === "blend") {
       const carW = tight ? 64 : "clamp(70px, 14vw, 120px)";
       return (
-        <div aria-label="Blend Train" style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 6, width: "100%", height: "100%", minHeight: 0, flexWrap: "nowrap" }}>
+        <div aria-label={"Blend Train, " + q.letters.length + " sounds"} style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 6, width: "100%", height: "100%", minHeight: 0, flexWrap: "nowrap" }}>
           <div aria-hidden="true" style={{ fontSize: tight ? 54 : "clamp(60px, 13vw, 110px)", lineHeight: 1 }}>{"🚂"}</div>
-          {q.letters.map((c, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <div style={{ width: carW, aspectRatio: "1 / 1", background: "#FFFFFF", border: "5px solid #1E3A5F", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: kidFont, fontWeight: 900, fontSize: tight ? 46 : "clamp(52px, 10vw, 92px)", lineHeight: 1, color: "#0F172A", boxSizing: "border-box" }}>{c}</div>
-              <div aria-hidden="true" style={{ fontSize: 18, lineHeight: "18px", letterSpacing: 10, color: "#1F2937" }}>{"●●"}</div>
+          {q.letters.map((_c, i) => (
+            <div key={i} data-car={i + 1} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ width: carW, aspectRatio: "1 / 1", background: "#FFFFFF", border: "5px solid #1E3A5F", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+                <div aria-hidden="true" style={{ width: "34%", aspectRatio: "1 / 1", borderRadius: "50%", background: "#1E3A5F" }} />
+              </div>
             </div>
           ))}
           {locked ? (
@@ -3160,7 +3269,6 @@ export default function App() {
   const tight = phonPlay && vpH <= 520;
   // Rhyme Time on a short landscape phone: the question line already says it, so skip the Say line to keep the picture visible.
   const sayLine = phonPlay && !(tight && q.mode === "rhyme") ? sayLineFor(q) : null;
-  const clipIds = phonPlay ? soundIds(q) : [];
   const roadFrom = prevPrizeCost(save.stars);
   const roadPct = Math.max(0, Math.min(1, (save.stars - roadFrom) / Math.max(1, prize.cost - roadFrom)));
   // Three big picture buttons; also capped by height so they fit on a short landscape phone.
@@ -3228,7 +3336,7 @@ export default function App() {
               {"⭐ " + save.stars}
               {screen === "play" ? (
                 <span style={{ fontSize: 16, fontWeight: 700, color: "#334155", marginLeft: 10 }}>
-                  {MODE_META[mode].title + " · Level " + lvNow + " of 6"}
+                  {MODE_META[mode].title + " · Level " + lvNow + " of " + maxLevelFor(mode)}
                 </span>
               ) : null}
               {screen === "play" ? (
@@ -3287,8 +3395,9 @@ export default function App() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
                 {g.modes.map((m) => {
                   const lv = save.levels[m];
-                  const pips = upTo(6).map((k) => (k < lv ? "●" : "○")).join(" ");
-                  const shut = m === "blend" && !blendOpen(save.levels);
+                  const top = maxLevelFor(m);
+                  const pips = isPhon(m) ? "" : upTo(6).map((k) => (k < lv ? "●" : "○")).join(" ");
+                  const shut = m === "blend" && !blendOpen(save);
                   return (
                     <button key={m} onClick={() => startMode(m)} aria-label={MODE_META[m].title + (shut ? ", locked" : "")} aria-disabled={shut} data-map-mode={m} style={{
                       position: "relative",
@@ -3317,7 +3426,8 @@ export default function App() {
                         </div>
                       ) : (
                         <div>
-                          <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>{"Level " + lv + " of 6  " + pips}</div>
+                          <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>{"Level " + lv + " of " + top + "  " + pips}</div>
+                          {isPhon(m) ? <div aria-hidden="true" style={{ height: 10, borderRadius: 6, background: "#E2E8F0", border: "2px solid #1E3A5F", marginTop: 4, overflow: "hidden" }}><div style={{ width: Math.round((lv / top) * 100) + "%", height: "100%", background: "#1E3A5F" }} /></div> : null}
                           <div style={{ fontSize: 13, color: "#475569", fontWeight: 700 }}>{levelInfo(m, lv)}</div>
                         </div>
                       )}
@@ -3342,7 +3452,7 @@ export default function App() {
             <button style={{ ...pillBtn(false), minWidth: 64, minHeight: 64, fontSize: 28, padding: 6 }} aria-label="Say the next prize" onClick={() => say(prizeSpeech)}>🔊</button>
           </div>
           <div style={{ marginTop: 18, fontSize: 14, color: "#334155", lineHeight: "20px", background: "rgba(255,255,255,0.6)", borderRadius: 14, padding: "10px 12px" }}>
-            For the grown-up: pick any road. Each road has levels 1 to 6 and moves up after 3 right in a row. A star comes only from a right answer on the very first tap: the answer buttons stay dimmed until Yaya finishes asking, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together: Yaya reads the question and names the pictures, but the device voice can't say single sounds well, so a "Say:" line at the top shows you the sound to say (for example "mmm (hold it)" or "t (quick tap)"). First Sound starts with stretchy sounds (m, s, f, n, l). Rhyme Time uses simple rhymes like cat and hat. Letter Sounds starts with s, a, t, p, i, n in little letters. Blend Train opens at level 3 in First Sound and Letter Sounds: point to each train car and say its sound, then ask "What word?". Sounds he misses come back more often. On the Sounds roads you tap Next when you're ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
+            For the grown-up: pick any road. Add, Take Away and Letter Land have levels 1 to 6; the four Sounds roads have 20 small levels each. Every road moves up after 3 right in a row, and the Sounds roads move down one level after 3 missed questions in a row (never below level 1). A star comes only from a right answer on the very first tap: the answer buttons stay dimmed for a moment at the start, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together and make no sound of their own: a "Say:" line at the top shows you what to say (for example "mmm (hold it)" or "t (quick tap)"), and the child taps the picture or letter. First Sound starts with the stretchy sounds (m, s, f, n, l) and adds one or two sounds a level. Rhyme Time adds one simple rhyme family a level, like cat and hat. Letter Sounds starts with m and s in little letters and has all 26 by level 14. Blend Train is listening only: say the sounds one at a time (two sounds, then three), point to each car, ask "What word?", and the child taps the picture. It opens at level 10 in both First Sound and Letter Sounds. Sounds he misses come back more often. On the Sounds roads you tap Next when you are ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
             <button
@@ -3543,9 +3653,6 @@ export default function App() {
                 </div>
                 {!tight ? <div style={{ fontSize: 15, fontWeight: 700, color: "#334155" }}>{"Grown-up: " + sayLine.hint}</div> : null}
               </div>
-              {hasClips(clipIds) ? (
-                <button style={{ ...pillBtn(false), minHeight: 44, padding: "4px 12px", fontSize: 16 }} onClick={() => playClips(clipIds)} aria-label="Play the sound">🔈 Play the sound</button>
-              ) : null}
             </div>
           ) : null}
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: letterPlay || snug ? "4px 0 6px" : "12px 0 10px", flexShrink: letterPlay ? 0 : undefined }}>
@@ -3568,12 +3675,12 @@ export default function App() {
                 {"In a row: " + upTo(3).map((k) => (k < inRow ? "●" : "○")).join(" ") + "   ·   " + levelInfo(mode, lvNow)}
               </div>
             </div>
-            <button
+            {!phonPlay ? <button
               className={speechStalled ? "miles-pulse" : undefined}
               style={{ ...pillBtn(false), minWidth: compact ? 46 : 70, minHeight: compact ? 46 : 70, fontSize: speechStalled ? (compact ? 15 : 18) : compact ? 22 : 32, padding: compact ? 4 : 8, border: speechStalled ? "5px solid #0F2A4A" : "3px solid #1E3A5F" }}
               onClick={() => { setSpeechStalled(false); say(speechFor(q)); }}
               aria-label={speechStalled ? "Tap to hear it" : "Read it to me"}
-            >{speechStalled ? "🔊 Tap to hear" : "🔊"}</button>
+            >{speechStalled ? "🔊 Tap to hear" : "🔊"}</button> : null}
           </div>
 
           <div style={{ position: "relative", flex: letterPlay ? "1 1 auto" : undefined, minHeight: letterPlay ? 0 : undefined, display: letterPlay ? "flex" : undefined }}>
@@ -3645,7 +3752,7 @@ export default function App() {
               <div style={{ position: "absolute", right: 46, top: "50%", transform: "translateY(-50%)", fontSize: tight ? 12 : 14, fontWeight: 900, color: "#FFFFFF", background: "#374151", borderRadius: 8, padding: "1px 6px" }}>{(prize.cost - save.stars) + " ⭐ to go"}</div>
             </div>
           ) : null}
-          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 800, minHeight: letterPlay ? 0 : 24, color: "#334155", marginTop: letterPlay ? 2 : 6, flexShrink: letterPlay ? 0 : undefined }}>{!ready && !locked ? "👂 Listen first…" : ""}</div>
+          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 800, minHeight: letterPlay ? 0 : 24, color: "#334155", marginTop: letterPlay ? 2 : 6, flexShrink: letterPlay ? 0 : undefined }}>{!ready && !locked && !phonPlay ? "👂 Listen first…" : ""}</div>
           {phonPlay ? (
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: tight ? 10 : 14, margin: "4px 0", flexWrap: "nowrap", flexShrink: 0 }}>
               {q.choices.map((n) => {
