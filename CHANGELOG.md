@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06
+
+- Removed Number Dash (`/number-dash/`) and its home-page card, at the owner's request. Its preschool letters and numbers now live in Vroom Count.
+- Updated the Vroom Count card: it now covers numbers, letters, and first sounds (audience "Preschool").
+- Vroom Count gained four phonics paths and retired four number paths (see miles-count/CHANGELOG.md).
+- AGENTS.md: removed the Number Dash sections, described Vroom Count's new paths, phonics content, and save-code version 2.
+
 ## 2026-12-04
 
 - Fixed the spoken prompts in Capy's Learning Adventure on iPhone and iPad (see capy-math/CHANGELOG.md).
