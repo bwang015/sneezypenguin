@@ -1,3 +1,12 @@
+## 2026-12-06 (later still) — Sounds roads: after-answer praise is back
+- The Sounds roads still leave the question to the grown-up: no spoken prompt, no 🔊 / "Tap to hear" button, and no "Listen first" note. The first-tap "Vroom!" unlock is back, including when the first tap is a Sounds card, so praise works on iPad Safari.
+- After a right answer, Yaya (or Rex) again says the same praise as before, plus the short answer line from the old Sounds roads, and "Level up!" or a prize line when those happen. After a miss, the same try-again lines come back. The spoken lines are:
+  - Right, first try: a praise line ("BOOM! You got it!", "Vroom vroom, yes!", "Yaya is so proud!", "Super job!", or Rex's "ROAR! You got it!", "Stomp stomp, yes!", "Rex is so proud!", "Dino-mite!"), then First Sound says the picture name ("Sun!"), Rhyme Time says "Cat, hat. They rhyme!", Letter Sounds says "That's the one!", and Blend Train says "Sun! You blended it!". Plus "Level up!" on a level-up, "The Blend Train is open!" if that just opened, and the usual prize line if a reward unlocked.
+  - Right after a miss: "You got it!" plus that same short answer line, then "Next one is a star chance."
+  - Miss: First Sound and Letter Sounds say "Not that one. Try again!"; Rhyme Time says "Not quite. What rhymes with cat?" (using the word asked about); Blend Train says "Not that one. Let's say the sounds again!". If the road steps down, it also says "Let's practice at level N for a bit."
+- First Sound and Letter Sounds no longer show "Listen for the sound!" in the play field. They now say "Grown-up says the sound."
+- Saves and save codes are unchanged.
+
 ## 2026-12-06 (later) — Sounds roads: 20 levels, silent, step-down
 - **20 small levels** on each of the four Sounds roads (was 6). Still up a level after 3 right first taps in a row. New: **3 missed questions in a row drops one level** (never below level 1); a right first tap starts the count over. Add, Take Away, and Letter Land are unchanged (levels 1–6, no step-down).
 - Everything stays pre-reading (sound recognition and listening only). No digraphs (sh, ch, th, ck, ng), no consonant blends, and nothing for him to read (the small picture names under the First Sound and Rhyme Time pictures are for the grown-up). The picture lists were cleaned up to match (for example frog, snake, spoon, clock, shell, dish, chair, ring, king, tooth, penguin, and zebra are gone).
