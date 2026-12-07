@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06 (later still)
+
+- Vroom Count: the Sounds roads still leave the question to the grown-up, but after an answer they once again cheer or say try again (see miles-count/CHANGELOG.md).
+- AGENTS.md: the Sounds-roads note now covers after-answer speech and the first-tap unlock.
+
 ## 2026-12-06 (later)
 
 - Vroom Count: the four Sounds roads now have 20 small levels each, step down after 3 misses, and stay silent for the grown-up to read the "Say:" line out loud (see miles-count/CHANGELOG.md).

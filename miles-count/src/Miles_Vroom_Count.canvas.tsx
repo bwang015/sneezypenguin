@@ -951,19 +951,19 @@ function phonPrompt(q: Q): string {
   return "Listen to the sounds. Which picture is it?";
 }
 
-function phonAnswer(q: Q): { text: string } {
+function phonAnswer(q: Q): { text: string; speak: string } {
   const w = q.labels[q.answer];
-  if (q.mode === "fsound") return { text: cap(w) + " starts with " + PHON[q.sound][0] + "!" };
-  if (q.mode === "rhyme") return { text: cap(q.target) + " and " + picLabel(w) + " rhyme!" };
-  if (q.mode === "lsound") return { text: q.target + " says " + PHON[q.target][0] + "!" };
-  return { text: q.letters.join(" · ") + " makes " + picLabel(w) + "!" };
+  if (q.mode === "fsound") return { text: cap(w) + " starts with " + PHON[q.sound][0] + "!", speak: cap(w) + "!" };
+  if (q.mode === "rhyme") return { text: cap(q.target) + " and " + picLabel(w) + " rhyme!", speak: cap(q.target) + ", " + picLabel(w) + ". They rhyme!" };
+  if (q.mode === "lsound") return { text: q.target + " says " + PHON[q.target][0] + "!", speak: "That's the one!" };
+  return { text: q.letters.join(" · ") + " makes " + picLabel(w) + "!", speak: cap(w) + "! You blended it!" };
 }
 
-function phonMissTip(q: Q): { text: string } {
-  if (q.mode === "fsound") return { text: "Not that one. Say the sound again, then try another picture." };
-  if (q.mode === "rhyme") return { text: "Not quite. Listen for the end of the word." };
-  if (q.mode === "lsound") return { text: "Not that one. Say the sound again, then try another letter." };
-  return { text: "Not that one. Say the sounds again, slowly, then try another." };
+function phonMissTip(q: Q): { text: string; speak: string } {
+  if (q.mode === "fsound") return { text: "Not that one. Say the sound again, then try another picture.", speak: "Not that one. Try again!" };
+  if (q.mode === "rhyme") return { text: "Not quite. Listen for the end of the word.", speak: "Not quite. What rhymes with " + q.target + "?" };
+  if (q.mode === "lsound") return { text: "Not that one. Say the sound again, then try another letter.", speak: "Not that one. Try again!" };
+  return { text: "Not that one. Say the sounds again, slowly, then try another.", speak: "Not that one. Let's say the sounds again!" };
 }
 
 // Level moves. Up: every 3 right first taps in a row. Down (Sounds roads only): 3 missed questions in a row drops one level, never below 1.
@@ -1395,19 +1395,8 @@ function codeSummary(s: Save): string {
    - lines that start by themselves report if the voice never started, so the 🔊 button can pulse with a label */
 type SpeechHooks = { onstart?: () => void; onend?: () => void; onerror?: () => void; auto?: boolean };
 
-/* The four Sounds roads show a grown-up "Say:" line and never speak (the grown-up says the sounds). This is on while one is
-   open, and also stops the very first "Vroom!" unlock when the first tap of the visit is a Sounds card. */
-let quietSpeech = false;
-function onSoundsCard(ev: Event): boolean {
-  try {
-    const t = ev.target as Element | null;
-    const card = t && typeof t.closest === "function" ? t.closest("[data-map-mode]") : null;
-    const m = card ? card.getAttribute("data-map-mode") : null;
-    return !!m && isPhon(m as Mode);
-  } catch (e) {
-    return false;
-  }
-}
+/* The four Sounds roads leave the question to the grown-up (no prompt, no 🔊 button). After an answer, Yaya still
+   praises or says try-again, just as on the other roads, so the first-tap "Vroom!" unlock still runs everywhere. */
 let currentUtterance: SpeechSynthesisUtterance | null = null;
 let currentIsUnlock = false;
 let speechSeq = 0;
@@ -1428,7 +1417,6 @@ function getSynth(): SpeechSynthesis | null {
 
 /* Returns false when this device has no speech at all. */
 function speakText(text: string, rate: number, hooks: SpeechHooks, unlock?: boolean): boolean {
-  if (quietSpeech) return false;
   const synth = getSynth();
   if (!synth) return false;
   speechSeq += 1;
@@ -1534,8 +1522,7 @@ function sayThen(text: string, done: (() => void) | null, minMs?: number): void 
    tap/key event (iOS counts touchend and click, not touchstart) and stop once a voice has actually started. */
 function installSpeechUnlock(): () => void {
   const events = ["pointerup", "touchend", "click", "keydown"];
-  const handler = (ev: Event): void => {
-    if (quietSpeech || onSoundsCard(ev)) return;
+  const handler = (): void => {
     if (speechStarted || unlockTries >= 3 || !getSynth()) return;
     const now = Date.now();
     if (now - unlockAt < 1500) return;
@@ -2626,7 +2613,6 @@ export default function App() {
       setUnlockNote("🔒 " + msg);
       return;
     }
-    quietSpeech = isPhon(m);
     activeToken++;
     setMode(m);
     setStreak(0);
@@ -2637,7 +2623,6 @@ export default function App() {
   }
 
   function goScreen(s: Screen): void {
-    quietSpeech = false;
     activeToken++;
     gate.busy = true;
     setScreen(s);
@@ -2706,7 +2691,7 @@ export default function App() {
         const review = isPhon(q.mode) ? reviewDone(save.review, q.itemKey) : save.review;
         setSave({ ...save, stars, unlocked, garage, fewerRun, fewerDone, review, levels: { ...save.levels, [mode]: lv }, blendOpen: save.blendOpen || blendReached({ ...save.levels, [mode]: lv }) });
         let msg = praise + " ⭐ " + what;
-        let speak = praise;
+        let speak = isPhon(q.mode) ? praise + " " + phonAnswer(q).speak : praise;
         if (isFewer && fewerDone && !save.fewerDone) msg += " You know FEWER now!";
         if (up) {
           msg += " Level up! Now level " + lv + ".";
@@ -2728,12 +2713,12 @@ export default function App() {
           wait = 2200;
         }
         setFeedback(msg);
-        if (!isPhon(q.mode)) say(speak);
+        say(speak);
       } else {
         setStreak(0);
         if (isFewer && save.fewerRun !== fewerRun) setSave({ ...save, fewerRun });
         setFeedback("You got it! " + what + " The next one is a star chance.");
-        if (!isPhon(q.mode)) say("You got it! Next one is a star chance.");
+        say("You got it! " + (isPhon(q.mode) ? phonAnswer(q).speak + " " : "") + "Next one is a star chance.");
       }
       const finalLv = lv;
       const fd = fewerDone;
@@ -2781,6 +2766,7 @@ export default function App() {
     } else if (isPhon(q.mode)) {
       const t = phonMissTip(q);
       tip = t.text;
+      speak = t.speak;
       if (firstMiss) {
         // 3 missed questions in a row drop the road one level (never below 1); a right first tap starts the count over.
         const r = levelAfterMiss(mode, save.levels[mode], missRun + 1);
@@ -2788,6 +2774,7 @@ export default function App() {
         const review = reviewAdd(save.review, q.itemKey);
         if (r.down) {
           tip += " Let's practice at level " + r.lv + " for a bit.";
+          speak += " Let's practice at level " + r.lv + " for a bit.";
           setSave({ ...save, review, levels: { ...save.levels, [mode]: r.lv } });
         } else {
           setSave({ ...save, review });
@@ -2800,7 +2787,7 @@ export default function App() {
       startHint();
     }
     setFeedback(tip);
-    if (!isPhon(q.mode)) say(speak || tip);
+    say(speak || tip);
     setTimeout(() => {
       if (gate.id === gid && !gate.done) {
         gate.busy = false;
@@ -3130,7 +3117,7 @@ export default function App() {
               <span>{doneText}</span>
             </span>
           ) : (
-            <span>{"👂 Listen for the sound!"}</span>
+            <span>{"Grown-up says the sound."}</span>
           )}
         </div>
       </div>
@@ -3452,7 +3439,7 @@ export default function App() {
             <button style={{ ...pillBtn(false), minWidth: 64, minHeight: 64, fontSize: 28, padding: 6 }} aria-label="Say the next prize" onClick={() => say(prizeSpeech)}>🔊</button>
           </div>
           <div style={{ marginTop: 18, fontSize: 14, color: "#334155", lineHeight: "20px", background: "rgba(255,255,255,0.6)", borderRadius: 14, padding: "10px 12px" }}>
-            For the grown-up: pick any road. Add, Take Away and Letter Land have levels 1 to 6; the four Sounds roads have 20 small levels each. Every road moves up after 3 right in a row, and the Sounds roads move down one level after 3 missed questions in a row (never below level 1). A star comes only from a right answer on the very first tap: the answer buttons stay dimmed for a moment at the start, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together and make no sound of their own: a "Say:" line at the top shows you what to say (for example "mmm (hold it)" or "t (quick tap)"), and the child taps the picture or letter. First Sound starts with the stretchy sounds (m, s, f, n, l) and adds one or two sounds a level. Rhyme Time adds one simple rhyme family a level, like cat and hat. Letter Sounds starts with m and s in little letters and has all 26 by level 14. Blend Train is listening only: say the sounds one at a time (two sounds, then three), point to each car, ask "What word?", and the child taps the picture. It opens at level 10 in both First Sound and Letter Sounds. Sounds he misses come back more often. On the Sounds roads you tap Next when you are ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
+            For the grown-up: pick any road. Add, Take Away and Letter Land have levels 1 to 6; the four Sounds roads have 20 small levels each. Every road moves up after 3 right in a row, and the Sounds roads move down one level after 3 missed questions in a row (never below level 1). A star comes only from a right answer on the very first tap: the answer buttons stay dimmed for a moment at the start, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together: a "Say:" line at the top shows you what to say (for example "mmm (hold it)" or "t (quick tap)"), and the child taps the picture or letter. The device does not read the question, but it still cheers after a right answer and says to try again after a miss. First Sound starts with the stretchy sounds (m, s, f, n, l) and adds one or two sounds a level. Rhyme Time adds one simple rhyme family a level, like cat and hat. Letter Sounds starts with m and s in little letters and has all 26 by level 14. Blend Train is listening only: say the sounds one at a time (two sounds, then three), point to each car, ask "What word?", and the child taps the picture. It opens at level 10 in both First Sound and Letter Sounds. Sounds he misses come back more often. On the Sounds roads you tap Next when you are ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
             <button
