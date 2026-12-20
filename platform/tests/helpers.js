@@ -20,6 +20,7 @@ export function applyMigrations(sqlite) {
   sqlite.exec(readFileSync(join(root, "migrations/0002_seed_tracks.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "migrations/0003_phase2_feedback.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "migrations/0004_page_media.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "migrations/0005_sight_word_track.sql"), "utf8"));
 }
 
 export function createD1(sqlite) {

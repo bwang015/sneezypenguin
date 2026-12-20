@@ -2,6 +2,7 @@
   var trackId = "track-phonics";
   var trackSlug = "phonics";
   var trackLabel = "Phonics Track";
+  var trackMode = "phonics";
   var books = [];
   var current = {
     payload: null,
@@ -56,6 +57,68 @@
     });
   });
 
+  function isSightWordTrack() {
+    return trackMode === "sight_word";
+  }
+
+  function paintTrackSwitchers() {
+    ["admin-track-switcher", "preview-track-switcher"].forEach(function (id) {
+      var root = document.getElementById(id);
+      if (!root) return;
+      root.querySelectorAll(".track-tab").forEach(function (btn) {
+        var on = btn.getAttribute("data-track-id") === trackId;
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+        var state = btn.querySelector(".track-state");
+        if (state) state.textContent = on ? "✓ Selected" : "Not selected";
+      });
+    });
+  }
+
+  function closeOpenBooks() {
+    document.getElementById("admin-reader-card").hidden = true;
+    document.getElementById("flag-tray").hidden = true;
+    document.getElementById("feedback-card").hidden = true;
+    document.getElementById("preview-book-card").hidden = true;
+    document.getElementById("preview-shelf-card").hidden = false;
+    document.body.classList.remove("book-open-mode");
+    if (window.SPBookView.unmount) window.SPBookView.unmount();
+    else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
+    current.payload = null;
+    current.sessionId = null;
+    preview.payload = null;
+  }
+
+  function selectTrack(nextId, nextSlug, nextLabel, nextMode) {
+    trackId = nextId;
+    trackSlug = nextSlug;
+    trackLabel = nextLabel;
+    trackMode = nextMode;
+    paintTrackSwitchers();
+    document.getElementById("preview-banner-label").textContent = "Previewing as Reader — " + trackLabel;
+    closeOpenBooks();
+    return api("/api/admin/tracks/" + encodeURIComponent(trackId)).then(function (adminOut) {
+      if (adminOut.res.ok) fillTrack(adminOut.data);
+      return Promise.all([loadGate(), loadWords(), loadBooks()]);
+    }).then(function () {
+      if (!document.getElementById("preview-root").hidden) loadPreviewShelf();
+    });
+  }
+
+  function bindTrackSwitcher(id) {
+    var root = document.getElementById(id);
+    if (!root) return;
+    root.querySelectorAll(".track-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        selectTrack(
+          btn.getAttribute("data-track-id"),
+          btn.getAttribute("data-track-slug"),
+          btn.querySelector(".track-name").textContent,
+          btn.getAttribute("data-track-slug") === "sight-word" ? "sight_word" : "phonics"
+        );
+      });
+    });
+  }
+
   function setPreview(on) {
     document.getElementById("preview-banner").hidden = !on;
     document.getElementById("admin-root").hidden = on;
@@ -81,6 +144,7 @@
     var list = document.getElementById("preview-books");
     document.getElementById("preview-shelf-card").hidden = false;
     document.getElementById("preview-book-card").hidden = true;
+    document.getElementById("preview-track-switcher-card").hidden = false;
     document.body.classList.remove("book-open-mode");
     if (window.SPBookView.unmount) window.SPBookView.unmount();
     else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
@@ -121,15 +185,24 @@
   function showPreviewBook() {
     document.getElementById("preview-shelf-card").hidden = true;
     document.getElementById("preview-book-card").hidden = false;
+    document.getElementById("preview-track-switcher-card").hidden = true;
     document.body.classList.add("book-open-mode");
     document.getElementById("preview-lede").textContent = "Read one page at a time.";
+    var sight = preview.payload && preview.payload.track && preview.payload.track.mode === "sight_word";
+    var hint = document.getElementById("preview-book-hint");
+    if (hint) {
+      hint.textContent = sight
+        ? "Tap a starred sight word to pop it and earn a star."
+        : "Tap a missed word once to mark Needs work. Tap again to undo.";
+    }
     window.SPBookView.renderPage({
       root: document.getElementById("preview-book-view"),
       payload: preview.payload,
       pageIndex: preview.pageIndex,
       mode: "reader",
       flags: preview.flags,
-      onToggleFlag: togglePreviewFlag,
+      onToggleFlag: sight ? undefined : togglePreviewFlag,
+      onBoom: sight ? boomPreviewWord : undefined,
       onPrev: function () {
         preview.pageIndex -= 1;
         showPreviewBook();
@@ -138,6 +211,29 @@
         preview.pageIndex += 1;
         showPreviewBook();
       }
+    });
+  }
+
+  function boomPreviewWord(token) {
+    if (!preview.payload || !preview.payload.book) return;
+    setPreviewBookStatus("", "Saving star…");
+    api("/api/books/" + encodeURIComponent(preview.payload.book.id) + "/boom", {
+      method: "POST",
+      body: {
+        page_num: Number(token.page_num),
+        word_index: Number(token.word_index)
+      }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setPreviewBookStatus("error", out.data.error || "Could not save that star.");
+        return;
+      }
+      preview.payload.stars = out.data.stars || [];
+      if (window.SPBookView.markPageSparkle) {
+        window.SPBookView.markPageSparkle(Boolean(out.data.page_complete));
+      }
+      setPreviewBookStatus("", out.data.book_complete ? "Star Unlock! Every sight word is popped." : "");
+      showPreviewBook();
     });
   }
 
@@ -176,6 +272,8 @@
     trackId = track.id;
     trackSlug = track.slug;
     trackLabel = track.public_label;
+    trackMode = track.mode;
+    paintTrackSwitchers();
     document.getElementById("difficulty-level").value = track.difficulty_level;
     document.getElementById("active-patterns").value = (track.active_patterns || []).join(", ");
     document.getElementById("generation-paused").checked = Boolean(track.generation_paused);
@@ -493,7 +591,10 @@
       image_url: document.getElementById("book-image").value || null
     });
     if (page2.trim()) pages.push({ page_num: 2, text: page2 });
-    return {
+    var sightTargets = document.getElementById("book-sight-targets").value.split(",").map(function (part) {
+      return part.trim();
+    }).filter(Boolean);
+    var body = {
       track_id: trackId,
       number: Number(document.getElementById("book-number").value),
       title: document.getElementById("book-title").value,
@@ -501,6 +602,8 @@
       pdf_drive_url: document.getElementById("book-pdf").value || null,
       pages: pages
     };
+    if (sightTargets.length) body.sight_targets = sightTargets;
+    return body;
   }
 
   function saveBook(body) {
@@ -521,6 +624,20 @@
 
   document.getElementById("quick-test-book").addEventListener("click", function () {
     var number = Number(document.getElementById("book-number").value) || 1;
+    if (isSightWordTrack()) {
+      saveBook({
+        track_id: trackId,
+        number: number,
+        title: "Sample Sight-Word Book " + number,
+        status: "published",
+        sight_targets: ["I", "see", "the", "we", "can", "go"],
+        pages: [
+          { page_num: 1, text: "I see the cat." },
+          { page_num: 2, text: "We can go." }
+        ]
+      });
+      return;
+    }
     saveBook({
       track_id: trackId,
       number: number,
@@ -670,15 +787,21 @@
     return api("/api/tracks");
   }).then(function (out) {
     if (!out) return;
-    var track = (out.data.tracks || [])[0];
+    var tracks = out.data.tracks || [];
+    var track = tracks[0];
     if (!track) {
       setStatus("gate-status", "error", "No track found.");
       return;
     }
-    trackId = track.id;
-    trackSlug = track.slug;
-    trackLabel = track.public_label;
-    return api("/api/admin/tracks/" + encodeURIComponent(track.id)).then(function (adminOut) {
+    var phonics = tracks.filter(function (row) { return row.slug === "phonics"; })[0] || track;
+    trackId = phonics.id;
+    trackSlug = phonics.slug;
+    trackLabel = phonics.public_label;
+    trackMode = phonics.mode;
+    paintTrackSwitchers();
+    bindTrackSwitcher("admin-track-switcher");
+    bindTrackSwitcher("preview-track-switcher");
+    return api("/api/admin/tracks/" + encodeURIComponent(phonics.id)).then(function (adminOut) {
       fillTrack(adminOut.data);
       return Promise.all([loadGate(), loadWords(), loadBooks()]);
     });

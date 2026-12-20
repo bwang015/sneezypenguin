@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Phase 3 Sight-Word Track)
+
+- Phase 3 of the reading platform: Sight-Word Track, Word Boom pops, and a Track Switcher for Reader and Admin. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Full Screen reading mode)
 
 - The reading platform book viewer now has a Full Screen reading mode for Reader, Admin, and View as… preview. See platform/CHANGELOG.md.

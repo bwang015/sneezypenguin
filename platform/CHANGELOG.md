@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 (Phase 3 Sight-Word Track)
+
+- Seeded the public Sight-Word Track and added D1 migration `0005_sight_word_track.sql` with a `sight_word_stars` table for Word Boom pops.
+- Admin book publish now accepts optional `sight_targets` at book or page level, marks matching word tokens, and can upsert a book by id without foreign-key errors when pages are replaced.
+- `GET /api/books/:id` returns track metadata, `is_sight_target` on each token, and earned stars. `POST /api/books/:id/boom` lets Reader or Admin pop a sight-word target, with CSRF checks, draft blocking for Reader, and idempotent saves.
+- Reader, Admin, and View as… preview now have a one-tap Track Switcher for Phonics Track and Sight-Word Track.
+- Sight-Word Track books open in Word Boom: starred target pills, a star counter, a Sound On / Sound Off toggle, a synthesized boom sound, page sparkle, and a Star Unlock banner. Full Screen still works. There is no reset button and no Open PDF link.
+- Admin reading mode still flags missed words and can submit mood, voice memo, and webhook feedback on Sight-Word Track books.
+- Automated tests cover the new migration, tokenization, boom API, track filtering, and Word Boom reader UI.
+
 ## 2026-12-20 (Full Screen reading mode)
 
 - Added a Full Screen toggle to the shared book view, with an icon, visible label, and `aria-pressed`. Reader view, Admin reading mode, and View as… preview all use the same control.

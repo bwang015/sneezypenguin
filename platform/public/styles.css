@@ -147,6 +147,9 @@ textarea { min-height: 5.5rem; }
 .mood-btn:focus-visible,
 .token-word:focus-visible,
 .fullscreen-toggle:focus-visible,
+.sound-toggle:focus-visible,
+.track-tab:focus-visible,
+.token-boom:focus-visible,
 .book-open:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -420,10 +423,183 @@ dd { margin: 0.1rem 0 0; }
   margin-top: 0.75rem;
 }
 
+.track-switcher {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .track-switcher { grid-template-columns: 1fr 1fr; }
+}
+
+.track-tab {
+  min-height: 4.4rem;
+  border-radius: 1.1rem;
+  border: 3px dashed var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+}
+
+.track-tab[aria-selected="true"] {
+  border-style: solid;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--sky);
+}
+
+.track-icon {
+  display: inline-block;
+  min-width: 1.6rem;
+  margin-right: 0.35rem;
+  font-weight: 800;
+}
+
+.track-name { display: inline; }
+
+.track-state {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.95rem;
+}
+
 .book-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
+  gap: 0.55rem;
   margin: 0 0 0.7rem;
+}
+
+.star-counter {
+  margin: 0 auto 0 0;
+  font-weight: 800;
+  font-size: 1.2rem;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  background: #fff;
+}
+
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 9.5rem;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  border-style: solid;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--sky);
+}
+
+.sound-toggle[aria-pressed="false"] {
+  border-style: dashed;
+}
+
+.token-boom {
+  min-height: 3.1rem;
+  min-width: 3.1rem;
+  padding: 0.28rem 0.7rem;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  position: relative;
+  font-weight: 700;
+}
+
+.token-boom[aria-pressed="false"] {
+  border-style: solid;
+}
+
+.token-boom-popped,
+.token-boom[aria-pressed="true"] {
+  border-style: double;
+  border-width: 5px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--cream);
+}
+
+.token-star {
+  font-weight: 800;
+  min-width: 1.1rem;
+}
+
+.book-spread-sight .page-text {
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  line-height: 1.85;
+}
+
+.word-boom-burst {
+  position: absolute;
+  inset: -0.4rem;
+  pointer-events: none;
+}
+
+.word-boom-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 0.95rem;
+  animation: word-boom-fly 0.55s ease-out forwards;
+}
+
+.word-boom-particle-0 { --dx: 0px; --dy: -28px; }
+.word-boom-particle-1 { --dx: 22px; --dy: -20px; }
+.word-boom-particle-2 { --dx: 30px; --dy: 0px; }
+.word-boom-particle-3 { --dx: 22px; --dy: 20px; }
+.word-boom-particle-4 { --dx: 0px; --dy: 28px; }
+.word-boom-particle-5 { --dx: -22px; --dy: 20px; }
+.word-boom-particle-6 { --dx: -30px; --dy: 0px; }
+.word-boom-particle-7 { --dx: -22px; --dy: -20px; }
+
+.token-boom-bursting {
+  animation: word-boom-pop 0.38s cubic-bezier(0.2, 1.4, 0.3, 1);
+}
+
+.page-sparkle {
+  animation: page-sparkle-glow 0.7s ease-out;
+}
+
+.star-unlock {
+  border: 4px double var(--ink);
+  border-radius: 1.1rem;
+  padding: 0.85rem 1rem;
+  margin: 0 0 0.8rem;
+  background: #fff;
+}
+
+.star-unlock p { margin: 0.35rem 0 0; }
+
+@keyframes word-boom-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes word-boom-fly {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 0; }
+}
+
+@keyframes page-sparkle-glow {
+  0% { box-shadow: 0 0 0 0 rgba(27, 42, 74, 0.28); }
+  100% { box-shadow: 0 14px 30px rgba(27, 42, 74, 0.16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .token-boom-bursting,
+  .page-sparkle,
+  .word-boom-particle {
+    animation: none;
+  }
+  .word-boom-burst { display: none; }
 }
 
 .fullscreen-toggle {
@@ -472,6 +648,9 @@ body.book-fullscreen-mode #close-admin-book,
 body.book-fullscreen-mode #preview-back-shelf,
 body.book-fullscreen-mode #shelf-card,
 body.book-fullscreen-mode #preview-shelf-card,
+body.book-fullscreen-mode #track-switcher-card,
+body.book-fullscreen-mode #preview-track-switcher-card,
+body.book-fullscreen-mode #admin-track-switcher-card,
 body.book-fullscreen-mode #flag-tray,
 body.book-fullscreen-mode #feedback-card,
 body.book-fullscreen-mode .book-card > .muted,
