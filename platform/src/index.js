@@ -32,7 +32,12 @@ import {
   validateExternalHttpsUrl,
   validateImageUpload
 } from "./media.js";
-import { tokenizePage } from "./tokenize.js";
+import {
+  applySightTargets,
+  mergeSightTargets,
+  normalizeSightTargets,
+  tokenizePage
+} from "./tokenize.js";
 import { WEBHOOK_EVENT, deliverWebhook, webhookConfigured } from "./webhook.js";
 
 const STATIC_EXT = /\.(css|js|svg|png|ico|woff2?|map|txt)$/i;
@@ -186,6 +191,11 @@ async function handleAuthedApi(request, env, path, session) {
   match = path.match(/^\/api\/books\/([^/]+)\/flags$/);
   if (match && request.method === "POST") {
     return toggleBookFlag(request, env, decodeURIComponent(match[1]), session);
+  }
+
+  match = path.match(/^\/api\/books\/([^/]+)\/boom$/);
+  if (match && request.method === "POST") {
+    return boomSightWord(request, env, decodeURIComponent(match[1]), session);
   }
 
   match = path.match(/^\/api\/books\/([^/]+)$/);
@@ -433,6 +443,12 @@ async function getBook(env, bookId, session) {
   const { results: tokens } = await env.DB.prepare(
     "SELECT book_id, page_num, word_index, token, kind, sentence_index, sentence_text, is_sight_target FROM page_tokens WHERE book_id = ? ORDER BY page_num, word_index"
   ).bind(bookId).all();
+  const track = await env.DB.prepare(
+    "SELECT id, slug, public_label, mode FROM tracks WHERE id = ?"
+  ).bind(book.track_id).first();
+  const { results: stars } = await env.DB.prepare(
+    "SELECT page_num, word_index, popped_at FROM sight_word_stars WHERE book_id = ? ORDER BY page_num, word_index"
+  ).bind(bookId).all();
 
   const payload = {
     book: {
@@ -444,8 +460,15 @@ async function getBook(env, bookId, session) {
       published_at: book.published_at,
       pdf_drive_url: book.pdf_drive_url || null
     },
+    track: track
+      ? { id: track.id, slug: track.slug, public_label: track.public_label, mode: track.mode }
+      : null,
     pages: (pages || []).map((page) => publicPagePayload(bookId, page, { admin: session.role === "admin" })),
-    tokens: tokens || []
+    tokens: (tokens || []).map((token) => ({
+      ...token,
+      is_sight_target: Number(token.is_sight_target) === 1 ? 1 : 0
+    })),
+    stars: stars || []
   };
 
   const openSession = await loadOpenSession(env, bookId);
@@ -530,6 +553,97 @@ async function toggleBookFlag(request, env, bookId, session) {
     session: openSession,
     flag: written.flag,
     flags: await listSessionFlags(env, openSession.id)
+  });
+}
+
+function isJsonObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+async function listBookStars(env, bookId) {
+  const { results } = await env.DB.prepare(
+    "SELECT page_num, word_index, popped_at FROM sight_word_stars WHERE book_id = ? ORDER BY page_num, word_index"
+  ).bind(bookId).all();
+  return results || [];
+}
+
+async function boomProgress(env, bookId, pageNum) {
+  const stars = await listBookStars(env, bookId);
+  const totalRow = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM page_tokens WHERE book_id = ? AND kind = 'word' AND is_sight_target = 1"
+  ).bind(bookId).first();
+  const pageTotalRow = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM page_tokens WHERE book_id = ? AND page_num = ? AND kind = 'word' AND is_sight_target = 1"
+  ).bind(bookId, pageNum).first();
+  const pageEarnedRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS n
+     FROM sight_word_stars s
+     JOIN page_tokens t
+       ON t.book_id = s.book_id AND t.page_num = s.page_num AND t.word_index = s.word_index
+     WHERE s.book_id = ? AND s.page_num = ? AND t.kind = 'word' AND t.is_sight_target = 1`
+  ).bind(bookId, pageNum).first();
+  const totalTargets = totalRow ? Number(totalRow.n) : 0;
+  const earnedCount = stars.length;
+  const pageTotal = pageTotalRow ? Number(pageTotalRow.n) : 0;
+  const pageEarned = pageEarnedRow ? Number(pageEarnedRow.n) : 0;
+  return {
+    stars,
+    earned_count: earnedCount,
+    total_targets: totalTargets,
+    page_complete: pageTotal > 0 && pageEarned >= pageTotal,
+    book_complete: totalTargets > 0 && earnedCount >= totalTargets
+  };
+}
+
+async function boomSightWord(request, env, bookId, session) {
+  if (session.role !== "reader" && session.role !== "admin") {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+  const visible = await loadVisibleBook(env, bookId, session);
+  if (visible.error) return visible.error;
+
+  let body;
+  try {
+    body = await readJson(request);
+  } catch {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  if (!isJsonObject(body)) {
+    return jsonResponse({ error: "JSON body must be an object" }, 400);
+  }
+  if (!Number.isInteger(body.page_num) || !Number.isInteger(body.word_index)) {
+    return jsonResponse({ error: "page_num and word_index must be integers" }, 400);
+  }
+
+  const token = await env.DB.prepare(
+    "SELECT book_id, page_num, word_index, token, kind, is_sight_target FROM page_tokens WHERE book_id = ? AND page_num = ? AND word_index = ?"
+  ).bind(visible.book.id, body.page_num, body.word_index).first();
+  if (!token) return jsonResponse({ error: "Not found" }, 404);
+  if (token.kind !== "word" || Number(token.is_sight_target) !== 1) {
+    return jsonResponse({ error: "That word is not a sight target" }, 400);
+  }
+
+  const poppedAt = nowIso();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO sight_word_stars (book_id, page_num, word_index, popped_at) VALUES (?, ?, ?, ?)"
+  ).bind(visible.book.id, body.page_num, body.word_index, poppedAt).run();
+  const star = await env.DB.prepare(
+    "SELECT page_num, word_index, popped_at FROM sight_word_stars WHERE book_id = ? AND page_num = ? AND word_index = ?"
+  ).bind(visible.book.id, body.page_num, body.word_index).first();
+  const progress = await boomProgress(env, visible.book.id, body.page_num);
+  await audit(env, "boom_sight_word", "book", visible.book.id, {
+    page_num: body.page_num,
+    word_index: body.word_index,
+    by: session.role
+  });
+  return jsonResponse({
+    ok: true,
+    star,
+    stars: progress.stars,
+    earned_count: progress.earned_count,
+    total_targets: progress.total_targets,
+    page_complete: progress.page_complete,
+    book_complete: progress.book_complete
   });
 }
 
@@ -640,11 +754,25 @@ async function patchWord(request, env, trackId) {
   return jsonResponse({ word: updated });
 }
 
+function readBookSightTargets(body, pages) {
+  const bookTargets = normalizeSightTargets(body && body.sight_targets);
+  if (!bookTargets.ok) return bookTargets;
+  for (const page of pages || []) {
+    if (!page || page.sight_targets === undefined) continue;
+    const pageTargets = normalizeSightTargets(page.sight_targets);
+    if (!pageTargets.ok) return pageTargets;
+  }
+  return { ok: true, targets: bookTargets.targets };
+}
+
 async function createBook(request, env) {
   let body;
   try {
     body = await readJson(request);
   } catch {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
   const trackId = body.track_id;
@@ -662,7 +790,47 @@ async function createBook(request, env) {
   const pages = Array.isArray(body.pages) ? body.pages : [];
   const pageUrlError = validatePageImageUrls(pages);
   if (pageUrlError) return pageUrlError;
-  const id = body.id || newId("book");
+  const sightCheck = readBookSightTargets(body, pages);
+  if (!sightCheck.ok) return jsonResponse({ error: sightCheck.error }, 400);
+
+  const requestedId = body.id != null && String(body.id).trim() ? String(body.id).trim() : null;
+  const existingById = requestedId
+    ? await env.DB.prepare("SELECT * FROM books WHERE id = ?").bind(requestedId).first()
+    : null;
+  const existingByNumber = await env.DB.prepare(
+    "SELECT * FROM books WHERE track_id = ? AND number = ?"
+  ).bind(trackId, number).first();
+
+  if (existingById) {
+    if (existingById.track_id !== trackId) {
+      return jsonResponse({ error: "Book belongs to a different track" }, 409);
+    }
+    if (existingByNumber && existingByNumber.id !== existingById.id) {
+      return jsonResponse({ error: "Book number already exists on this track" }, 409);
+    }
+    const publishedAt = status === "published" ? existingById.published_at || nowIso() : existingById.published_at;
+    await env.DB.prepare(
+      `UPDATE books SET number = ?, title = ?, status = ?, published_at = ?, pdf_drive_url = ?, pdf_drive_file_id = ?, level_snapshot = ? WHERE id = ?`
+    ).bind(
+      number,
+      title,
+      status,
+      publishedAt,
+      pdfCheck.url,
+      body.pdf_drive_file_id !== undefined ? body.pdf_drive_file_id : existingById.pdf_drive_file_id,
+      body.level_snapshot != null ? Number(body.level_snapshot) : existingById.level_snapshot,
+      existingById.id
+    ).run();
+    await replacePages(env, existingById.id, pages, sightCheck.targets);
+    await audit(env, "upsert_book", "book", existingById.id, { track_id: trackId, number, status });
+    return getBook(env, existingById.id, { role: "admin" });
+  }
+
+  if (existingByNumber) {
+    return jsonResponse({ error: "Book number already exists on this track" }, 409);
+  }
+
+  const id = requestedId || newId("book");
   const created = nowIso();
   const publishedAt = status === "published" ? created : null;
   try {
@@ -685,7 +853,7 @@ async function createBook(request, env) {
   } catch {
     return jsonResponse({ error: "Book number already exists on this track" }, 409);
   }
-  await replacePages(env, id, pages);
+  await replacePages(env, id, pages, sightCheck.targets);
   await audit(env, "create_book", "book", id, { track_id: trackId, number, status });
   return getBook(env, id, { role: "admin" });
 }
@@ -712,6 +880,9 @@ async function patchBook(request, env, bookId) {
     const pageUrlError = validatePageImageUrls(body.pages);
     if (pageUrlError) return pageUrlError;
   }
+  const pages = Array.isArray(body.pages) ? body.pages : [];
+  const sightCheck = readBookSightTargets(body, pages);
+  if (!sightCheck.ok) return jsonResponse({ error: sightCheck.error }, 400);
   await env.DB.prepare(
     `UPDATE books SET title = ?, status = ?, published_at = ?, pdf_drive_url = ?, pdf_drive_file_id = ?, level_snapshot = ? WHERE id = ?`
   ).bind(
@@ -724,7 +895,7 @@ async function patchBook(request, env, bookId) {
     bookId
   ).run();
   if (Array.isArray(body.pages)) {
-    await replacePages(env, bookId, body.pages);
+    await replacePages(env, bookId, body.pages, sightCheck.targets);
   }
   await audit(env, "patch_book", "book", bookId, { status });
   return getBook(env, bookId, { role: "admin" });
@@ -739,13 +910,14 @@ function validatePageImageUrls(pages) {
   return null;
 }
 
-async function replacePages(env, bookId, pages) {
+async function replacePages(env, bookId, pages, bookSightTargets = []) {
   const { results: existingRows } = await env.DB.prepare(
     "SELECT page_num, image_url, image_key, image_content_type, image_updated_at FROM book_pages WHERE book_id = ?"
   ).bind(bookId).all();
   const existingByPage = new Map((existingRows || []).map((row) => [Number(row.page_num), row]));
   const keptPages = new Set();
   const statements = [
+    env.DB.prepare("DELETE FROM sight_word_stars WHERE book_id = ?").bind(bookId),
     env.DB.prepare("DELETE FROM page_tokens WHERE book_id = ?").bind(bookId),
     env.DB.prepare("DELETE FROM book_pages WHERE book_id = ?").bind(bookId)
   ];
@@ -774,7 +946,13 @@ async function replacePages(env, bookId, pages) {
         text
       )
     );
-    const tokens = tokenizePage(text);
+    const pageTargets = page.sight_targets === undefined
+      ? []
+      : (normalizeSightTargets(page.sight_targets).targets || []);
+    const tokens = applySightTargets(
+      tokenizePage(text),
+      mergeSightTargets(bookSightTargets, pageTargets)
+    );
     for (const token of tokens) {
       statements.push(
         env.DB.prepare(

@@ -6,6 +6,10 @@
   var nativeSyncBound = false;
   var swipeState = null;
   var suppressClick = false;
+  var soundOn = true;
+  var audioCtx = null;
+  var lastBoomKey = null;
+  var lastPageSparkle = false;
 
   function tokensForPage(tokens, pageNum) {
     return (tokens || []).filter(function (token) {
@@ -25,6 +29,26 @@
       }
     });
     return map;
+  }
+
+  function starMap(stars) {
+    var map = {};
+    (stars || []).forEach(function (star) {
+      map[flagKey(star.page_num, star.word_index)] = star;
+    });
+    return map;
+  }
+
+  function isSightWordMode(payload, mode) {
+    return mode !== "admin" && payload && payload.track && payload.track.mode === "sight_word";
+  }
+
+  function prefersReducedMotion() {
+    try {
+      return Boolean(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (err) {
+      return false;
+    }
   }
 
   function classNames(el) {
@@ -150,12 +174,50 @@
 
   function unmount() {
     lastRender = null;
+    lastBoomKey = null;
+    lastPageSparkle = false;
     exitFullscreen({ skipRender: true });
     bindPageKeys(null);
   }
 
   function isFullscreen() {
     return fullscreenActive;
+  }
+
+  function isSoundOn() {
+    return soundOn;
+  }
+
+  function setSoundOn(on) {
+    soundOn = Boolean(on);
+  }
+
+  function playBoomSound() {
+    if (!soundOn) return;
+    try {
+      var Ctx = global.AudioContext || global.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
+        audioCtx.resume();
+      }
+      var now = audioCtx.currentTime || 0;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.22);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.34);
+    } catch (err) {
+      // Audio is optional; keep reading even if Web Audio is blocked.
+    }
   }
 
   function renderShelf(listEl, books, onOpen) {
@@ -264,9 +326,55 @@
     }, true);
   }
 
-  function renderToolbar() {
+  function sightCounts(payload) {
+    var tokens = payload.tokens || [];
+    var stars = starMap(payload.stars || []);
+    var total = 0;
+    var earned = 0;
+    tokens.forEach(function (token) {
+      if (token.kind === "word" && Number(token.is_sight_target) === 1) {
+        total += 1;
+        if (stars[flagKey(token.page_num, token.word_index)]) earned += 1;
+      }
+    });
+    return { earned: earned, total: total };
+  }
+
+  function renderToolbar(options, sightMode) {
     var bar = document.createElement("div");
     bar.className = "book-toolbar";
+
+    if (sightMode) {
+      var counts = sightCounts(options.payload || {});
+      var counter = document.createElement("p");
+      counter.className = "star-counter";
+      counter.setAttribute("aria-live", "polite");
+      counter.textContent = "★ " + counts.earned + " / " + counts.total;
+      bar.appendChild(counter);
+
+      var sound = document.createElement("button");
+      sound.type = "button";
+      sound.className = "btn sound-toggle";
+      sound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      sound.setAttribute("aria-label", soundOn ? "Sound On" : "Sound Off");
+      var soundIcon = document.createElement("span");
+      soundIcon.className = "sound-icon";
+      soundIcon.setAttribute("aria-hidden", "true");
+      soundIcon.textContent = soundOn ? "🔊" : "🔇";
+      var soundLabel = document.createElement("span");
+      soundLabel.className = "sound-label";
+      soundLabel.textContent = soundOn ? "Sound On" : "Sound Off";
+      sound.appendChild(soundIcon);
+      sound.appendChild(document.createTextNode(" "));
+      sound.appendChild(soundLabel);
+      sound.addEventListener("click", function () {
+        soundOn = !soundOn;
+        if (typeof options.onToggleSound === "function") options.onToggleSound(soundOn);
+        if (lastRender) renderPage(lastRender);
+      });
+      bar.appendChild(sound);
+    }
+
     var toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "btn fullscreen-toggle";
@@ -290,6 +398,58 @@
     return bar;
   }
 
+  function appendBurst(parent) {
+    if (prefersReducedMotion()) return;
+    var burst = document.createElement("span");
+    burst.className = "word-boom-burst";
+    burst.setAttribute("aria-hidden", "true");
+    for (var i = 0; i < 8; i += 1) {
+      var particle = document.createElement("span");
+      particle.className = "word-boom-particle word-boom-particle-" + i;
+      particle.textContent = i % 2 === 0 ? "★" : "✦";
+      burst.appendChild(particle);
+    }
+    parent.appendChild(burst);
+  }
+
+  function renderSightWordToken(token, popped, options) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "token token-word token-boom" + (popped ? " token-boom-popped" : "");
+    if (lastBoomKey === flagKey(token.page_num, token.word_index) && !prefersReducedMotion()) {
+      btn.className += " token-boom-bursting";
+    }
+    btn.setAttribute("data-page-num", String(token.page_num));
+    btn.setAttribute("data-word-index", String(token.word_index));
+    btn.setAttribute("aria-pressed", popped ? "true" : "false");
+    btn.setAttribute(
+      "aria-label",
+      popped
+        ? token.token + ", star earned"
+        : token.token + ", sight word, tap to pop"
+    );
+    var badge = document.createElement("span");
+    badge.className = "token-star";
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = popped ? "★" : "☆";
+    var word = document.createElement("span");
+    word.className = "token-text";
+    word.textContent = token.token;
+    btn.appendChild(badge);
+    btn.appendChild(word);
+    if (lastBoomKey === flagKey(token.page_num, token.word_index)) {
+      appendBurst(btn);
+    }
+    btn.addEventListener("click", function () {
+      lastBoomKey = flagKey(token.page_num, token.word_index);
+      playBoomSound();
+      if (typeof options.onBoom === "function") {
+        options.onBoom(token, Boolean(popped));
+      }
+    });
+    return btn;
+  }
+
   function renderPage(options) {
     lastRender = options;
     var root = options.root;
@@ -299,13 +459,14 @@
     var flags = options.flags || [];
     var pages = payload.pages || [];
     var page = pages[pageIndex];
+    var sightMode = isSightWordMode(payload, mode);
     if (fullscreenActive) {
       fullscreenRoot = root;
       applyFullscreenChrome(true);
     }
     root.innerHTML = "";
     if (!page) {
-      root.appendChild(renderToolbar());
+      root.appendChild(renderToolbar(options, sightMode));
       var empty = document.createElement("p");
       empty.className = "status";
       empty.textContent = "This book has no pages yet.";
@@ -314,7 +475,7 @@
       return;
     }
 
-    root.appendChild(renderToolbar());
+    root.appendChild(renderToolbar(options, sightMode));
 
     var heading = document.createElement("h2");
     heading.textContent = payload.book.title;
@@ -325,8 +486,26 @@
     pageLabel.textContent = "Page " + (pageIndex + 1) + " of " + pages.length;
     root.appendChild(pageLabel);
 
+    var counts = sightCounts(payload);
+    if (sightMode && counts.total > 0 && counts.earned >= counts.total) {
+      var unlock = document.createElement("div");
+      unlock.className = "star-unlock";
+      unlock.setAttribute("role", "status");
+      var unlockTitle = document.createElement("strong");
+      unlockTitle.textContent = "★ Star Unlock";
+      var unlockText = document.createElement("p");
+      unlockText.textContent = "You earned " + counts.earned + " stars. Every sight word in this book is popped.";
+      unlock.appendChild(unlockTitle);
+      unlock.appendChild(unlockText);
+      root.appendChild(unlock);
+    }
+
     var spread = document.createElement("article");
     spread.className = page.image_url ? "book-spread book-spread-illustrated" : "book-spread book-spread-text";
+    if (sightMode) spread.className += " book-spread-sight";
+    if (sightMode && lastPageSparkle && !prefersReducedMotion()) {
+      spread.className += " page-sparkle";
+    }
     spread.setAttribute("aria-label", "Page " + (pageIndex + 1) + " of " + pages.length);
 
     if (page.image_url) {
@@ -344,9 +523,12 @@
     text.className = "page-text";
     text.setAttribute("aria-label", "Page text");
     var flagMap = activeFlagMap(flags);
-    var canFlag = typeof options.onToggleFlag === "function";
+    var poppedMap = starMap(payload.stars || options.stars || []);
+    var canFlag = typeof options.onToggleFlag === "function" && !sightMode;
     tokensForPage(payload.tokens, page.page_num).forEach(function (token, idx, all) {
-      if (token.kind === "word" && canFlag) {
+      if (sightMode && token.kind === "word" && Number(token.is_sight_target) === 1) {
+        text.appendChild(renderSightWordToken(token, Boolean(poppedMap[flagKey(token.page_num, token.word_index)]), options));
+      } else if (token.kind === "word" && canFlag) {
         var flagged = flagMap[flagKey(token.page_num, token.word_index)];
         var btn = document.createElement("button");
         btn.type = "button";
@@ -436,6 +618,10 @@
     });
   }
 
+  function markPageSparkle(on) {
+    lastPageSparkle = Boolean(on);
+  }
+
   function renderAdminImageTools(page, options) {
     var box = document.createElement("div");
     box.className = "admin-image-tools";
@@ -486,6 +672,10 @@
     enterFullscreen: enterFullscreen,
     exitFullscreen: exitFullscreen,
     isFullscreen: isFullscreen,
-    unmount: unmount
+    unmount: unmount,
+    isSoundOn: isSoundOn,
+    setSoundOn: setSoundOn,
+    markPageSparkle: markPageSparkle,
+    playBoomSound: playBoomSound
   };
 })(window);

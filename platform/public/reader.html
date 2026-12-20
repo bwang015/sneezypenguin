@@ -20,6 +20,21 @@
       </div>
       <button type="button" class="btn" id="sign-out">Sign out</button>
     </div>
+    <section class="card" id="track-switcher-card">
+      <h2>Choose a track</h2>
+      <div class="track-switcher" id="track-switcher" role="tablist" aria-label="Reading track">
+        <button type="button" class="track-tab" role="tab" id="track-tab-phonics" data-track-id="track-phonics" data-track-slug="phonics" aria-selected="true">
+          <span class="track-icon" aria-hidden="true">Aa</span>
+          <span class="track-name">Phonics Track</span>
+          <span class="track-state">✓ Selected</span>
+        </button>
+        <button type="button" class="track-tab" role="tab" id="track-tab-sight" data-track-id="track-sight-word" data-track-slug="sight-word" aria-selected="false">
+          <span class="track-icon" aria-hidden="true">☆</span>
+          <span class="track-name">Sight-Word Track</span>
+          <span class="track-state">Not selected</span>
+        </button>
+      </div>
+    </section>
     <section class="card" id="shelf-card">
       <h2>Books</h2>
       <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
@@ -31,7 +46,7 @@
     </section>
     <section class="card book-card" id="book-card" hidden>
       <button type="button" class="btn" id="back-shelf">Back to shelf</button>
-      <p class="muted">Tap a missed word once to mark Needs work. Tap again to undo.</p>
+      <p class="muted" id="book-hint">Tap a missed word once to mark Needs work. Tap again to undo.</p>
       <p class="status" id="book-status" role="status" aria-live="polite"></p>
       <div id="book-view" class="book-view"></div>
     </section>

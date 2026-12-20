@@ -1,4 +1,4 @@
-# Reading platform (Phase 2b)
+# Reading platform (Phase 3)
 
 Private reading shelf for `https://read.sneezypenguin.com/`. This folder is a Cloudflare Worker with static assets, a D1 database, and a private R2 bucket for page illustrations. It is **not** published by GitHub Pages.
 
@@ -21,7 +21,13 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 - Auth-gated `/reader.js` and `/admin.js`, batched page writes, and a Content-Security-Policy header
 - `https://` checks on Admin-supplied PDF and illustration URLs
 
-Sight-word track UI is parked for Phase 3.
+## What Phase 3 includes
+
+- Public Sight-Word Track seeded as `track-sight-word`
+- Track Switcher on Reader, Admin, and View as… preview
+- Word Boom reading: tap a sight-word target to earn a star, with sound, animation, and a Star Unlock banner
+- `POST /api/books/:id/boom` persistence for Reader and Admin
+- Optional `sight_targets` when publishing a book
 
 ## Prerequisites
 
@@ -86,7 +92,7 @@ Remote database (production). This writes to the live D1 database:
 npx wrangler d1 migrations apply sneezypenguin-db --remote
 ```
 
-Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Apply both before using the matching APIs.
+Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Phase 3 adds `migrations/0005_sight_word_track.sql` (Sight-Word Track seed and `sight_word_stars`). Apply every pending migration before using the matching APIs.
 
 Optional: seed private admin labels **outside git**, for example:
 
@@ -132,4 +138,4 @@ The Worker is named `sneezypenguin-reader` and is bound to custom domain `read.s
 - `/reader.js` and `/book-view.js` require a Reader or Admin session. `/admin.js` requires Admin.
 - `PUT`/`DELETE /api/admin/books/:bookId/pages/:pageNum/image` require Admin. Uploads accept WebP, PNG, or JPEG up to 5 MB.
 - `GET /api/books/:bookId/pages/:pageNum/image` requires a Reader or Admin session and streams the private R2 object.
-- `GET /api/books/:id` returns the open reading session and its word flags. `POST /api/books/:id/flags` lets Reader or Admin toggle a word mark on that open session.
+- `GET /api/books/:id` returns the open reading session, its word flags, track metadata, sight-target marks, and Word Boom stars. `POST /api/books/:id/flags` lets Reader or Admin toggle a word mark on that open session. `POST /api/books/:id/boom` lets Reader or Admin pop a sight-word target.

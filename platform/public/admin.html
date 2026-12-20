@@ -35,8 +35,25 @@
       <label for="view-as">Preview mode</label>
       <select id="view-as">
         <option value="admin">Admin view</option>
-        <option value="reader:phonics">Previewing as Reader — Phonics Track</option>
+        <option value="reader">Previewing as Reader</option>
       </select>
+    </section>
+
+    <section class="card" id="admin-track-switcher-card">
+      <h2>Track</h2>
+      <p class="muted">Switch tracks to review books, words, the daily gate, and sessions.</p>
+      <div class="track-switcher" id="admin-track-switcher" role="tablist" aria-label="Admin track">
+        <button type="button" class="track-tab" role="tab" data-track-id="track-phonics" data-track-slug="phonics" aria-selected="true">
+          <span class="track-icon" aria-hidden="true">Aa</span>
+          <span class="track-name">Phonics Track</span>
+          <span class="track-state">✓ Selected</span>
+        </button>
+        <button type="button" class="track-tab" role="tab" data-track-id="track-sight-word" data-track-slug="sight-word" aria-selected="false">
+          <span class="track-icon" aria-hidden="true">☆</span>
+          <span class="track-name">Sight-Word Track</span>
+          <span class="track-state">Not selected</span>
+        </button>
+      </div>
     </section>
 
     <section class="card">
@@ -100,6 +117,8 @@
         <textarea id="book-page-1" rows="3" required>The cat sat. A dog ran!</textarea>
         <label for="book-page-2">Page 2 text (optional)</label>
         <textarea id="book-page-2" rows="3">The sun is hot.</textarea>
+        <label for="book-sight-targets">Sight-word targets (optional, comma separated)</label>
+        <input id="book-sight-targets" type="text" placeholder="I, the, see">
         <label class="check-row" for="book-publish">
           <input id="book-publish" type="checkbox" checked>
           <span>Publish now (label: published)</span>
@@ -173,6 +192,21 @@
         <p class="lede" id="preview-lede">Published books on this shelf.</p>
       </div>
     </div>
+    <section class="card" id="preview-track-switcher-card">
+      <h2>Choose a track</h2>
+      <div class="track-switcher" id="preview-track-switcher" role="tablist" aria-label="Preview track">
+        <button type="button" class="track-tab" role="tab" data-track-id="track-phonics" data-track-slug="phonics" aria-selected="true">
+          <span class="track-icon" aria-hidden="true">Aa</span>
+          <span class="track-name">Phonics Track</span>
+          <span class="track-state">✓ Selected</span>
+        </button>
+        <button type="button" class="track-tab" role="tab" data-track-id="track-sight-word" data-track-slug="sight-word" aria-selected="false">
+          <span class="track-icon" aria-hidden="true">☆</span>
+          <span class="track-name">Sight-Word Track</span>
+          <span class="track-state">Not selected</span>
+        </button>
+      </div>
+    </section>
     <section class="card" id="preview-shelf-card">
       <h2>Books</h2>
       <p class="status" id="preview-status" role="status">Loading…</p>
@@ -184,7 +218,7 @@
     </section>
     <section class="card book-card" id="preview-book-card" hidden>
       <button type="button" class="btn" id="preview-back-shelf">Back to shelf</button>
-      <p class="muted">Tap a missed word once to mark Needs work. Tap again to undo.</p>
+      <p class="muted" id="preview-book-hint">Tap a missed word once to mark Needs work. Tap again to undo.</p>
       <p class="status" id="preview-book-status" role="status" aria-live="polite"></p>
       <div id="preview-book-view" class="book-view"></div>
     </section>
