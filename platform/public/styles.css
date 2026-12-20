@@ -14,6 +14,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -30,6 +32,9 @@ body {
   margin: 0 auto;
   padding: 1.5rem 0 3rem;
 }
+
+.wrap-admin { width: min(880px, calc(100% - 2rem)); }
+.wrap-reader { width: min(760px, calc(100% - 2rem)); }
 
 h1, h2 {
   font-family: "Baloo 2", "Trebuchet MS", sans-serif;
@@ -87,14 +92,24 @@ h2 { margin: 0 0 0.6rem; font-size: 1.4rem; }
 
 label { display: block; font-weight: 700; margin-bottom: 0.35rem; }
 
-input[type="password"] {
+input[type="password"],
+input[type="text"],
+input[type="url"],
+input[type="number"],
+select,
+textarea {
   width: 100%;
   min-height: 3.2rem;
   font: inherit;
   padding: 0.55rem 0.8rem;
   border: 3px solid var(--ink);
   border-radius: 0.9rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  color: var(--ink);
 }
+
+textarea { min-height: 5.5rem; }
 
 .btn-primary {
   width: 100%;
@@ -106,7 +121,12 @@ input[type="password"] {
 .btn-primary:focus-visible,
 .role-btn:focus-visible,
 .btn:focus-visible,
-input:focus-visible {
+.mood-btn:focus-visible,
+.token-word:focus-visible,
+.book-open:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -157,3 +177,167 @@ input:focus-visible {
 dl { margin: 0; }
 dt { font-weight: 700; margin-top: 0.55rem; }
 dd { margin: 0.1rem 0 0; }
+
+.preview-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 4px dashed var(--ink);
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.preview-banner-text {
+  margin: 0;
+  font-weight: 700;
+}
+
+.preview-icon { margin-right: 0.35rem; }
+
+.btn-primary-inline {
+  width: auto;
+  margin-top: 0;
+  background: var(--ink);
+  color: #fff;
+  min-height: 3.2rem;
+  border-radius: 1rem;
+  border: 3px solid var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.6rem 1rem;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.9rem;
+}
+
+.check-row input {
+  width: 1.4rem;
+  height: 1.4rem;
+  min-height: 1.4rem;
+  margin: 0;
+}
+
+.plain-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.plain-list li {
+  border: 2px solid var(--card-line);
+  border-radius: 0.9rem;
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 0.6rem;
+}
+
+.book-open {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.page-label { font-weight: 700; }
+
+#back-shelf, #close-admin-book, #preview-back-shelf {
+  margin-bottom: 0.9rem;
+}
+.page-illustration {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 3px solid var(--card-line);
+  border-radius: 1rem;
+  margin: 0.75rem 0;
+}
+
+.page-text {
+  font-size: 1.45rem;
+  line-height: 1.8;
+}
+
+.token-static, .token-punct { padding: 0.05rem 0; }
+
+.token-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  margin: 0.05rem 0;
+  padding: 0.04rem 0.02rem;
+  border: 2px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.token-flagged {
+  border: 3px dashed var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  background: #fff;
+  padding: 0.1rem 0.22rem;
+}
+
+.token-mark { font-weight: 700; }
+.token-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 0 0.35rem;
+}
+
+.page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.pdf-link {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.mood-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .mood-row { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+.mood-btn {
+  min-height: 3.4rem;
+  border-radius: 1rem;
+  border: 3px dashed var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.6rem 0.8rem;
+}
+
+.mood-btn[aria-pressed="true"] {
+  border-style: solid;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--sky);
+}
+
+.flag-item p { margin: 0.35rem 0 0.6rem; }
+
+#quick-test-book { width: 100%; margin-top: 0.6rem; }

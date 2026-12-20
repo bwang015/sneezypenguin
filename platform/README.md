@@ -1,18 +1,21 @@
-# Reading platform (Phase 1)
+# Reading platform (Phase 2)
 
 Private reading shelf for `https://read.sneezypenguin.com/`. This folder is a Cloudflare Worker with static assets and a D1 database. It is **not** published by GitHub Pages.
 
-Public git uses only generic labels: **Phonics Track**, **Reader**, and **Admin**. Private track labels belong in D1 `track_admin_meta` and must be seeded outside this repo.
+Public git uses only generic labels: **Phonics Track**, **Sight-Word Track**, **Reader**, and **Admin**. Private track labels belong in D1 `track_admin_meta` and must be seeded outside this repo.
 
 Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the repo rule about staying self-contained).
 
-## What Phase 1 includes
+## What Phase 2 includes
 
-- Login wall: unauthenticated visitors see only the sign-in screen
-- Two accounts: Reader (published Phonics Track books) and Admin (full access)
-- D1 schema for later phases, with the phonics track seeded
-- Admin APIs for tracks, words, books, sessions, flags, daily gate, and audit
-- Minimal login, reader, and admin pages
+- Tokenized reader for published Phonics Track books, page by page
+- Admin reading mode: tap a word to flag Needs work, tap again to undo, set a gap type, and review sentence context
+- Admin **View as…** preview of the Reader shelf, with a labeled banner and Back to Admin
+- Session feedback: mood taps (`happy`, `okay`, `wiped`) and voice-memo transcripts
+- Manual book publishing and a sample-book button for a quick reader check
+- Word-bank and track difficulty / pause / private-label controls
+- Signed webhook on feedback submit, with idempotency and the Los Angeles daily cap
+- Auth-gated `/reader.js` and `/admin.js`, batched page writes, and a Content-Security-Policy header
 
 Sight-word track UI is parked for Phase 3.
 
@@ -44,11 +47,15 @@ These commands prompt for the value. They deploy a new Worker version.
 npx wrangler secret put READER_PASSPHRASE_HASH
 npx wrangler secret put ADMIN_PASSPHRASE_HASH
 npx wrangler secret put SESSION_SECRET
+npx wrangler secret put BOOK_GEN_WEBHOOK_URL
+npx wrangler secret put BOOK_GEN_WEBHOOK_SECRET
 ```
 
 `SESSION_SECRET` should be a long random string. Changing `SESSION_VERSION` in `wrangler.jsonc` signs everyone out.
 
-For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` and fill in the three secrets. `.dev.vars` is gitignored.
+`BOOK_GEN_WEBHOOK_URL` and `BOOK_GEN_WEBHOOK_SECRET` are optional. If either is unset, feedback still submits and the API returns `{ webhook: { status: "skipped_unconfigured" } }`. When both are set, submit sends an HMAC-SHA256 signed `POST` with headers `X-SP-Signature: sha256=<hex>`, `X-SP-Timestamp`, and `X-SP-Idempotency-Key`. The signature covers `timestamp + "." + raw JSON body`.
+
+For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` and fill in the secrets. `.dev.vars` is gitignored.
 
 ## Apply D1 migrations
 
@@ -63,6 +70,8 @@ Remote database (production). This writes to the live D1 database:
 ```bash
 npx wrangler d1 migrations apply sneezypenguin-db --remote
 ```
+
+Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Apply it before using the new feedback APIs.
 
 Optional: seed private admin labels **outside git**, for example:
 
@@ -104,3 +113,5 @@ The Worker is named `sneezypenguin-reader` and is bound to custom domain `read.s
 - Login is rate-limited per HMAC-hashed IP
 - `POST`/`PUT`/`PATCH`/`DELETE` require a matching `Origin` header
 - Pages and API responses send `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`
+- HTML responses also send a Content-Security-Policy that allows this origin, Google Fonts, and Cloudflare Web Analytics
+- `/reader.js` and `/book-view.js` require a Reader or Admin session. `/admin.js` requires Admin.

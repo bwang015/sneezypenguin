@@ -1,4 +1,39 @@
 (function () {
+  var trackId = "track-phonics";
+  var trackSlug = "phonics";
+  var trackLabel = "Phonics Track";
+  var books = [];
+  var current = {
+    payload: null,
+    pageIndex: 0,
+    sessionId: null,
+    flags: [],
+    mood: null
+  };
+  var preview = { payload: null, pageIndex: 0 };
+  var recorder = null;
+  var recordedChunks = [];
+  var recordedBlob = null;
+  var recordStarted = 0;
+
+  function api(path, options) {
+    var opts = options || {};
+    var headers = opts.headers || {};
+    if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    return fetch(path, {
+      method: opts.method || "GET",
+      credentials: "same-origin",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        return { res: res, data: data };
+      }).catch(function () {
+        return { res: res, data: {} };
+      });
+    });
+  }
+
   function addRow(dl, label, value) {
     var dt = document.createElement("dt");
     dt.textContent = label;
@@ -8,70 +43,545 @@
     dl.appendChild(dd);
   }
 
+  function setStatus(id, kind, text) {
+    var el = document.getElementById(id);
+    el.className = "status" + (kind ? " " + kind : "");
+    el.textContent = text;
+  }
+
   document.getElementById("sign-out").addEventListener("click", function () {
     fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).finally(function () {
       window.location.href = "/login";
     });
   });
 
-  fetch("/api/health").then(function (res) { return res.json(); }).then(function (data) {
-    var el = document.getElementById("api-status");
-    if (data && data.ok) {
-      el.className = "status ok";
-      el.textContent = "API is up.";
-    } else {
-      el.className = "status error";
-      el.textContent = "API did not answer.";
-    }
-  }).catch(function () {
-    var el = document.getElementById("api-status");
-    el.className = "status error";
-    el.textContent = "API did not answer.";
+  function setPreview(on) {
+    document.getElementById("preview-banner").hidden = !on;
+    document.getElementById("admin-root").hidden = on;
+    document.getElementById("preview-root").hidden = !on;
+    document.getElementById("preview-banner-label").textContent = "Previewing as Reader — " + trackLabel;
+    if (on) loadPreviewShelf();
+  }
+
+  document.getElementById("view-as").addEventListener("change", function (event) {
+    setPreview(event.target.value !== "admin");
+  });
+  document.getElementById("back-to-admin").addEventListener("click", function () {
+    document.getElementById("view-as").value = "admin";
+    setPreview(false);
   });
 
-  fetch("/api/auth/session", { credentials: "same-origin" })
-    .then(function (res) { return res.json(); })
-    .then(function (session) {
-      var sessionEl = document.getElementById("session-status");
-      if (!session.authenticated || session.role !== "admin") {
-        window.location.href = "/login";
+  function loadPreviewShelf() {
+    var status = document.getElementById("preview-status");
+    var empty = document.getElementById("preview-empty");
+    var list = document.getElementById("preview-books");
+    document.getElementById("preview-shelf-card").hidden = false;
+    document.getElementById("preview-book-card").hidden = true;
+    status.textContent = "Loading…";
+    empty.hidden = true;
+    api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
+      var published = (out.data.books || []).filter(function (book) {
+        return book.status === "published";
+      });
+      status.textContent = "";
+      if (!published.length) {
+        empty.hidden = false;
+        list.innerHTML = "";
         return;
       }
-      sessionEl.className = "status ok";
-      sessionEl.textContent = "Signed in as Admin.";
-      return fetch("/api/tracks", { credentials: "same-origin" }).then(function (res) { return res.json(); });
-    })
-    .then(function (data) {
-      if (!data) return;
-      var track = (data.tracks || [])[0];
-      if (!track) {
-        document.getElementById("gate-status").textContent = "No track found.";
-        return;
-      }
-      return fetch("/api/admin/tracks/" + encodeURIComponent(track.id), { credentials: "same-origin" })
-        .then(function (res) { return res.json(); })
-        .then(function (adminTrack) {
-          var dl = document.getElementById("track-dl");
-          addRow(dl, "Public label", adminTrack.track.public_label);
-          addRow(dl, "Mode", adminTrack.track.mode);
-          addRow(dl, "Difficulty", String(adminTrack.track.difficulty_level));
-          addRow(dl, "Generation", adminTrack.track.generation_paused ? "Paused (label: paused)" : "Open (label: open)");
-          return fetch("/api/admin/tracks/" + encodeURIComponent(track.id) + "/gate", { credentials: "same-origin" });
-        })
-        .then(function (res) { return res.json(); })
-        .then(function (gate) {
-          var gateEl = document.getElementById("gate-status");
-          gateEl.className = gate.allowed ? "status ok" : "status error";
-          gateEl.textContent = gate.allowed ? "Gate is open." : "Gate is closed.";
-          var dl = document.getElementById("gate-dl");
-          addRow(dl, "Local date", gate.local_date || "");
-          addRow(dl, "Decision", gate.decision || "");
-          addRow(dl, "Reason", gate.reason || "");
-        });
-    })
-    .catch(function () {
-      var sessionEl = document.getElementById("session-status");
-      sessionEl.className = "status error";
-      sessionEl.textContent = "Could not load admin overview.";
+      window.SPBookView.renderShelf(list, published, openPreviewBook);
     });
+  }
+
+  function openPreviewBook(book) {
+    api("/api/books/" + encodeURIComponent(book.id)).then(function (out) {
+      preview.payload = out.data;
+      preview.pageIndex = 0;
+      showPreviewBook();
+    });
+  }
+
+  function showPreviewBook() {
+    document.getElementById("preview-shelf-card").hidden = true;
+    document.getElementById("preview-book-card").hidden = false;
+    document.getElementById("preview-lede").textContent = "Read one page at a time.";
+    window.SPBookView.renderPage({
+      root: document.getElementById("preview-book-view"),
+      payload: preview.payload,
+      pageIndex: preview.pageIndex,
+      mode: "reader",
+      onPrev: function () {
+        preview.pageIndex -= 1;
+        showPreviewBook();
+      },
+      onNext: function () {
+        preview.pageIndex += 1;
+        showPreviewBook();
+      }
+    });
+  }
+
+  document.getElementById("preview-back-shelf").addEventListener("click", function () {
+    document.getElementById("preview-lede").textContent = "Published books on this shelf.";
+    loadPreviewShelf();
+  });
+
+  function fillTrack(adminTrack) {
+    var track = adminTrack.track;
+    trackId = track.id;
+    trackSlug = track.slug;
+    trackLabel = track.public_label;
+    document.getElementById("difficulty-level").value = track.difficulty_level;
+    document.getElementById("active-patterns").value = (track.active_patterns || []).join(", ");
+    document.getElementById("generation-paused").checked = Boolean(track.generation_paused);
+    document.getElementById("private-label").value = (adminTrack.admin_meta && adminTrack.admin_meta.private_label) || "";
+    document.getElementById("admin-notes").value = (adminTrack.admin_meta && adminTrack.admin_meta.notes) || "";
+    var dl = document.getElementById("track-dl");
+    dl.innerHTML = "";
+    addRow(dl, "Public label", track.public_label);
+    addRow(dl, "Mode", track.mode);
+    addRow(dl, "Difficulty", String(track.difficulty_level));
+    addRow(dl, "Generation", track.generation_paused ? "Paused (label: paused)" : "Open (label: open)");
+  }
+
+  function loadGate() {
+    return api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/gate").then(function (out) {
+      var gate = out.data;
+      var gateEl = document.getElementById("gate-status");
+      gateEl.className = gate.allowed ? "status ok" : "status error";
+      gateEl.textContent = gate.allowed ? "Gate is open." : "Gate is closed.";
+      var dl = document.getElementById("gate-dl");
+      dl.innerHTML = "";
+      addRow(dl, "Local date", gate.local_date || "");
+      addRow(dl, "Decision", gate.decision || "");
+      addRow(dl, "Reason", gate.reason || "");
+    });
+  }
+
+  function loadWords() {
+    return api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/words").then(function (out) {
+      var list = document.getElementById("word-list");
+      list.innerHTML = "";
+      (out.data.words || []).forEach(function (word) {
+        var item = document.createElement("li");
+        var title = document.createElement("strong");
+        title.textContent = word.word;
+        var meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = "Status: " + word.status + (word.pattern ? " · Pattern: " + word.pattern : "");
+        var select = document.createElement("select");
+        ["new", "practicing", "mastered"].forEach(function (status) {
+          var opt = document.createElement("option");
+          opt.value = status;
+          opt.textContent = status;
+          if (status === word.status) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.addEventListener("change", function () {
+          api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/words", {
+            method: "PATCH",
+            body: { id: word.id, status: select.value }
+          }).then(loadWords);
+        });
+        item.appendChild(title);
+        item.appendChild(meta);
+        item.appendChild(select);
+        list.appendChild(item);
+      });
+    });
+  }
+
+  function loadBooks() {
+    return api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
+      books = out.data.books || [];
+      var status = document.getElementById("books-status");
+      var list = document.getElementById("admin-books");
+      status.textContent = books.length ? "" : "No books yet.";
+      window.SPBookView.renderShelf(list, books, openAdminBook);
+      var nextNumber = 1;
+      books.forEach(function (book) {
+        if (Number(book.number) >= nextNumber) nextNumber = Number(book.number) + 1;
+      });
+      document.getElementById("book-number").value = String(nextNumber);
+    });
+  }
+
+  function openAdminBook(book) {
+    setStatus("admin-read-status", "", "Opening book…");
+    document.getElementById("admin-reader-card").hidden = false;
+    api("/api/books/" + encodeURIComponent(book.id)).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("admin-read-status", "error", "Could not open that book.");
+        return null;
+      }
+      current.payload = out.data;
+      current.pageIndex = 0;
+      current.flags = out.data.flags || [];
+      return api("/api/admin/sessions", { method: "POST", body: { book_id: book.id } });
+    }).then(function (sessionOut) {
+      if (!sessionOut) return;
+      if (sessionOut.res.status === 409) {
+        current.sessionId = null;
+        setStatus("admin-read-status", "error", "This book already has a submitted session. Flagging is closed.");
+        document.getElementById("feedback-card").hidden = true;
+        renderAdminPage();
+        return;
+      }
+      if (!sessionOut.res.ok) {
+        setStatus("admin-read-status", "error", sessionOut.data.error || "Could not open a reading session.");
+        return;
+      }
+      current.sessionId = sessionOut.data.session.id;
+      document.getElementById("feedback-card").hidden = false;
+      document.getElementById("flag-tray").hidden = false;
+      setStatus("admin-read-status", "ok", "Reading session is open.");
+      return refreshSession();
+    }).then(function () {
+      renderAdminPage();
+    });
+  }
+
+  function refreshSession() {
+    if (!current.sessionId) return Promise.resolve();
+    return api("/api/admin/sessions/" + encodeURIComponent(current.sessionId)).then(function (out) {
+      current.flags = out.data.flags || [];
+      renderFlags();
+    });
+  }
+
+  function renderAdminPage() {
+    if (!current.payload) return;
+    var canFlag = Boolean(current.sessionId);
+    window.SPBookView.renderPage({
+      root: document.getElementById("admin-book-view"),
+      payload: current.payload,
+      pageIndex: current.pageIndex,
+      mode: canFlag ? "admin" : "reader",
+      flags: current.flags,
+      onToggleFlag: toggleFlag,
+      onPrev: function () {
+        current.pageIndex -= 1;
+        renderAdminPage();
+      },
+      onNext: function () {
+        current.pageIndex += 1;
+        renderAdminPage();
+      }
+    });
+    renderFlags();
+  }
+
+  function toggleFlag(token, isFlagged) {
+    if (!current.sessionId) return;
+    api("/api/admin/sessions/" + encodeURIComponent(current.sessionId) + "/flags", {
+      method: "PUT",
+      body: {
+        page_num: token.page_num,
+        word_index: token.word_index,
+        undo: isFlagged
+      }
+    }).then(function () {
+      return refreshSession();
+    }).then(renderAdminPage);
+  }
+
+  function renderFlags() {
+    var tray = document.getElementById("flag-tray");
+    var list = document.getElementById("flag-list");
+    var active = (current.flags || []).filter(function (flag) { return flag.state === "needs_work"; });
+    tray.hidden = !current.payload;
+    list.innerHTML = "";
+    if (!active.length) {
+      var empty = document.createElement("li");
+      empty.className = "muted";
+      empty.textContent = "No words flagged yet.";
+      list.appendChild(empty);
+      return;
+    }
+    active.forEach(function (flag) {
+      var item = document.createElement("li");
+      item.className = "flag-item";
+      var title = document.createElement("strong");
+      title.textContent = "✎ " + flag.word + " · Needs work";
+      var sentence = document.createElement("p");
+      sentence.textContent = flag.sentence_context;
+      var label = document.createElement("label");
+      label.textContent = "Gap type for " + flag.word;
+      var select = document.createElement("select");
+      ["unknown", "decoding", "vocab"].forEach(function (gap) {
+        var opt = document.createElement("option");
+        opt.value = gap;
+        opt.textContent = gap;
+        if (gap === flag.gap_type) opt.selected = true;
+        select.appendChild(opt);
+      });
+      select.addEventListener("change", function () {
+        api("/api/admin/sessions/" + encodeURIComponent(current.sessionId) + "/flags/" + encodeURIComponent(flag.id), {
+          method: "PATCH",
+          body: { gap_type: select.value }
+        }).then(refreshSession);
+      });
+      item.appendChild(title);
+      item.appendChild(sentence);
+      item.appendChild(label);
+      item.appendChild(select);
+      list.appendChild(item);
+    });
+  }
+
+  document.getElementById("close-admin-book").addEventListener("click", function () {
+    document.getElementById("admin-reader-card").hidden = true;
+    document.getElementById("flag-tray").hidden = true;
+    document.getElementById("feedback-card").hidden = true;
+    current.payload = null;
+    current.sessionId = null;
+  });
+
+  document.getElementById("track-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var patterns = document.getElementById("active-patterns").value.split(",").map(function (part) {
+      return part.trim();
+    }).filter(Boolean);
+    api("/api/admin/tracks/" + encodeURIComponent(trackId), {
+      method: "PATCH",
+      body: {
+        difficulty_level: Number(document.getElementById("difficulty-level").value),
+        active_patterns: patterns,
+        generation_paused: document.getElementById("generation-paused").checked,
+        private_label: document.getElementById("private-label").value,
+        notes: document.getElementById("admin-notes").value
+      }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("track-status", "error", out.data.error || "Could not save track settings.");
+        return;
+      }
+      fillTrack(out.data);
+      setStatus("track-status", "ok", "Track settings saved.");
+      return loadGate();
+    });
+  });
+
+  document.getElementById("word-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/words", {
+      method: "POST",
+      body: {
+        word: document.getElementById("new-word").value,
+        pattern: document.getElementById("new-pattern").value
+      }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("word-status", "error", out.data.error || "Could not add that word.");
+        return;
+      }
+      document.getElementById("new-word").value = "";
+      document.getElementById("new-pattern").value = "";
+      setStatus("word-status", "ok", "Word added.");
+      return loadWords();
+    });
+  });
+
+  function bookPayloadFromForm() {
+    var pages = [];
+    var page1 = document.getElementById("book-page-1").value;
+    var page2 = document.getElementById("book-page-2").value;
+    pages.push({
+      page_num: 1,
+      text: page1,
+      image_url: document.getElementById("book-image").value || null
+    });
+    if (page2.trim()) pages.push({ page_num: 2, text: page2 });
+    return {
+      track_id: trackId,
+      number: Number(document.getElementById("book-number").value),
+      title: document.getElementById("book-title").value,
+      status: document.getElementById("book-publish").checked ? "published" : "draft",
+      pdf_drive_url: document.getElementById("book-pdf").value || null,
+      pages: pages
+    };
+  }
+
+  function saveBook(body) {
+    return api("/api/admin/books", { method: "POST", body: body }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("book-status", "error", out.data.error || "Could not save the book.");
+        return;
+      }
+      setStatus("book-status", "ok", "Book saved.");
+      return loadBooks();
+    });
+  }
+
+  document.getElementById("book-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    saveBook(bookPayloadFromForm());
+  });
+
+  document.getElementById("quick-test-book").addEventListener("click", function () {
+    var number = Number(document.getElementById("book-number").value) || 1;
+    saveBook({
+      track_id: trackId,
+      number: number,
+      title: "Sample Book " + number,
+      status: "published",
+      pages: [
+        { page_num: 1, text: "The cat sat. A dog ran!" },
+        { page_num: 2, text: "The sun is hot." }
+      ]
+    });
+  });
+
+  function setMood(mood) {
+    current.mood = mood;
+    document.querySelectorAll(".mood-btn").forEach(function (btn) {
+      var on = btn.getAttribute("data-mood") === mood;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.querySelector(".role-state").textContent = on ? "✓ Selected" : "Not selected";
+    });
+  }
+
+  document.querySelectorAll(".mood-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setMood(btn.getAttribute("data-mood"));
+    });
+  });
+
+  document.getElementById("save-mood").addEventListener("click", function () {
+    if (!current.sessionId || !current.mood) {
+      setStatus("feedback-status", "error", "Choose a mood first.");
+      return;
+    }
+    api("/api/admin/sessions/" + encodeURIComponent(current.sessionId) + "/mood-taps", {
+      method: "POST",
+      body: { mood: current.mood, note: document.getElementById("mood-note").value }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("feedback-status", "error", out.data.error || "Could not save mood.");
+        return;
+      }
+      setStatus("feedback-status", "ok", "Mood tap saved.");
+    });
+  });
+
+  document.getElementById("record-memo").addEventListener("click", function () {
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      setStatus("memo-status", "error", "Recording is not available in this browser. Type the transcript instead.");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recordedChunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.addEventListener("dataavailable", function (event) {
+        if (event.data && event.data.size) recordedChunks.push(event.data);
+      });
+      recorder.addEventListener("stop", function () {
+        recordedBlob = new Blob(recordedChunks, { type: recorder.mimeType || "audio/webm" });
+        var audio = document.getElementById("memo-playback");
+        audio.src = URL.createObjectURL(recordedBlob);
+        audio.hidden = false;
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        setStatus("memo-status", "ok", "Recording stopped. Add or edit the transcript, then save.");
+      });
+      recordStarted = Date.now();
+      recorder.start();
+      document.getElementById("stop-memo").disabled = false;
+      setStatus("memo-status", "", "Recording…");
+    }).catch(function () {
+      setStatus("memo-status", "error", "Microphone permission was not granted. Type the transcript instead.");
+    });
+  });
+
+  document.getElementById("stop-memo").addEventListener("click", function () {
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    document.getElementById("stop-memo").disabled = true;
+  });
+
+  document.getElementById("dictate-memo").addEventListener("click", function () {
+    var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) {
+      setStatus("memo-status", "error", "Speech dictation is not available. Type the transcript instead.");
+      return;
+    }
+    var rec = new Speech();
+    rec.lang = "en-US";
+    rec.onresult = function (event) {
+      var text = event.results[0][0].transcript;
+      var box = document.getElementById("memo-transcript");
+      box.value = (box.value ? box.value + " " : "") + text;
+    };
+    rec.start();
+    setStatus("memo-status", "", "Listening for the transcript…");
+  });
+
+  document.getElementById("save-memo").addEventListener("click", function () {
+    if (!current.sessionId) return;
+    var transcript = document.getElementById("memo-transcript").value.trim();
+    if (!transcript) {
+      setStatus("memo-status", "error", "Transcript is required.");
+      return;
+    }
+    var duration = recordStarted ? (Date.now() - recordStarted) / 1000 : null;
+    api("/api/admin/sessions/" + encodeURIComponent(current.sessionId) + "/voice-memos", {
+      method: "POST",
+      body: {
+        transcript: transcript,
+        audio_ref: recordedBlob ? "browser-recording" : null,
+        mime_type: recordedBlob ? recordedBlob.type : null,
+        duration_sec: duration
+      }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("memo-status", "error", out.data.error || "Could not save the memo.");
+        return;
+      }
+      setStatus("memo-status", "ok", "Voice memo saved.");
+    });
+  });
+
+  document.getElementById("submit-feedback").addEventListener("click", function () {
+    if (!current.sessionId) return;
+    api("/api/admin/sessions/" + encodeURIComponent(current.sessionId) + "/submit", {
+      method: "POST",
+      body: { notes: document.getElementById("mood-note").value }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("feedback-status", "error", out.data.error || "Could not submit feedback.");
+        return;
+      }
+      var webhook = out.data.webhook && out.data.webhook.status ? out.data.webhook.status : "saved";
+      setStatus("feedback-status", "ok", "Feedback submitted. Webhook: " + webhook + ".");
+      current.sessionId = null;
+      renderAdminPage();
+      return loadGate();
+    });
+  });
+
+  api("/api/auth/session").then(function (out) {
+    var session = out.data;
+    var sessionEl = document.getElementById("session-status");
+    if (!session.authenticated || session.role !== "admin") {
+      window.location.href = "/login";
+      return null;
+    }
+    sessionEl.className = "status ok";
+    sessionEl.textContent = "Signed in as Admin.";
+    return api("/api/tracks");
+  }).then(function (out) {
+    if (!out) return;
+    var track = (out.data.tracks || [])[0];
+    if (!track) {
+      setStatus("gate-status", "error", "No track found.");
+      return;
+    }
+    trackId = track.id;
+    trackSlug = track.slug;
+    trackLabel = track.public_label;
+    return api("/api/admin/tracks/" + encodeURIComponent(track.id)).then(function (adminOut) {
+      fillTrack(adminOut.data);
+      return Promise.all([loadGate(), loadWords(), loadBooks()]);
+    });
+  }).catch(function () {
+    setStatus("session-status", "error", "Could not load admin overview.");
+  });
 })();

@@ -3,6 +3,20 @@ export const SESSION_MAX_AGE = 2592000;
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 export const LOGIN_MAX_FAILURES = 10;
 
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
+  "style-src 'self' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: https:",
+  "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join("; ");
+
 export function securityHeaders(extra = {}) {
   return {
     "X-Robots-Tag": "noindex, nofollow",
@@ -28,6 +42,7 @@ export function htmlResponse(body, status = 200, extraHeaders = {}) {
     status,
     headers: securityHeaders({
       "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": CONTENT_SECURITY_POLICY,
       ...extraHeaders
     })
   });
