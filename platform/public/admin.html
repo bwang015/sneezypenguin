@@ -40,35 +40,14 @@
     </section>
 
     <section class="card">
+      <h2>Books</h2>
+      <p class="status" id="books-status" role="status">Loading books…</p>
+      <ul class="book-list" id="admin-books"></ul>
+    </section>
+
+    <section class="card">
       <h2>Session</h2>
       <p id="session-status" class="status" role="status">Checking sign-in…</p>
-    </section>
-
-    <section class="card">
-      <h2>Track settings</h2>
-      <p class="status" id="track-status" role="status"></p>
-      <form id="track-form">
-        <label for="difficulty-level">Difficulty level</label>
-        <input id="difficulty-level" name="difficulty_level" type="number" min="1" step="1">
-        <label for="active-patterns">Active patterns (comma separated)</label>
-        <input id="active-patterns" name="active_patterns" type="text">
-        <label class="check-row" for="generation-paused">
-          <input id="generation-paused" name="generation_paused" type="checkbox">
-          <span>Generation paused (label: paused when checked)</span>
-        </label>
-        <label for="private-label">Private admin label (stored in D1 only)</label>
-        <input id="private-label" name="private_label" type="text" autocomplete="off">
-        <label for="admin-notes">Admin notes</label>
-        <textarea id="admin-notes" name="notes" rows="2"></textarea>
-        <button class="btn-primary" type="submit">Save track settings</button>
-      </form>
-      <dl id="track-dl"></dl>
-    </section>
-
-    <section class="card">
-      <h2>Daily gate</h2>
-      <p id="gate-status" class="status">Checking…</p>
-      <dl id="gate-dl"></dl>
     </section>
 
     <section class="card">
@@ -84,38 +63,6 @@
       <ul class="plain-list" id="word-list"></ul>
     </section>
 
-    <section class="card">
-      <h2>Publish a book</h2>
-      <p class="muted">Create a manual book so the tokenized reader can be opened right away.</p>
-      <form id="book-form">
-        <label for="book-number">Book number</label>
-        <input id="book-number" type="number" min="1" step="1" required>
-        <label for="book-title">Title</label>
-        <input id="book-title" type="text" required>
-        <label for="book-pdf">PDF Drive link (optional)</label>
-        <input id="book-pdf" type="url">
-        <label for="book-image">Page 1 illustration URL (optional, https:// only)</label>
-        <input id="book-image" type="url" placeholder="https://">
-        <label for="book-page-1">Page 1 text</label>
-        <textarea id="book-page-1" rows="3" required>The cat sat. A dog ran!</textarea>
-        <label for="book-page-2">Page 2 text (optional)</label>
-        <textarea id="book-page-2" rows="3">The sun is hot.</textarea>
-        <label class="check-row" for="book-publish">
-          <input id="book-publish" type="checkbox" checked>
-          <span>Publish now (label: published)</span>
-        </label>
-        <button class="btn-primary" type="submit">Save book</button>
-        <button class="btn" type="button" id="quick-test-book">Create sample published book</button>
-      </form>
-      <p class="status" id="book-status" role="status"></p>
-    </section>
-
-    <section class="card">
-      <h2>Books</h2>
-      <p class="status" id="books-status" role="status">Loading books…</p>
-      <ul class="book-list" id="admin-books"></ul>
-    </section>
-
     <section class="card book-card" id="admin-reader-card" hidden>
       <button type="button" class="btn" id="close-admin-book">Back to book list</button>
       <p class="status" id="admin-read-status" role="status"></p>
@@ -125,7 +72,7 @@
 
     <section class="card" id="flag-tray" hidden>
       <h2>Flagged words</h2>
-      <p class="muted">Each flagged word keeps its full sentence.</p>
+      <p class="muted">Each flagged word keeps its full sentence. Choose a gap type from the labeled list.</p>
       <ul class="plain-list" id="flag-list"></ul>
     </section>
 

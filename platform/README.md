@@ -15,8 +15,8 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 - Admin reading mode: tap a word to flag Needs work, tap again to undo, set a gap type, and review sentence context
 - Admin **View as…** preview of the Reader shelf, with a labeled banner and Back to Admin
 - Session feedback: mood taps (`happy`, `okay`, `wiped`) and voice-memo transcripts
-- Manual book publishing and a sample-book button for a quick reader check
-- Word-bank and track difficulty / pause / private-label controls
+- Manual book publishing through `POST /api/admin/books`
+- Word-bank controls on Admin. Track difficulty, pause, and private labels stay on `/api/admin/tracks/...`
 - Signed webhook on feedback submit, with idempotency and the Los Angeles daily cap
 - Auth-gated `/reader.js` and `/admin.js`, batched page writes, and a Content-Security-Policy header
 - `https://` checks on Admin-supplied PDF and illustration URLs
@@ -92,7 +92,7 @@ Remote database (production). This writes to the live D1 database:
 npx wrangler d1 migrations apply sneezypenguin-db --remote
 ```
 
-Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Phase 3 adds `migrations/0005_sight_word_track.sql` (Sight-Word Track seed and `sight_word_stars`). Apply every pending migration before using the matching APIs.
+Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Phase 3 adds `migrations/0005_sight_word_track.sql` (Sight-Word Track seed and `sight_word_stars`). Migration `0006_expand_gap_types.sql` rebuilds `word_flags` so `gap_type` accepts `reminder`, `decoding`, `guessed`, `sight_word`, `vocab`, and `unknown`. Apply every pending migration before using the matching APIs.
 
 Optional: seed private admin labels **outside git**, for example:
 

@@ -1,8 +1,6 @@
 (function () {
   var trackId = "track-phonics";
-  var trackSlug = "phonics";
   var trackLabel = "Phonics Track";
-  var trackMode = "phonics";
   var books = [];
   var current = {
     payload: null,
@@ -36,15 +34,6 @@
     });
   }
 
-  function addRow(dl, label, value) {
-    var dt = document.createElement("dt");
-    dt.textContent = label;
-    var dd = document.createElement("dd");
-    dd.textContent = value;
-    dl.appendChild(dt);
-    dl.appendChild(dd);
-  }
-
   function setStatus(id, kind, text) {
     var el = document.getElementById(id);
     el.className = "status" + (kind ? " " + kind : "");
@@ -56,10 +45,6 @@
       window.location.href = "/login";
     });
   });
-
-  function isSightWordTrack() {
-    return trackMode === "sight_word";
-  }
 
   function closeOpenBooks() {
     document.getElementById("admin-reader-card").hidden = true;
@@ -221,39 +206,6 @@
     loadPreviewShelf();
   });
 
-  function fillTrack(adminTrack) {
-    var track = adminTrack.track;
-    trackId = track.id;
-    trackSlug = track.slug;
-    trackLabel = track.public_label;
-    trackMode = track.mode;
-    document.getElementById("difficulty-level").value = track.difficulty_level;
-    document.getElementById("active-patterns").value = (track.active_patterns || []).join(", ");
-    document.getElementById("generation-paused").checked = Boolean(track.generation_paused);
-    document.getElementById("private-label").value = (adminTrack.admin_meta && adminTrack.admin_meta.private_label) || "";
-    document.getElementById("admin-notes").value = (adminTrack.admin_meta && adminTrack.admin_meta.notes) || "";
-    var dl = document.getElementById("track-dl");
-    dl.innerHTML = "";
-    addRow(dl, "Public label", track.public_label);
-    addRow(dl, "Mode", track.mode);
-    addRow(dl, "Difficulty", String(track.difficulty_level));
-    addRow(dl, "Generation", track.generation_paused ? "Paused (label: paused)" : "Open (label: open)");
-  }
-
-  function loadGate() {
-    return api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/gate").then(function (out) {
-      var gate = out.data;
-      var gateEl = document.getElementById("gate-status");
-      gateEl.className = gate.allowed ? "status ok" : "status error";
-      gateEl.textContent = gate.allowed ? "Gate is open." : "Gate is closed.";
-      var dl = document.getElementById("gate-dl");
-      dl.innerHTML = "";
-      addRow(dl, "Local date", gate.local_date || "");
-      addRow(dl, "Decision", gate.decision || "");
-      addRow(dl, "Reason", gate.reason || "");
-    });
-  }
-
   function loadWords() {
     return api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/words").then(function (out) {
       var list = document.getElementById("word-list");
@@ -294,11 +246,6 @@
       var list = document.getElementById("admin-books");
       status.textContent = books.length ? "" : "No books yet.";
       window.SPBookView.renderShelf(list, books, openAdminBook);
-      var nextNumber = 1;
-      books.forEach(function (book) {
-        if (Number(book.number) >= nextNumber) nextNumber = Number(book.number) + 1;
-      });
-      document.getElementById("book-number").value = String(nextNumber);
     });
   }
 
@@ -457,11 +404,20 @@
       var label = document.createElement("label");
       label.textContent = "Gap type for " + flag.word;
       var select = document.createElement("select");
-      ["unknown", "decoding", "vocab"].forEach(function (gap) {
+      select.setAttribute("aria-label", "Gap type for " + flag.word);
+      var selectedGap = flag.gap_type || "unknown";
+      [
+        ["unknown", "Unknown"],
+        ["reminder", "Needed a reminder"],
+        ["decoding", "Sounding out"],
+        ["guessed", "Guessed / swapped"],
+        ["sight_word", "Sight word"],
+        ["vocab", "Vocab / meaning"]
+      ].forEach(function (pair) {
         var opt = document.createElement("option");
-        opt.value = gap;
-        opt.textContent = gap;
-        if (gap === flag.gap_type) opt.selected = true;
+        opt.value = pair[0];
+        opt.textContent = pair[1];
+        if (pair[0] === selectedGap) opt.selected = true;
         select.appendChild(opt);
       });
       select.addEventListener("change", function () {
@@ -489,31 +445,6 @@
     current.sessionId = null;
   });
 
-  document.getElementById("track-form").addEventListener("submit", function (event) {
-    event.preventDefault();
-    var patterns = document.getElementById("active-patterns").value.split(",").map(function (part) {
-      return part.trim();
-    }).filter(Boolean);
-    api("/api/admin/tracks/" + encodeURIComponent(trackId), {
-      method: "PATCH",
-      body: {
-        difficulty_level: Number(document.getElementById("difficulty-level").value),
-        active_patterns: patterns,
-        generation_paused: document.getElementById("generation-paused").checked,
-        private_label: document.getElementById("private-label").value,
-        notes: document.getElementById("admin-notes").value
-      }
-    }).then(function (out) {
-      if (!out.res.ok) {
-        setStatus("track-status", "error", out.data.error || "Could not save track settings.");
-        return;
-      }
-      fillTrack(out.data);
-      setStatus("track-status", "ok", "Track settings saved.");
-      return loadGate();
-    });
-  });
-
   document.getElementById("word-form").addEventListener("submit", function (event) {
     event.preventDefault();
     api("/api/admin/tracks/" + encodeURIComponent(trackId) + "/words", {
@@ -531,76 +462,6 @@
       document.getElementById("new-pattern").value = "";
       setStatus("word-status", "ok", "Word added.");
       return loadWords();
-    });
-  });
-
-  function bookPayloadFromForm() {
-    var pages = [];
-    var page1 = document.getElementById("book-page-1").value;
-    var page2 = document.getElementById("book-page-2").value;
-    pages.push({
-      page_num: 1,
-      text: page1,
-      image_url: document.getElementById("book-image").value || null
-    });
-    if (page2.trim()) pages.push({ page_num: 2, text: page2 });
-    var sightField = document.getElementById("book-sight-targets");
-    var sightTargets = sightField ? sightField.value.split(",").map(function (part) {
-      return part.trim();
-    }).filter(Boolean) : [];
-    var body = {
-      track_id: trackId,
-      number: Number(document.getElementById("book-number").value),
-      title: document.getElementById("book-title").value,
-      status: document.getElementById("book-publish").checked ? "published" : "draft",
-      pdf_drive_url: document.getElementById("book-pdf").value || null,
-      pages: pages
-    };
-    if (sightTargets.length) body.sight_targets = sightTargets;
-    return body;
-  }
-
-  function saveBook(body) {
-    return api("/api/admin/books", { method: "POST", body: body }).then(function (out) {
-      if (!out.res.ok) {
-        setStatus("book-status", "error", out.data.error || "Could not save the book.");
-        return;
-      }
-      setStatus("book-status", "ok", "Book saved.");
-      return loadBooks();
-    });
-  }
-
-  document.getElementById("book-form").addEventListener("submit", function (event) {
-    event.preventDefault();
-    saveBook(bookPayloadFromForm());
-  });
-
-  document.getElementById("quick-test-book").addEventListener("click", function () {
-    var number = Number(document.getElementById("book-number").value) || 1;
-    if (isSightWordTrack()) {
-      saveBook({
-        track_id: trackId,
-        number: number,
-        title: "Sample Sight-Word Book " + number,
-        status: "published",
-        sight_targets: ["I", "see", "the", "we", "can", "go"],
-        pages: [
-          { page_num: 1, text: "I see the cat." },
-          { page_num: 2, text: "We can go." }
-        ]
-      });
-      return;
-    }
-    saveBook({
-      track_id: trackId,
-      number: number,
-      title: "Sample Book " + number,
-      status: "published",
-      pages: [
-        { page_num: 1, text: "The cat sat. A dog ran!" },
-        { page_num: 2, text: "The sun is hot." }
-      ]
     });
   });
 
@@ -725,7 +586,6 @@
       setStatus("feedback-status", "ok", "Feedback submitted. Webhook: " + webhook + ".");
       current.sessionId = null;
       renderAdminPage();
-      return loadGate();
     });
   });
 
@@ -744,17 +604,12 @@
     var tracks = out.data.tracks || [];
     var phonics = tracks.filter(function (row) { return row.slug === "phonics" || row.id === "track-phonics"; })[0];
     if (!phonics) {
-      setStatus("gate-status", "error", "No track found.");
+      setStatus("session-status", "error", "No track found.");
       return;
     }
     trackId = phonics.id;
-    trackSlug = phonics.slug;
     trackLabel = phonics.public_label;
-    trackMode = phonics.mode;
-    return api("/api/admin/tracks/" + encodeURIComponent(phonics.id)).then(function (adminOut) {
-      fillTrack(adminOut.data);
-      return Promise.all([loadGate(), loadWords(), loadBooks()]);
-    });
+    return Promise.all([loadWords(), loadBooks()]);
   }).catch(function () {
     setStatus("session-status", "error", "Could not load admin overview.");
   });

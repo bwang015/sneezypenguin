@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Gap types and Admin cards)
+
+- The reading platform Admin flag tray now uses six kindergarten-friendly gap types. Track settings, Publish a book, and Daily gate cards are gone from `/admin`, and Books sits at the top. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Phonics Track focus)
 
 - The reading platform Reader and Admin pages now stay on the Phonics Track. The Sight-Word Track tab and Track Switcher are hidden. See platform/CHANGELOG.md.
