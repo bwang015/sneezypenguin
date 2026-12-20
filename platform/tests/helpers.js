@@ -163,7 +163,7 @@ export async function api(env, path, { method = "GET", body, cookie, origin = OR
   };
   if (cookie) headers.Cookie = `__Host-sp_session=${cookie}`;
   if (method !== "GET" && method !== "HEAD") {
-    headers.Origin = origin;
+    if (origin) headers.Origin = origin;
     headers["Content-Type"] = "application/json";
   }
   const request = new Request(`https://read.sneezypenguin.com${path}`, {

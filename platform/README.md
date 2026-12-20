@@ -10,6 +10,7 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 
 - Tokenized reader for published Phonics Track books, shown as a landscape picture-book spread
 - Page illustrations stored privately in R2, with Admin upload/replace/remove and an auth-gated image read
+- Reader and Admin **View as…** preview: tap a word to flag Needs work, tap again to undo
 - Admin reading mode: tap a word to flag Needs work, tap again to undo, set a gap type, and review sentence context
 - Admin **View as…** preview of the Reader shelf, with a labeled banner and Back to Admin
 - Session feedback: mood taps (`happy`, `okay`, `wiped`) and voice-memo transcripts
@@ -130,3 +131,4 @@ The Worker is named `sneezypenguin-reader` and is bound to custom domain `read.s
 - `/reader.js` and `/book-view.js` require a Reader or Admin session. `/admin.js` requires Admin.
 - `PUT`/`DELETE /api/admin/books/:bookId/pages/:pageNum/image` require Admin. Uploads accept WebP, PNG, or JPEG up to 5 MB.
 - `GET /api/books/:bookId/pages/:pageNum/image` requires a Reader or Admin session and streams the private R2 object.
+- `GET /api/books/:id` returns the open reading session and its word flags. `POST /api/books/:id/flags` lets Reader or Admin toggle a word mark on that open session.

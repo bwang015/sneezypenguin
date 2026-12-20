@@ -183,6 +183,11 @@ async function handleAuthedApi(request, env, path, session) {
     return getPageImage(request, env, decodeURIComponent(match[1]), match[2], session);
   }
 
+  match = path.match(/^\/api\/books\/([^/]+)\/flags$/);
+  if (match && request.method === "POST") {
+    return toggleBookFlag(request, env, decodeURIComponent(match[1]), session);
+  }
+
   match = path.match(/^\/api\/books\/([^/]+)$/);
   if (match && request.method === "GET") {
     return getBook(env, match[1], session);
@@ -443,6 +448,10 @@ async function getBook(env, bookId, session) {
     tokens: tokens || []
   };
 
+  const openSession = await loadOpenSession(env, bookId);
+  payload.session = openSession || null;
+  payload.flags = openSession ? await listSessionFlags(env, openSession.id) : [];
+
   if (session.role === "admin") {
     payload.book.level_snapshot = book.level_snapshot;
     payload.book.pdf_drive_file_id = book.pdf_drive_file_id;
@@ -452,13 +461,76 @@ async function getBook(env, bookId, session) {
       "SELECT id, book_id, track_id, status, rubric_json, notes, started_at, completed_at, submitted_by, idempotency_key, webhook_status, webhook_fired_at FROM read_sessions WHERE book_id = ? ORDER BY started_at"
     ).bind(bookId).all();
     payload.sessions = sessions || [];
-    const { results: flags } = await env.DB.prepare(
-      "SELECT id, session_id, book_id, page_num, word_index, word, sentence_context, gap_type, state, flagged_by, created_at, updated_at FROM word_flags WHERE book_id = ?"
-    ).bind(bookId).all();
-    payload.flags = flags || [];
   }
 
   return jsonResponse(payload);
+}
+
+async function loadOpenSession(env, bookId) {
+  return env.DB.prepare(
+    `SELECT id, book_id, track_id, status, rubric_json, notes, started_at, completed_at, submitted_by, idempotency_key, webhook_status, webhook_fired_at
+     FROM read_sessions
+     WHERE book_id = ? AND status = 'open' AND completed_at IS NULL
+     ORDER BY started_at DESC LIMIT 1`
+  ).bind(bookId).first();
+}
+
+async function listSessionFlags(env, sessionId) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, session_id, book_id, page_num, word_index, word, sentence_context, gap_type, state, flagged_by, created_at, updated_at FROM word_flags WHERE session_id = ? ORDER BY page_num, word_index"
+  ).bind(sessionId).all();
+  return results || [];
+}
+
+async function ensureOpenSession(env, book, role) {
+  const open = await loadOpenSession(env, book.id);
+  if (open) return open;
+  const id = newId("session");
+  await env.DB.prepare(
+    `INSERT INTO read_sessions (id, book_id, track_id, status, rubric_json, notes, started_at, completed_at, submitted_by)
+     VALUES (?, ?, ?, 'open', NULL, NULL, ?, NULL, NULL)`
+  ).bind(id, book.id, book.track_id, nowIso()).run();
+  await audit(env, "create_session", "session", id, { book_id: book.id, by: role });
+  return loadOpenSession(env, book.id);
+}
+
+async function toggleBookFlag(request, env, bookId, session) {
+  if (session.role !== "reader" && session.role !== "admin") {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+  const visible = await loadVisibleBook(env, bookId, session);
+  if (visible.error) return visible.error;
+  let body;
+  try {
+    body = await readJson(request);
+  } catch {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  const pageNum = Number(body.page_num);
+  const wordIndex = Number(body.word_index);
+  const openSession = await ensureOpenSession(env, visible.book, session.role);
+  if (!openSession) return jsonResponse({ error: "Could not open a reading session" }, 500);
+
+  let undo = body.undo;
+  if (undo == null) {
+    const existing = await env.DB.prepare(
+      "SELECT state FROM word_flags WHERE session_id = ? AND book_id = ? AND page_num = ? AND word_index = ?"
+    ).bind(openSession.id, visible.book.id, pageNum, wordIndex).first();
+    undo = Boolean(existing && existing.state === "needs_work");
+  }
+
+  const written = await writeWordFlag(env, openSession, session, {
+    page_num: pageNum,
+    word_index: wordIndex,
+    undo: Boolean(undo),
+    gap_type: body.gap_type
+  });
+  if (written.error) return written.error;
+  return jsonResponse({
+    session: openSession,
+    flag: written.flag,
+    flags: await listSessionFlags(env, openSession.id)
+  });
 }
 
 async function getAdminTrack(env, trackId) {
@@ -1214,6 +1286,42 @@ async function createVoiceMemo(request, env, sessionId) {
   return jsonResponse({ voice_memo: row }, 201);
 }
 
+async function writeWordFlag(env, sessionRow, auth, body) {
+  const pageNum = Number(body.page_num);
+  const wordIndex = Number(body.word_index);
+  const undo = Boolean(body.undo);
+  const token = await env.DB.prepare(
+    "SELECT * FROM page_tokens WHERE book_id = ? AND page_num = ? AND word_index = ?"
+  ).bind(sessionRow.book_id, pageNum, wordIndex).first();
+  if (!token || token.kind !== "word") return { error: jsonResponse({ error: "Word token not found" }, 404) };
+
+  const existing = await env.DB.prepare(
+    "SELECT * FROM word_flags WHERE session_id = ? AND book_id = ? AND page_num = ? AND word_index = ?"
+  ).bind(sessionRow.id, sessionRow.book_id, pageNum, wordIndex).first();
+
+  const stamp = nowIso();
+  if (!existing) {
+    if (undo) return { error: jsonResponse({ error: "Nothing to undo" }, 404) };
+    const id = newId("flag");
+    const gap = ["decoding", "vocab", "unknown"].includes(body.gap_type) ? body.gap_type : "unknown";
+    await env.DB.prepare(
+      `INSERT INTO word_flags (id, session_id, book_id, page_num, word_index, word, sentence_context, gap_type, state, flagged_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'needs_work', ?, ?, ?)`
+    ).bind(id, sessionRow.id, sessionRow.book_id, pageNum, wordIndex, token.token, token.sentence_text, gap, auth.role, stamp, stamp).run();
+    await audit(env, "flag_word", "flag", id, { session_id: sessionRow.id, word: token.token });
+    const flag = await env.DB.prepare("SELECT * FROM word_flags WHERE id = ?").bind(id).first();
+    return { flag };
+  }
+
+  const nextState = undo ? "undone" : "needs_work";
+  await env.DB.prepare(
+    "UPDATE word_flags SET state = ?, sentence_context = ?, word = ?, updated_at = ? WHERE id = ?"
+  ).bind(nextState, token.sentence_text, token.token, stamp, existing.id).run();
+  await audit(env, undo ? "undo_flag" : "reflag_word", "flag", existing.id, { session_id: sessionRow.id });
+  const flag = await env.DB.prepare("SELECT * FROM word_flags WHERE id = ?").bind(existing.id).first();
+  return { flag };
+}
+
 async function putFlag(request, env, sessionId, auth) {
   const sessionRow = await env.DB.prepare("SELECT * FROM read_sessions WHERE id = ?").bind(sessionId).first();
   if (!sessionRow) return jsonResponse({ error: "Not found" }, 404);
@@ -1224,39 +1332,9 @@ async function putFlag(request, env, sessionId, auth) {
   } catch {
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
-  const pageNum = Number(body.page_num);
-  const wordIndex = Number(body.word_index);
-  const undo = Boolean(body.undo);
-  const token = await env.DB.prepare(
-    "SELECT * FROM page_tokens WHERE book_id = ? AND page_num = ? AND word_index = ?"
-  ).bind(sessionRow.book_id, pageNum, wordIndex).first();
-  if (!token || token.kind !== "word") return jsonResponse({ error: "Word token not found" }, 404);
-
-  const existing = await env.DB.prepare(
-    "SELECT * FROM word_flags WHERE session_id = ? AND book_id = ? AND page_num = ? AND word_index = ?"
-  ).bind(sessionId, sessionRow.book_id, pageNum, wordIndex).first();
-
-  const stamp = nowIso();
-  if (!existing) {
-    if (undo) return jsonResponse({ error: "Nothing to undo" }, 404);
-    const id = newId("flag");
-    const gap = ["decoding", "vocab", "unknown"].includes(body.gap_type) ? body.gap_type : "unknown";
-    await env.DB.prepare(
-      `INSERT INTO word_flags (id, session_id, book_id, page_num, word_index, word, sentence_context, gap_type, state, flagged_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'needs_work', ?, ?, ?)`
-    ).bind(id, sessionId, sessionRow.book_id, pageNum, wordIndex, token.token, token.sentence_text, gap, auth.role, stamp, stamp).run();
-    await audit(env, "flag_word", "flag", id, { session_id: sessionId, word: token.token });
-    const flag = await env.DB.prepare("SELECT * FROM word_flags WHERE id = ?").bind(id).first();
-    return jsonResponse({ flag });
-  }
-
-  const nextState = undo ? "undone" : "needs_work";
-  await env.DB.prepare(
-    "UPDATE word_flags SET state = ?, sentence_context = ?, word = ?, updated_at = ? WHERE id = ?"
-  ).bind(nextState, token.sentence_text, token.token, stamp, existing.id).run();
-  await audit(env, undo ? "undo_flag" : "reflag_word", "flag", existing.id, { session_id: sessionId });
-  const flag = await env.DB.prepare("SELECT * FROM word_flags WHERE id = ?").bind(existing.id).first();
-  return jsonResponse({ flag });
+  const written = await writeWordFlag(env, sessionRow, auth, body);
+  if (written.error) return written.error;
+  return jsonResponse({ flag: written.flag });
 }
 
 async function patchFlag(request, env, sessionId, flagId) {

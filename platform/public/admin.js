@@ -10,7 +10,7 @@
     flags: [],
     mood: null
   };
-  var preview = { payload: null, pageIndex: 0 };
+  var preview = { payload: null, pageIndex: 0, flags: [] };
   var recorder = null;
   var recordedChunks = [];
   var recordedBlob = null;
@@ -98,10 +98,20 @@
     });
   }
 
+  function setPreviewBookStatus(kind, text) {
+    setStatus("preview-book-status", kind, text);
+  }
+
   function openPreviewBook(book) {
     api("/api/books/" + encodeURIComponent(book.id)).then(function (out) {
+      if (!out.res.ok) {
+        setStatus("preview-status", "error", "Could not open that book.");
+        return;
+      }
       preview.payload = out.data;
       preview.pageIndex = 0;
+      preview.flags = out.data.flags || [];
+      setPreviewBookStatus("", "");
       showPreviewBook();
     });
   }
@@ -116,6 +126,8 @@
       payload: preview.payload,
       pageIndex: preview.pageIndex,
       mode: "reader",
+      flags: preview.flags,
+      onToggleFlag: togglePreviewFlag,
       onPrev: function () {
         preview.pageIndex -= 1;
         showPreviewBook();
@@ -124,6 +136,31 @@
         preview.pageIndex += 1;
         showPreviewBook();
       }
+    });
+  }
+
+  function togglePreviewFlag(token, isFlagged) {
+    if (!preview.payload || !preview.payload.book) return;
+    setPreviewBookStatus("", "Saving word mark…");
+    api("/api/books/" + encodeURIComponent(preview.payload.book.id) + "/flags", {
+      method: "POST",
+      body: {
+        page_num: token.page_num,
+        word_index: token.word_index,
+        undo: Boolean(isFlagged)
+      }
+    }).then(function (out) {
+      if (!out.res.ok) {
+        setPreviewBookStatus("error", out.data.error || "Could not update that word mark.");
+        return;
+      }
+      preview.flags = out.data.flags || [];
+      if (preview.payload) {
+        preview.payload.flags = preview.flags;
+        preview.payload.session = out.data.session || preview.payload.session;
+      }
+      setPreviewBookStatus("", "");
+      showPreviewBook();
     });
   }
 
@@ -216,6 +253,7 @@
     setStatus("admin-read-status", "", "Opening book…");
     document.getElementById("admin-reader-card").hidden = false;
     document.body.classList.add("book-open-mode");
+    current.sessionId = null;
     api("/api/books/" + encodeURIComponent(book.id)).then(function (out) {
       if (!out.res.ok) {
         setStatus("admin-read-status", "error", "Could not open that book.");
@@ -263,9 +301,9 @@
       root: document.getElementById("admin-book-view"),
       payload: current.payload,
       pageIndex: current.pageIndex,
-      mode: canFlag ? "admin" : "reader",
+      mode: "admin",
       flags: current.flags,
-      onToggleFlag: toggleFlag,
+      onToggleFlag: canFlag ? toggleFlag : undefined,
       onAdminImage: handleAdminImage,
       onPrev: function () {
         current.pageIndex -= 1;

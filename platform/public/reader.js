@@ -1,12 +1,13 @@
 (function () {
   var status = document.getElementById("status");
+  var bookStatus = document.getElementById("book-status");
   var empty = document.getElementById("empty");
   var list = document.getElementById("books");
   var shelfCard = document.getElementById("shelf-card");
   var bookCard = document.getElementById("book-card");
   var bookView = document.getElementById("book-view");
   var lede = document.getElementById("lede");
-  var current = { payload: null, pageIndex: 0 };
+  var current = { payload: null, pageIndex: 0, flags: [] };
 
   function signOut() {
     fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).finally(function () {
@@ -14,14 +15,21 @@
     });
   }
 
+  function setBookStatus(kind, text) {
+    bookStatus.className = "status" + (kind ? " " + kind : "");
+    bookStatus.textContent = text;
+  }
+
   function showShelf() {
     current.payload = null;
     current.pageIndex = 0;
+    current.flags = [];
     bookCard.hidden = true;
     shelfCard.hidden = false;
     document.body.classList.remove("book-open-mode");
     if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     lede.textContent = "Published books on this shelf.";
+    setBookStatus("", "");
   }
 
   function showBook() {
@@ -34,6 +42,8 @@
       payload: current.payload,
       pageIndex: current.pageIndex,
       mode: "reader",
+      flags: current.flags,
+      onToggleFlag: toggleFlag,
       onPrev: function () {
         current.pageIndex -= 1;
         showBook();
@@ -43,6 +53,38 @@
         showBook();
       }
     });
+  }
+
+  function toggleFlag(token, isFlagged) {
+    if (!current.payload || !current.payload.book) return;
+    setBookStatus("", "Saving word mark…");
+    fetch("/api/books/" + encodeURIComponent(current.payload.book.id) + "/flags", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        page_num: token.page_num,
+        word_index: token.word_index,
+        undo: Boolean(isFlagged)
+      })
+    })
+      .then(function (res) { return res.json().then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (!out.res.ok) {
+          setBookStatus("error", out.data.error || "Could not update that word mark.");
+          return;
+        }
+        current.flags = out.data.flags || [];
+        if (current.payload) {
+          current.payload.flags = current.flags;
+          current.payload.session = out.data.session || current.payload.session;
+        }
+        setBookStatus("", "");
+        showBook();
+      })
+      .catch(function () {
+        setBookStatus("error", "Could not update that word mark.");
+      });
   }
 
   function openBook(book) {
@@ -58,7 +100,9 @@
         }
         current.payload = out.data;
         current.pageIndex = 0;
+        current.flags = out.data.flags || [];
         status.textContent = "";
+        setBookStatus("", "");
         showBook();
       })
       .catch(function () {
