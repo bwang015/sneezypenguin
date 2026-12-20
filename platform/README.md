@@ -24,10 +24,10 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 ## What Phase 3 includes
 
 - Public Sight-Word Track seeded as `track-sight-word`
-- Track Switcher on Reader, Admin, and View as… preview
 - Word Boom reading: tap a sight-word target to earn a star, with sound, animation, and a Star Unlock banner
 - `POST /api/books/:id/boom` persistence for Reader and Admin
-- Optional `sight_targets` when publishing a book
+- Optional `sight_targets` when publishing a book through the API
+- Reader, Admin, and View as… preview stay on the Phonics Track. The Sight-Word Track tab and Track Switcher are hidden in the UI. D1 tables, migration `0005_sight_word_track.sql`, and Sight-Word Track APIs remain.
 
 ## Prerequisites
 

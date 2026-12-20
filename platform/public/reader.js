@@ -8,7 +8,6 @@
   var bookView = document.getElementById("book-view");
   var lede = document.getElementById("lede");
   var bookHint = document.getElementById("book-hint");
-  var trackSwitcher = document.getElementById("track-switcher");
   var current = { payload: null, pageIndex: 0, flags: [] };
   var track = { id: "track-phonics", slug: "phonics", public_label: "Phonics Track", mode: "phonics" };
 
@@ -34,23 +33,12 @@
       : "Tap a missed word once to mark Needs work. Tap again to undo.";
   }
 
-  function paintTrackSwitcher() {
-    if (!trackSwitcher) return;
-    trackSwitcher.querySelectorAll(".track-tab").forEach(function (btn) {
-      var on = btn.getAttribute("data-track-slug") === track.slug;
-      btn.setAttribute("aria-selected", on ? "true" : "false");
-      var state = btn.querySelector(".track-state");
-      if (state) state.textContent = on ? "✓ Selected" : "Not selected";
-    });
-  }
-
   function showShelf() {
     current.payload = null;
     current.pageIndex = 0;
     current.flags = [];
     bookCard.hidden = true;
     shelfCard.hidden = false;
-    document.getElementById("track-switcher-card").hidden = false;
     document.body.classList.remove("book-open-mode");
     if (window.SPBookView.unmount) window.SPBookView.unmount();
     else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
@@ -61,7 +49,6 @@
   function showBook() {
     shelfCard.hidden = true;
     bookCard.hidden = false;
-    document.getElementById("track-switcher-card").hidden = true;
     document.body.classList.add("book-open-mode");
     lede.textContent = "Read one page at a time.";
     updateHint();
@@ -176,7 +163,7 @@
     status.textContent = "Loading…";
     empty.hidden = true;
     list.innerHTML = "";
-    fetch("/api/tracks/" + encodeURIComponent(track.slug) + "/books", { credentials: "same-origin" })
+    fetch("/api/tracks/phonics/books", { credentials: "same-origin" })
       .then(function (res) { return res.json(); })
       .then(function (bookData) {
         var books = bookData.books || [];
@@ -191,26 +178,6 @@
         status.className = "status error";
         status.textContent = "Could not load books.";
       });
-  }
-
-  function selectTrack(next) {
-    track = next;
-    paintTrackSwitcher();
-    showShelf();
-    loadShelf();
-  }
-
-  if (trackSwitcher) {
-    trackSwitcher.querySelectorAll(".track-tab").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        selectTrack({
-          id: btn.getAttribute("data-track-id"),
-          slug: btn.getAttribute("data-track-slug"),
-          public_label: btn.querySelector(".track-name").textContent,
-          mode: btn.getAttribute("data-track-slug") === "sight-word" ? "sight_word" : "phonics"
-        });
-      });
-    });
   }
 
   document.getElementById("sign-out").addEventListener("click", signOut);
@@ -228,14 +195,13 @@
     .then(function (data) {
       if (!data) return;
       var tracks = data.tracks || [];
-      if (!tracks.length) {
+      var phonics = tracks.filter(function (row) { return row.slug === "phonics" || row.id === "track-phonics"; })[0];
+      if (!phonics) {
         status.textContent = "";
         empty.hidden = false;
         return;
       }
-      var phonics = tracks.filter(function (row) { return row.slug === "phonics"; })[0] || tracks[0];
       track = phonics;
-      paintTrackSwitcher();
       loadShelf();
     })
     .catch(function () {

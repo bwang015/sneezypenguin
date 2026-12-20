@@ -579,17 +579,91 @@ describe("phase 3 sight-word track", () => {
     assert.equal(toggles[0].token, "I");
   });
 
-  it("keeps track switcher labels public and the analytics snippet on reader and admin pages", async () => {
+  it("hides Sight-Word Track tabs and track-switcher controls on reader and admin pages", async () => {
     const admin = await login(env, "admin", ADMIN_PASS);
     const reader = await login(env, "reader", READER_PASS);
     const readerHtml = await (await page(env, "/reader", reader.cookie)).text();
     const adminHtml = await (await page(env, "/admin", admin.cookie)).text();
+    const readerJs = await (await page(env, "/reader.js", reader.cookie)).text();
+    const adminJs = await (await page(env, "/admin.js", admin.cookie)).text();
     for (const html of [readerHtml, adminHtml]) {
-      assert.match(html, /Phonics Track/);
-      assert.match(html, /Sight-Word Track/);
-      assert.match(html, /aria-selected/);
+      assert.doesNotMatch(html, /Sight-Word Track/);
+      assert.doesNotMatch(html, /track-sight-word/);
+      assert.doesNotMatch(html, /track-switcher/);
+      assert.doesNotMatch(html, /track-tab/);
+      assert.doesNotMatch(html, /Choose a track/);
+      assert.doesNotMatch(html, /role="tablist"/);
       assert.match(html, /129a6f3ca7f748bf9589964afd510221/);
       assert.doesNotMatch(html, /Reset progress/);
+      assert.match(html, /<\/body>/);
+      const beaconAt = html.lastIndexOf("129a6f3ca7f748bf9589964afd510221");
+      const bodyAt = html.lastIndexOf("</body>");
+      assert.ok(beaconAt > 0 && beaconAt < bodyAt);
     }
+    assert.match(readerHtml, /Published books on this shelf/);
+    assert.match(adminHtml, /Track settings/);
+    assert.match(adminHtml, /Previewing as Reader/);
+    for (const js of [readerJs, adminJs]) {
+      assert.doesNotMatch(js, /track-switcher/);
+      assert.doesNotMatch(js, /track-sight-word/);
+      assert.doesNotMatch(js, /Sight-Word Track/);
+      assert.match(js, /\/api\/tracks\/phonics\/books/);
+      assert.match(js, /track-phonics/);
+    }
+  });
+
+  it("keeps the Phonics Track shelf, flags, and published books working after the switcher is hidden", async () => {
+    const admin = await login(env, "admin", ADMIN_PASS);
+    const reader = await login(env, "reader", READER_PASS);
+    const created = await api(env, "/api/admin/books", {
+      method: "POST",
+      cookie: admin.cookie,
+      body: {
+        track_id: "track-phonics",
+        number: 4,
+        title: "Phonics Shelf Book",
+        status: "published",
+        pages: [
+          { page_num: 1, text: "The cat sat." },
+          { page_num: 2, text: "A dog ran!" }
+        ]
+      }
+    });
+    assert.equal(created.status, 200);
+    const book = await created.json();
+    assert.equal(book.track.id, "track-phonics");
+    assert.equal(book.track.mode, "phonics");
+
+    const shelf = await (await api(env, "/api/tracks/phonics/books", { cookie: reader.cookie })).json();
+    assert.equal(shelf.books.some((row) => row.title === "Phonics Shelf Book"), true);
+
+    const opened = await api(env, `/api/books/${book.book.id}`, { cookie: reader.cookie });
+    const openedBody = await opened.json();
+    assert.equal(opened.status, 200);
+    assert.equal(openedBody.track.slug, "phonics");
+    assert.ok(openedBody.tokens.some((token) => token.token === "cat"));
+
+    const flagged = await api(env, `/api/books/${book.book.id}/flags`, {
+      method: "POST",
+      cookie: reader.cookie,
+      body: { page_num: 1, word_index: 1, undo: false }
+    });
+    assert.equal(flagged.status, 200);
+    const flaggedBody = await flagged.json();
+    assert.equal(flaggedBody.flags.some((flag) => flag.word === "cat" && flag.state === "needs_work"), true);
+
+    const session = await api(env, "/api/admin/sessions", {
+      method: "POST",
+      cookie: admin.cookie,
+      body: { book_id: book.book.id }
+    });
+    assert.equal(session.status === 200 || session.status === 201, true);
+    const sessionId = (await session.json()).session.id;
+    const submitted = await api(env, `/api/admin/sessions/${sessionId}/submit`, {
+      method: "POST",
+      cookie: admin.cookie,
+      body: { notes: "ok" }
+    });
+    assert.equal(submitted.status, 200);
   });
 });

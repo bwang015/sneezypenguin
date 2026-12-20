@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Phonics Track focus)
+
+- The reading platform Reader and Admin pages now stay on the Phonics Track. The Sight-Word Track tab and Track Switcher are hidden. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Phase 3 Sight-Word Track)
 
 - Phase 3 of the reading platform: Sight-Word Track, Word Boom pops, and a Track Switcher for Reader and Admin. See platform/CHANGELOG.md.
