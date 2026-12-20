@@ -601,8 +601,9 @@ describe("phase 3 sight-word track", () => {
       assert.ok(beaconAt > 0 && beaconAt < bodyAt);
     }
     assert.match(readerHtml, /Published books on this shelf/);
-    assert.match(adminHtml, /Track settings/);
+    assert.match(adminHtml, /Word bank/);
     assert.match(adminHtml, /Previewing as Reader/);
+    assert.doesNotMatch(adminHtml, /Track settings/);
     for (const js of [readerJs, adminJs]) {
       assert.doesNotMatch(js, /track-switcher/);
       assert.doesNotMatch(js, /track-sight-word/);

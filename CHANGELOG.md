@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Gap types and Admin cards)
+
+- The reading platform Admin flag tray now uses six kindergarten-friendly gap types. Track settings, Publish a book, and Daily gate cards are gone from `/admin`, and Books sits at the top. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Vroom Count Sight Words)
 
 - Vroom Count has a new Sight Words flashcard road with 50 words, Got it / Try again, and unlocking from 5 words up to 50. See miles-count/CHANGELOG.md.

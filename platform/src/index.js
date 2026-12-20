@@ -44,6 +44,12 @@ const STATIC_EXT = /\.(css|js|svg|png|ico|woff2?|map|txt)$/i;
 const BATCH_CHUNK = 40;
 const GATED_READER_JS = new Set(["/reader.js", "/book-view.js"]);
 const GATED_ADMIN_JS = new Set(["/admin.js"]);
+const GAP_TYPES = ["reminder", "decoding", "guessed", "sight_word", "vocab", "unknown"];
+const GAP_TYPE_ERROR = "gap_type must be reminder, decoding, guessed, sight_word, vocab, or unknown";
+
+function isGapType(value) {
+  return GAP_TYPES.includes(value);
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -1478,10 +1484,13 @@ async function writeWordFlag(env, sessionRow, auth, body) {
   ).bind(sessionRow.id, sessionRow.book_id, pageNum, wordIndex).first();
 
   const stamp = nowIso();
+  if (body.gap_type != null && !isGapType(body.gap_type)) {
+    return { error: jsonResponse({ error: GAP_TYPE_ERROR }, 400) };
+  }
   if (!existing) {
     if (undo) return { error: jsonResponse({ error: "Nothing to undo" }, 404) };
     const id = newId("flag");
-    const gap = ["decoding", "vocab", "unknown"].includes(body.gap_type) ? body.gap_type : "unknown";
+    const gap = isGapType(body.gap_type) ? body.gap_type : "unknown";
     await env.DB.prepare(
       `INSERT INTO word_flags (id, session_id, book_id, page_num, word_index, word, sentence_context, gap_type, state, flagged_by, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'needs_work', ?, ?, ?)`
@@ -1524,8 +1533,8 @@ async function patchFlag(request, env, sessionId, flagId) {
   } catch {
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
-  if (!["decoding", "vocab", "unknown"].includes(body.gap_type)) {
-    return jsonResponse({ error: "gap_type must be decoding, vocab, or unknown" }, 400);
+  if (!isGapType(body.gap_type)) {
+    return jsonResponse({ error: GAP_TYPE_ERROR }, 400);
   }
   await env.DB.prepare("UPDATE word_flags SET gap_type = ?, updated_at = ? WHERE id = ?").bind(body.gap_type, nowIso(), flagId).run();
   await audit(env, "patch_flag", "flag", flagId, { gap_type: body.gap_type });

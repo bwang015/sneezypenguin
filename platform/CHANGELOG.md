@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 (Gap types and Admin cards)
+
+- Expanded `word_flags.gap_type` from 3 values to 6: `reminder`, `decoding`, `guessed`, `sight_word`, `vocab`, and `unknown`. D1 migration `0006_expand_gap_types.sql` rebuilds the table, copies every existing row, and keeps the primary key, unique constraint, and foreign keys.
+- New flags still default to `unknown` when `gap_type` is omitted. Flag create and update APIs accept all 6 values and reject any other value with 400. Session submit webhook payloads include each flag's `gap_type`.
+- Admin reading mode now shows a labeled gap-type list: Unknown, Needed a reminder, Sounding out, Guessed / swapped, Sight word, and Vocab / meaning. Existing decoding, vocab, and unknown flags keep the matching choice selected.
+- Removed the Track settings, Publish a book, and Daily gate cards from `/admin`. The Books card now sits at the top, right under View as…. `POST /api/admin/books`, `/api/admin/tracks/...`, and the daily gate API still work.
+- Automated tests cover the migration rebuild, all 6 gap types, webhook payloads, Admin labels, the removed cards, and the Books card order.
+
 ## 2026-12-20 (Phonics Track focus)
 
 - Hid the Sight-Word Track tab and Track Switcher on `/reader`, `/admin`, and View as… preview so those views stay on the Phonics Track.
