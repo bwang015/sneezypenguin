@@ -200,8 +200,9 @@ describe("phase 2 feedback, reader, and hardening", () => {
     const reader = await login(env, "reader", READER_PASS);
     const readerBook = await api(env, `/api/books/${book.book.id}`, { cookie: reader.cookie });
     const readerPayload = await readerBook.json();
-    assert.equal(readerPayload.flags, undefined);
     assert.equal(readerPayload.sessions, undefined);
+    assert.equal(readerPayload.session.id, sessionId);
+    assert.equal(readerPayload.flags.some((flag) => flag.word === "cat" && flag.state === "needs_work"), true);
     assert.equal(readerPayload.tokens.some((token) => token.token === "cat"), true);
     assert.equal(readerPayload.book.pdf_drive_url, "https://example.test/sample.pdf");
   });

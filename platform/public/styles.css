@@ -419,11 +419,6 @@ dd { margin: 0.1rem 0 0; }
   margin-top: 0.75rem;
 }
 
-.pdf-link {
-  font-weight: 700;
-  color: var(--ink);
-}
-
 .mood-row {
   display: grid;
   grid-template-columns: 1fr;

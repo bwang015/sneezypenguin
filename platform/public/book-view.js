@@ -116,8 +116,9 @@
     text.className = "page-text";
     text.setAttribute("aria-label", "Page text");
     var flagMap = activeFlagMap(flags);
+    var canFlag = typeof options.onToggleFlag === "function";
     tokensForPage(payload.tokens, page.page_num).forEach(function (token, idx, all) {
-      if (token.kind === "word" && mode === "admin") {
+      if (token.kind === "word" && canFlag) {
         var flagged = flagMap[flagKey(token.page_num, token.word_index)];
         var btn = document.createElement("button");
         btn.type = "button";
@@ -170,20 +171,8 @@
     spread.appendChild(text);
     root.appendChild(spread);
 
-    if (typeof options.onAdminImage === "function") {
+    if (mode === "admin" && typeof options.onAdminImage === "function") {
       root.appendChild(renderAdminImageTools(page, options));
-    }
-
-    if (payload.book.pdf_drive_url) {
-      var pdf = document.createElement("p");
-      var link = document.createElement("a");
-      link.href = payload.book.pdf_drive_url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.className = "pdf-link";
-      link.textContent = "Open PDF";
-      pdf.appendChild(link);
-      root.appendChild(pdf);
     }
 
     var nav = document.createElement("div");

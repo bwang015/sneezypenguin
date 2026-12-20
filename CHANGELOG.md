@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Reader tap-to-flag)
+
+- Reader view and Admin View as… preview can tap a missed word to mark Needs work, then tap again to undo. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Phase 2b)
 
 - Phase 2b of the reading platform: private page illustrations, a landscape picture-book reader, and Admin image upload. See platform/CHANGELOG.md.

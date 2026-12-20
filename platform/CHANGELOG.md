@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 (Reader tap-to-flag)
+
+- Reader view and Admin View as… preview can tap a word once to mark Needs work and tap again to undo. Flagged words keep the dashed border, underline, pencil mark, Needs work label, and aria-pressed state.
+- `GET /api/books/:id` now returns the open reading session and its word flags. `POST /api/books/:id/flags` lets Reader or Admin toggle a mark, reusing or creating that open session and filling sentence context on the server.
+- After Admin submits a session, a later Reader tap starts a new open session and leaves the submitted session unchanged. Submit, mood, voice memo, word-bank, level, and image upload stay Admin-only.
+- The book view no longer shows an Open PDF link. Optional PDF URLs can still be stored.
+- Automated tests cover Reader flag toggles, CSRF Origin checks, draft-book blocking, Admin visibility of Reader flags, and the book-view renderer.
+
 ## 2026-12-20 (Phase 2b)
 
 - Added private R2 storage for page illustrations, bound as `MEDIA` to bucket `sneezypenguin-media`.

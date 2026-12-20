@@ -181,7 +181,8 @@ describe("reading platform API", () => {
     const readerPayload = await readerBook.json();
     assert.equal(readerBook.status, 200);
     assert.equal(readerPayload.sessions, undefined);
-    assert.equal(readerPayload.flags, undefined);
+    assert.equal(readerPayload.session, null);
+    assert.deepEqual(readerPayload.flags, []);
     assert.equal(readerPayload.book.pdf_drive_file_id, undefined);
   });
 
