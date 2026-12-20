@@ -21,6 +21,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "sneezypenguin-media"
+    }
+  ],
   "vars": {
     "SESSION_VERSION": "1",
     "ALLOWED_ORIGIN": "https://read.sneezypenguin.com"

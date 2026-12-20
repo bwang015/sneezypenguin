@@ -1,14 +1,15 @@
-# Reading platform (Phase 2)
+# Reading platform (Phase 2b)
 
-Private reading shelf for `https://read.sneezypenguin.com/`. This folder is a Cloudflare Worker with static assets and a D1 database. It is **not** published by GitHub Pages.
+Private reading shelf for `https://read.sneezypenguin.com/`. This folder is a Cloudflare Worker with static assets, a D1 database, and a private R2 bucket for page illustrations. It is **not** published by GitHub Pages.
 
 Public git uses only generic labels: **Phonics Track**, **Sight-Word Track**, **Reader**, and **Admin**. Private track labels belong in D1 `track_admin_meta` and must be seeded outside this repo.
 
 Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the repo rule about staying self-contained).
 
-## What Phase 2 includes
+## What Phase 2b includes
 
-- Tokenized reader for published Phonics Track books, page by page
+- Tokenized reader for published Phonics Track books, shown as a landscape picture-book spread
+- Page illustrations stored privately in R2, with Admin upload/replace/remove and an auth-gated image read
 - Admin reading mode: tap a word to flag Needs work, tap again to undo, set a gap type, and review sentence context
 - Admin **View as…** preview of the Reader shelf, with a labeled banner and Back to Admin
 - Session feedback: mood taps (`happy`, `okay`, `wiped`) and voice-memo transcripts
@@ -16,6 +17,7 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 - Word-bank and track difficulty / pause / private-label controls
 - Signed webhook on feedback submit, with idempotency and the Los Angeles daily cap
 - Auth-gated `/reader.js` and `/admin.js`, batched page writes, and a Content-Security-Policy header
+- `https://` checks on Admin-supplied PDF and illustration URLs
 
 Sight-word track UI is parked for Phase 3.
 
@@ -23,6 +25,7 @@ Sight-word track UI is parked for Phase 3.
 
 - Node.js 22+
 - A Cloudflare account that already has D1 database `sneezypenguin-db` (`f63c4d1e-730b-49e0-9e46-93f92009cece`)
+- An R2 bucket named `sneezypenguin-media` (create it once before deploy)
 - Wrangler logged in (`npx wrangler login`) **or** `CLOUDFLARE_API_TOKEN` set in the environment (never commit the token)
 
 From this folder:
@@ -57,6 +60,16 @@ npx wrangler secret put BOOK_GEN_WEBHOOK_SECRET
 
 For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` and fill in the secrets. `.dev.vars` is gitignored.
 
+## Create the R2 media bucket
+
+Page illustrations stay private in R2. Create the bucket once:
+
+```bash
+npx wrangler r2 bucket create sneezypenguin-media
+```
+
+`wrangler.jsonc` binds that bucket as `MEDIA`. If the binding is missing, image upload and read APIs return `503` instead of crashing.
+
 ## Apply D1 migrations
 
 Local database (for `wrangler dev`):
@@ -71,7 +84,7 @@ Remote database (production). This writes to the live D1 database:
 npx wrangler d1 migrations apply sneezypenguin-db --remote
 ```
 
-Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Apply it before using the new feedback APIs.
+Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Apply both before using the matching APIs.
 
 Optional: seed private admin labels **outside git**, for example:
 
@@ -115,3 +128,5 @@ The Worker is named `sneezypenguin-reader` and is bound to custom domain `read.s
 - Pages and API responses send `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`
 - HTML responses also send a Content-Security-Policy that allows this origin, Google Fonts, and Cloudflare Web Analytics
 - `/reader.js` and `/book-view.js` require a Reader or Admin session. `/admin.js` requires Admin.
+- `PUT`/`DELETE /api/admin/books/:bookId/pages/:pageNum/image` require Admin. Uploads accept WebP, PNG, or JPEG up to 5 MB.
+- `GET /api/books/:bookId/pages/:pageNum/image` requires a Reader or Admin session and streams the private R2 object.

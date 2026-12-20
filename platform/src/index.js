@@ -23,6 +23,15 @@ import {
   securityHeaders,
   sessionCookie
 } from "./http.js";
+import {
+  etagMatches,
+  MAX_IMAGE_BYTES,
+  mediaBound,
+  pageImageKey,
+  publicPagePayload,
+  validateExternalHttpsUrl,
+  validateImageUpload
+} from "./media.js";
 import { tokenizePage } from "./tokenize.js";
 import { WEBHOOK_EVENT, deliverWebhook, webhookConfigured } from "./webhook.js";
 
@@ -169,6 +178,11 @@ async function handleAuthedApi(request, env, path, session) {
     return jsonResponse({ books: results || [] });
   }
 
+  match = path.match(/^\/api\/books\/([^/]+)\/pages\/([^/]+)\/image$/);
+  if (match && request.method === "GET") {
+    return getPageImage(request, env, decodeURIComponent(match[1]), match[2], session);
+  }
+
   match = path.match(/^\/api\/books\/([^/]+)$/);
   if (match && request.method === "GET") {
     return getBook(env, match[1], session);
@@ -204,6 +218,14 @@ async function handleAdminApi(request, env, path, session, ctx) {
 
   if (path === "/api/admin/books" && request.method === "POST") {
     return createBook(request, env);
+  }
+
+  match = path.match(/^\/api\/admin\/books\/([^/]+)\/pages\/([^/]+)\/image$/);
+  if (match && request.method === "PUT") {
+    return putPageImage(request, env, decodeURIComponent(match[1]), match[2]);
+  }
+  if (match && request.method === "DELETE") {
+    return deletePageImage(env, decodeURIComponent(match[1]), match[2]);
   }
 
   match = path.match(/^\/api\/admin\/books\/([^/]+)$/);
@@ -376,14 +398,32 @@ async function fetchAsset(request, env, path) {
   return env.ASSETS.fetch(new Request(url, { method: "GET" }));
 }
 
-async function getBook(env, bookId, session) {
+async function readerTrackScope(env) {
+  const { results } = await env.DB.prepare("SELECT id FROM tracks").all();
+  return new Set((results || []).map((row) => row.id));
+}
+
+async function loadVisibleBook(env, bookId, session) {
   const book = await env.DB.prepare("SELECT * FROM books WHERE id = ?").bind(bookId).first();
-  if (!book) return jsonResponse({ error: "Not found" }, 404);
-  if (session.role !== "admin" && book.status !== "published") {
-    return jsonResponse({ error: "Not found" }, 404);
+  if (!book) return { error: jsonResponse({ error: "Not found" }, 404) };
+  if (session.role !== "admin") {
+    if (book.status !== "published") {
+      return { error: jsonResponse({ error: "Not found" }, 404) };
+    }
+    const scope = await readerTrackScope(env);
+    if (!scope.has(book.track_id)) {
+      return { error: jsonResponse({ error: "Forbidden" }, 403) };
+    }
   }
+  return { book };
+}
+
+async function getBook(env, bookId, session) {
+  const visible = await loadVisibleBook(env, bookId, session);
+  if (visible.error) return visible.error;
+  const book = visible.book;
   const { results: pages } = await env.DB.prepare(
-    "SELECT book_id, page_num, image_url, text FROM book_pages WHERE book_id = ? ORDER BY page_num"
+    "SELECT book_id, page_num, image_url, image_key, image_content_type, image_updated_at, text FROM book_pages WHERE book_id = ? ORDER BY page_num"
   ).bind(bookId).all();
   const { results: tokens } = await env.DB.prepare(
     "SELECT book_id, page_num, word_index, token, kind, sentence_index, sentence_text, is_sight_target FROM page_tokens WHERE book_id = ? ORDER BY page_num, word_index"
@@ -399,7 +439,7 @@ async function getBook(env, bookId, session) {
       published_at: book.published_at,
       pdf_drive_url: book.pdf_drive_url || null
     },
-    pages: pages || [],
+    pages: (pages || []).map((page) => publicPagePayload(bookId, page, { admin: session.role === "admin" })),
     tokens: tokens || []
   };
 
@@ -545,6 +585,11 @@ async function createBook(request, env) {
   }
   const status = ["draft", "published", "archived"].includes(body.status) ? body.status : "draft";
   const source = body.source === "auto" ? "auto" : "manual";
+  const pdfCheck = validateExternalHttpsUrl(body.pdf_drive_url);
+  if (!pdfCheck.ok) return jsonResponse({ error: pdfCheck.error }, 400);
+  const pages = Array.isArray(body.pages) ? body.pages : [];
+  const pageUrlError = validatePageImageUrls(pages);
+  if (pageUrlError) return pageUrlError;
   const id = body.id || newId("book");
   const created = nowIso();
   const publishedAt = status === "published" ? created : null;
@@ -558,7 +603,7 @@ async function createBook(request, env) {
       number,
       title,
       body.level_snapshot != null ? Number(body.level_snapshot) : track.difficulty_level,
-      body.pdf_drive_url || null,
+      pdfCheck.url,
       body.pdf_drive_file_id || null,
       status,
       source,
@@ -568,7 +613,7 @@ async function createBook(request, env) {
   } catch {
     return jsonResponse({ error: "Book number already exists on this track" }, 409);
   }
-  await replacePages(env, id, Array.isArray(body.pages) ? body.pages : []);
+  await replacePages(env, id, pages);
   await audit(env, "create_book", "book", id, { track_id: trackId, number, status });
   return getBook(env, id, { role: "admin" });
 }
@@ -585,13 +630,23 @@ async function patchBook(request, env, bookId) {
   const title = body.title != null ? String(body.title).trim() : book.title;
   const status = body.status && ["draft", "published", "archived"].includes(body.status) ? body.status : book.status;
   const publishedAt = status === "published" ? book.published_at || nowIso() : book.published_at;
+  let pdfUrl = book.pdf_drive_url;
+  if (body.pdf_drive_url !== undefined) {
+    const pdfCheck = validateExternalHttpsUrl(body.pdf_drive_url);
+    if (!pdfCheck.ok) return jsonResponse({ error: pdfCheck.error }, 400);
+    pdfUrl = pdfCheck.url;
+  }
+  if (Array.isArray(body.pages)) {
+    const pageUrlError = validatePageImageUrls(body.pages);
+    if (pageUrlError) return pageUrlError;
+  }
   await env.DB.prepare(
     `UPDATE books SET title = ?, status = ?, published_at = ?, pdf_drive_url = ?, pdf_drive_file_id = ?, level_snapshot = ? WHERE id = ?`
   ).bind(
     title,
     status,
     publishedAt,
-    body.pdf_drive_url !== undefined ? body.pdf_drive_url : book.pdf_drive_url,
+    pdfUrl,
     body.pdf_drive_file_id !== undefined ? body.pdf_drive_file_id : book.pdf_drive_file_id,
     body.level_snapshot != null ? Number(body.level_snapshot) : book.level_snapshot,
     bookId
@@ -603,7 +658,21 @@ async function patchBook(request, env, bookId) {
   return getBook(env, bookId, { role: "admin" });
 }
 
+function validatePageImageUrls(pages) {
+  for (const page of pages) {
+    if (!page || page.image_url == null || page.image_url === "") continue;
+    const check = validateExternalHttpsUrl(page.image_url, { allowGatedPath: true });
+    if (!check.ok) return jsonResponse({ error: check.error }, 400);
+  }
+  return null;
+}
+
 async function replacePages(env, bookId, pages) {
+  const { results: existingRows } = await env.DB.prepare(
+    "SELECT page_num, image_url, image_key, image_content_type, image_updated_at FROM book_pages WHERE book_id = ?"
+  ).bind(bookId).all();
+  const existingByPage = new Map((existingRows || []).map((row) => [Number(row.page_num), row]));
+  const keptPages = new Set();
   const statements = [
     env.DB.prepare("DELETE FROM page_tokens WHERE book_id = ?").bind(bookId),
     env.DB.prepare("DELETE FROM book_pages WHERE book_id = ?").bind(bookId)
@@ -611,11 +680,27 @@ async function replacePages(env, bookId, pages) {
   for (const page of pages) {
     const pageNum = Number(page.page_num);
     if (!Number.isInteger(pageNum) || pageNum < 1) continue;
+    keptPages.add(pageNum);
     const text = String(page.text || "");
+    const previous = existingByPage.get(pageNum) || {};
+    let imageUrl = previous.image_url || null;
+    if (page.image_url !== undefined) {
+      const check = validateExternalHttpsUrl(page.image_url, { allowGatedPath: true });
+      imageUrl = check.gated ? previous.image_url || null : check.url;
+    }
     statements.push(
       env.DB.prepare(
-        "INSERT INTO book_pages (book_id, page_num, image_url, text) VALUES (?, ?, ?, ?)"
-      ).bind(bookId, pageNum, page.image_url || null, text)
+        `INSERT INTO book_pages (book_id, page_num, image_url, image_key, image_content_type, image_updated_at, text)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        bookId,
+        pageNum,
+        imageUrl,
+        previous.image_key || null,
+        previous.image_content_type || null,
+        previous.image_updated_at || null,
+        text
+      )
     );
     const tokens = tokenizePage(text);
     for (const token of tokens) {
@@ -637,6 +722,129 @@ async function replacePages(env, bookId, pages) {
     }
   }
   await runBatch(env, statements);
+  if (mediaBound(env)) {
+    for (const row of existingRows || []) {
+      if (!keptPages.has(Number(row.page_num)) && row.image_key) {
+        await env.MEDIA.delete(row.image_key);
+      }
+    }
+  }
+}
+
+function parsePageNum(value) {
+  const pageNum = Number(value);
+  if (!Number.isInteger(pageNum) || pageNum < 1) return null;
+  return pageNum;
+}
+
+async function loadBookPage(env, bookId, pageNum) {
+  const book = await env.DB.prepare("SELECT * FROM books WHERE id = ?").bind(bookId).first();
+  if (!book) return { error: jsonResponse({ error: "Not found" }, 404) };
+  const page = await env.DB.prepare(
+    "SELECT book_id, page_num, image_url, image_key, image_content_type, image_updated_at, text FROM book_pages WHERE book_id = ? AND page_num = ?"
+  ).bind(bookId, pageNum).first();
+  if (!page) return { error: jsonResponse({ error: "Not found" }, 404) };
+  return { book, page };
+}
+
+async function putPageImage(request, env, bookId, pageValue) {
+  if (!mediaBound(env)) {
+    return jsonResponse({ error: "Media storage is not configured" }, 503);
+  }
+  const pageNum = parsePageNum(pageValue);
+  if (!pageNum) return jsonResponse({ error: "Not found" }, 404);
+  const loaded = await loadBookPage(env, bookId, pageNum);
+  if (loaded.error) return loaded.error;
+
+  const declaredLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_IMAGE_BYTES) {
+    return jsonResponse({ error: "Image is too large" }, 413);
+  }
+
+  const buffer = await request.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  if (bytes.byteLength > MAX_IMAGE_BYTES) {
+    return jsonResponse({ error: "Image is too large" }, 413);
+  }
+  const checked = validateImageUpload(request.headers.get("Content-Type"), bytes);
+  if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
+
+  const nextKey = pageImageKey(bookId, pageNum, checked.ext);
+  const previousKey = loaded.page.image_key;
+  await env.MEDIA.put(nextKey, bytes, {
+    httpMetadata: { contentType: checked.mime }
+  });
+  if (previousKey && previousKey !== nextKey) {
+    await env.MEDIA.delete(previousKey);
+  }
+
+  const updatedAt = nowIso();
+  await env.DB.prepare(
+    "UPDATE book_pages SET image_key = ?, image_content_type = ?, image_updated_at = ? WHERE book_id = ? AND page_num = ?"
+  ).bind(nextKey, checked.mime, updatedAt, bookId, pageNum).run();
+  await audit(env, "put_page_image", "book_page", `${bookId}:${pageNum}`, {
+    image_key: nextKey,
+    content_type: checked.mime,
+    bytes: bytes.byteLength
+  });
+  const page = await env.DB.prepare(
+    "SELECT book_id, page_num, image_url, image_key, image_content_type, image_updated_at, text FROM book_pages WHERE book_id = ? AND page_num = ?"
+  ).bind(bookId, pageNum).first();
+  return jsonResponse({ page: publicPagePayload(bookId, page, { admin: true }) });
+}
+
+async function deletePageImage(env, bookId, pageValue) {
+  if (!mediaBound(env)) {
+    return jsonResponse({ error: "Media storage is not configured" }, 503);
+  }
+  const pageNum = parsePageNum(pageValue);
+  if (!pageNum) return jsonResponse({ error: "Not found" }, 404);
+  const loaded = await loadBookPage(env, bookId, pageNum);
+  if (loaded.error) return loaded.error;
+  if (loaded.page.image_key) {
+    await env.MEDIA.delete(loaded.page.image_key);
+  }
+  await env.DB.prepare(
+    "UPDATE book_pages SET image_key = NULL, image_content_type = NULL, image_updated_at = NULL WHERE book_id = ? AND page_num = ?"
+  ).bind(bookId, pageNum).run();
+  await audit(env, "delete_page_image", "book_page", `${bookId}:${pageNum}`, {
+    previous_key: loaded.page.image_key || null
+  });
+  const page = await env.DB.prepare(
+    "SELECT book_id, page_num, image_url, image_key, image_content_type, image_updated_at, text FROM book_pages WHERE book_id = ? AND page_num = ?"
+  ).bind(bookId, pageNum).first();
+  return jsonResponse({ page: publicPagePayload(bookId, page, { admin: true }) });
+}
+
+async function getPageImage(request, env, bookId, pageValue, session) {
+  const visible = await loadVisibleBook(env, bookId, session);
+  if (visible.error) return visible.error;
+  const pageNum = parsePageNum(pageValue);
+  if (!pageNum) return jsonResponse({ error: "Not found" }, 404);
+  const page = await env.DB.prepare(
+    "SELECT book_id, page_num, image_url, image_key, image_content_type, image_updated_at FROM book_pages WHERE book_id = ? AND page_num = ?"
+  ).bind(bookId, pageNum).first();
+  if (!page || !page.image_key) return jsonResponse({ error: "Not found" }, 404);
+  if (!mediaBound(env)) {
+    return jsonResponse({ error: "Media storage is not configured" }, 503);
+  }
+
+  const object = await env.MEDIA.get(page.image_key);
+  if (!object) return jsonResponse({ error: "Not found" }, 404);
+
+  const etag = object.httpEtag || (page.image_updated_at ? `"${page.image_updated_at}"` : null);
+  const headers = new Headers({
+    "Content-Type": page.image_content_type || "application/octet-stream",
+    "Cache-Control": "private, max-age=300",
+    "X-Content-Type-Options": "nosniff",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "no-referrer"
+  });
+  if (etag) headers.set("ETag", etag);
+  if (etag && etagMatches(request.headers.get("If-None-Match"), etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(object.body, { status: 200, headers });
 }
 
 async function runBatch(env, statements) {

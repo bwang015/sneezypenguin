@@ -94,8 +94,8 @@
         <input id="book-title" type="text" required>
         <label for="book-pdf">PDF Drive link (optional)</label>
         <input id="book-pdf" type="url">
-        <label for="book-image">Page 1 illustration URL (optional)</label>
-        <input id="book-image" type="url">
+        <label for="book-image">Page 1 illustration URL (optional, https:// only)</label>
+        <input id="book-image" type="url" placeholder="https://">
         <label for="book-page-1">Page 1 text</label>
         <textarea id="book-page-1" rows="3" required>The cat sat. A dog ran!</textarea>
         <label for="book-page-2">Page 2 text (optional)</label>
@@ -116,7 +116,7 @@
       <ul class="book-list" id="admin-books"></ul>
     </section>
 
-    <section class="card" id="admin-reader-card" hidden>
+    <section class="card book-card" id="admin-reader-card" hidden>
       <button type="button" class="btn" id="close-admin-book">Back to book list</button>
       <p class="status" id="admin-read-status" role="status"></p>
       <p class="muted">Admin reading mode: tap a word once to mark Needs work. Tap again to undo.</p>
@@ -182,7 +182,7 @@
       </div>
       <ul class="book-list" id="preview-books"></ul>
     </section>
-    <section class="card" id="preview-book-card" hidden>
+    <section class="card book-card" id="preview-book-card" hidden>
       <button type="button" class="btn" id="preview-back-shelf">Back to shelf</button>
       <div id="preview-book-view"></div>
     </section>

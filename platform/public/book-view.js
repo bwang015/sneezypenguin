@@ -1,4 +1,6 @@
 (function (global) {
+  var keyHandler = null;
+
   function tokensForPage(tokens, pageNum) {
     return (tokens || []).filter(function (token) {
       return Number(token.page_num) === Number(pageNum);
@@ -42,6 +44,32 @@
     });
   }
 
+  function isTypingTarget(target) {
+    if (!target) return false;
+    var tag = String(target.tagName || "").toLowerCase();
+    return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+  }
+
+  function bindPageKeys(handlers) {
+    if (keyHandler) {
+      document.removeEventListener("keydown", keyHandler);
+      keyHandler = null;
+    }
+    if (!handlers) return;
+    keyHandler = function (event) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (event.key === "ArrowLeft" && typeof handlers.onPrev === "function" && handlers.canPrev) {
+        event.preventDefault();
+        handlers.onPrev();
+      } else if (event.key === "ArrowRight" && typeof handlers.onNext === "function" && handlers.canNext) {
+        event.preventDefault();
+        handlers.onNext();
+      }
+    };
+    document.addEventListener("keydown", keyHandler);
+  }
+
   function renderPage(options) {
     var root = options.root;
     var payload = options.payload;
@@ -56,6 +84,7 @@
       empty.className = "status";
       empty.textContent = "This book has no pages yet.";
       root.appendChild(empty);
+      bindPageKeys(null);
       return;
     }
 
@@ -65,15 +94,22 @@
 
     var pageLabel = document.createElement("p");
     pageLabel.className = "page-label";
-    pageLabel.textContent = "Page " + page.page_num + " of " + pages.length;
+    pageLabel.textContent = "Page " + (pageIndex + 1) + " of " + pages.length;
     root.appendChild(pageLabel);
 
+    var spread = document.createElement("article");
+    spread.className = page.image_url ? "book-spread book-spread-illustrated" : "book-spread book-spread-text";
+    spread.setAttribute("aria-label", "Page " + (pageIndex + 1) + " of " + pages.length);
+
     if (page.image_url) {
+      var stage = document.createElement("figure");
+      stage.className = "spread-stage";
       var img = document.createElement("img");
       img.className = "page-illustration";
       img.src = page.image_url;
       img.alt = "Illustration for page " + page.page_num;
-      root.appendChild(img);
+      stage.appendChild(img);
+      spread.appendChild(stage);
     }
 
     var text = document.createElement("p");
@@ -131,7 +167,12 @@
         text.appendChild(document.createTextNode(" "));
       }
     });
-    root.appendChild(text);
+    spread.appendChild(text);
+    root.appendChild(spread);
+
+    if (typeof options.onAdminImage === "function") {
+      root.appendChild(renderAdminImageTools(page, options));
+    }
 
     if (payload.book.pdf_drive_url) {
       var pdf = document.createElement("p");
@@ -149,16 +190,18 @@
     nav.className = "page-nav";
     var prev = document.createElement("button");
     prev.type = "button";
-    prev.className = "btn";
-    prev.textContent = "Previous page";
+    prev.className = "btn page-turn";
+    prev.textContent = "← Previous page";
+    prev.setAttribute("aria-label", "Previous page");
     prev.disabled = pageIndex <= 0;
     prev.addEventListener("click", function () {
       if (typeof options.onPrev === "function") options.onPrev();
     });
     var nextBtn = document.createElement("button");
     nextBtn.type = "button";
-    nextBtn.className = "btn";
-    nextBtn.textContent = "Next page";
+    nextBtn.className = "btn page-turn";
+    nextBtn.textContent = "Next page →";
+    nextBtn.setAttribute("aria-label", "Next page");
     nextBtn.disabled = pageIndex >= pages.length - 1;
     nextBtn.addEventListener("click", function () {
       if (typeof options.onNext === "function") options.onNext();
@@ -166,12 +209,61 @@
     nav.appendChild(prev);
     nav.appendChild(nextBtn);
     root.appendChild(nav);
+
+    bindPageKeys({
+      canPrev: pageIndex > 0,
+      canNext: pageIndex < pages.length - 1,
+      onPrev: options.onPrev,
+      onNext: options.onNext
+    });
+  }
+
+  function renderAdminImageTools(page, options) {
+    var box = document.createElement("div");
+    box.className = "admin-image-tools";
+    var title = document.createElement("p");
+    title.className = "admin-image-label";
+    title.textContent = page.has_image || page.image_url
+      ? "Page illustration: present. Choose a new WebP, PNG, or JPEG to replace it."
+      : "Page illustration: none yet. Choose a WebP, PNG, or JPEG file.";
+    var label = document.createElement("label");
+    var inputId = "page-image-" + page.page_num;
+    label.setAttribute("for", inputId);
+    label.textContent = "Upload illustration for page " + page.page_num;
+    var input = document.createElement("input");
+    input.type = "file";
+    input.id = inputId;
+    input.accept = "image/webp,image/png,image/jpeg";
+    var status = document.createElement("p");
+    status.className = "status";
+    status.setAttribute("role", "status");
+    input.addEventListener("change", function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      options.onAdminImage({ action: "upload", page: page, file: file, statusEl: status });
+    });
+    box.appendChild(title);
+    box.appendChild(label);
+    box.appendChild(input);
+    if (page.image_key) {
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn";
+      remove.textContent = "Remove illustration";
+      remove.addEventListener("click", function () {
+        options.onAdminImage({ action: "delete", page: page, statusEl: status });
+      });
+      box.appendChild(remove);
+    }
+    box.appendChild(status);
+    return box;
   }
 
   global.SPBookView = {
     renderShelf: renderShelf,
     renderPage: renderPage,
     activeFlagMap: activeFlagMap,
-    flagKey: flagKey
+    flagKey: flagKey,
+    bindPageKeys: bindPageKeys
   };
 })(window);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Phase 2b)
+
+- Phase 2b of the reading platform: private page illustrations, a landscape picture-book reader, and Admin image upload. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (later)
 
 - Phase 2 of the reading platform: tokenized reader, Admin tap-to-flag, View as Reader preview, session feedback, and a signed book-generation webhook. See platform/CHANGELOG.md.

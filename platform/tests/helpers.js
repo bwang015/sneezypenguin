@@ -19,6 +19,7 @@ export function applyMigrations(sqlite) {
   sqlite.exec(readFileSync(join(root, "migrations/0001_initial.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "migrations/0002_seed_tracks.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "migrations/0003_phase2_feedback.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "migrations/0004_page_media.sql"), "utf8"));
 }
 
 export function createD1(sqlite) {
@@ -61,6 +62,37 @@ export function createD1(sqlite) {
   };
 }
 
+export function createMedia() {
+  const store = new Map();
+  return {
+    store,
+    async put(key, value, options = {}) {
+      const bytes = value instanceof Uint8Array
+        ? value
+        : value instanceof ArrayBuffer
+          ? new Uint8Array(value)
+          : new Uint8Array(await new Response(value).arrayBuffer());
+      store.set(key, {
+        bytes,
+        httpMetadata: options.httpMetadata || {},
+        httpEtag: `"${key}-${bytes.byteLength}"`
+      });
+    },
+    async get(key) {
+      const item = store.get(key);
+      if (!item) return null;
+      return {
+        body: item.bytes,
+        httpEtag: item.httpEtag,
+        httpMetadata: item.httpMetadata
+      };
+    },
+    async delete(key) {
+      store.delete(key);
+    }
+  };
+}
+
 export function createAssets() {
   const files = {
     "/login.html": readFileSync(join(root, "public/login.html"), "utf8"),
@@ -94,6 +126,7 @@ export async function createEnv(extra = {}) {
   const env = {
     DB: createD1(sqlite),
     ASSETS: createAssets(),
+    MEDIA: createMedia(),
     SESSION_SECRET,
     SESSION_VERSION: "1",
     ALLOWED_ORIGIN: ORIGIN,
@@ -154,4 +187,19 @@ export async function page(env, path, cookie) {
   const headers = {};
   if (cookie) headers.Cookie = `__Host-sp_session=${cookie}`;
   return handleRequest(new Request(`https://read.sneezypenguin.com${path}`, { headers }), env);
+}
+
+export async function uploadImage(env, path, { cookie, bytes, contentType, origin = ORIGIN, method = "PUT", extraHeaders = {} } = {}) {
+  const headers = {
+    "CF-Connecting-IP": "203.0.113.10",
+    Origin: origin,
+    "Content-Type": contentType,
+    ...extraHeaders
+  };
+  if (cookie) headers.Cookie = `__Host-sp_session=${cookie}`;
+  return handleRequest(new Request(`https://read.sneezypenguin.com${path}`, {
+    method,
+    headers,
+    body: bytes
+  }), env);
 }
