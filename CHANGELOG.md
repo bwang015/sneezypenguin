@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Full Screen reading mode)
+
+- The reading platform book viewer now has a Full Screen reading mode for Reader, Admin, and View as… preview. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Reader tap-to-flag)
 
 - Reader view and Admin View as… preview can tap a missed word to mark Needs work, then tap again to undo. See platform/CHANGELOG.md.

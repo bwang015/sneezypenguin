@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 (Full Screen reading mode)
+
+- Added a Full Screen toggle to the shared book view, with an icon, visible label, and `aria-pressed`. Reader view, Admin reading mode, and View as… preview all use the same control.
+- Full Screen uses a CSS full-viewport overlay sized to the iPad and desktop viewport, including safe-area padding. Site header, preview banner, and outer card chrome hide so the picture-book spread can fill the screen. Desktop browsers may also enter native fullscreen when that API works.
+- Page turns, arrow keys, swipe, and tap-to-flag keep working in Full Screen. Escape, Exit Full Screen, returning to the shelf, and closing the book all leave Full Screen cleanly.
+- Webhook signatures now use `X-SP-Signature: t=<unix_seconds>,v1=<hex>`, with the timestamp in Unix seconds. The signed payload is still `timestamp + "." + raw JSON body`.
+- Automated tests cover the Full Screen toggle, page-turn persistence, Escape and unmount exit, reading interactions, and the new webhook signature format.
+
 ## 2026-12-20 (Reader tap-to-flag)
 
 - Reader view and Admin View as… preview can tap a word once to mark Needs work and tap again to undo. Flagged words keep the dashed border, underline, pencil mark, Needs work label, and aria-pressed state.

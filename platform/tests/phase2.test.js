@@ -302,6 +302,9 @@ describe("phase 2 feedback, reader, and hardening", () => {
       body: rawBody
     });
     assert.equal(headers["X-SP-Signature"], expected);
+    assert.match(headers["X-SP-Signature"], /^t=\d{10},v1=[0-9a-f]{64}$/);
+    assert.match(String(headers["X-SP-Timestamp"]), /^\d{10}$/);
+    assert.equal(headers["X-SP-Signature"].startsWith("t=" + headers["X-SP-Timestamp"] + ",v1="), true);
     assert.equal(headers["X-SP-Idempotency-Key"], "test-submit-1");
 
     const replay = await api(env, `/api/admin/sessions/${sessionId}/submit`, {

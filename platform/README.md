@@ -9,6 +9,7 @@ Boyang authorized Cloudflare Workers + D1 for this platform (an exception to the
 ## What Phase 2b includes
 
 - Tokenized reader for published Phonics Track books, shown as a landscape picture-book spread
+- Full Screen reading mode for Reader, Admin reading view, and View as… preview
 - Page illustrations stored privately in R2, with Admin upload/replace/remove and an auth-gated image read
 - Reader and Admin **View as…** preview: tap a word to flag Needs work, tap again to undo
 - Admin reading mode: tap a word to flag Needs work, tap again to undo, set a gap type, and review sentence context
@@ -57,7 +58,7 @@ npx wrangler secret put BOOK_GEN_WEBHOOK_SECRET
 
 `SESSION_SECRET` should be a long random string. Changing `SESSION_VERSION` in `wrangler.jsonc` signs everyone out.
 
-`BOOK_GEN_WEBHOOK_URL` and `BOOK_GEN_WEBHOOK_SECRET` are optional. If either is unset, feedback still submits and the API returns `{ webhook: { status: "skipped_unconfigured" } }`. When both are set, submit sends an HMAC-SHA256 signed `POST` with headers `X-SP-Signature: sha256=<hex>`, `X-SP-Timestamp`, and `X-SP-Idempotency-Key`. The signature covers `timestamp + "." + raw JSON body`.
+`BOOK_GEN_WEBHOOK_URL` and `BOOK_GEN_WEBHOOK_SECRET` are optional. If either is unset, feedback still submits and the API returns `{ webhook: { status: "skipped_unconfigured" } }`. When both are set, submit sends an HMAC-SHA256 signed `POST` with headers `X-SP-Signature: t=<unix_seconds>,v1=<hex>`, `X-SP-Timestamp` (Unix seconds), and `X-SP-Idempotency-Key`. The signed payload is `timestamp + "." + raw JSON body`.
 
 For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` and fill in the secrets. `.dev.vars` is gitignored.
 

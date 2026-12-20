@@ -27,7 +27,8 @@
     bookCard.hidden = true;
     shelfCard.hidden = false;
     document.body.classList.remove("book-open-mode");
-    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
+    if (window.SPBookView.unmount) window.SPBookView.unmount();
+    else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     lede.textContent = "Published books on this shelf.";
     setBookStatus("", "");
   }
