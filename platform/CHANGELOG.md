@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 (Phase 2b)
+
+- Added private R2 storage for page illustrations, bound as `MEDIA` to bucket `sneezypenguin-media`.
+- Added D1 migration `0004_page_media.sql` so each page can record `image_key`, `image_content_type`, and `image_updated_at`.
+- Admin can upload, replace, or remove a page illustration (WebP, PNG, or JPEG, 5 MB max). The reader loads those pictures through an auth-gated image URL.
+- Illustrated pages now open as a landscape picture-book spread, with the artwork above large Andika words. Text-only pages stay centered with no empty frame.
+- Reader, Admin reading mode, and View as… preview share the same spread, page counter, and left/right page turns, including arrow keys.
+- Admin-supplied PDF and illustration links must use `https://`.
+- Automated tests cover the new migration, uploads, gated image reads, URL checks, and the rewritten book payload.
+
 ## 2026-12-20 (Phase 2)
 
 - Added the tokenized Phonics reader: published books open page by page, with illustrations, Prev/Next, and a PDF link when one is present.

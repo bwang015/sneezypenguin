@@ -36,6 +36,29 @@ body {
 .wrap-admin { width: min(880px, calc(100% - 2rem)); }
 .wrap-reader { width: min(760px, calc(100% - 2rem)); }
 
+body.book-open-mode .wrap-reader,
+body.book-open-mode .wrap-admin {
+  width: min(1080px, calc(100% - 1.5rem));
+  padding-top: 0.45rem;
+  padding-bottom: 0.8rem;
+}
+
+body.book-open-mode h1 {
+  font-size: clamp(1.45rem, 3.4vw, 2rem);
+}
+
+body.book-open-mode .lede {
+  display: none;
+}
+
+body.book-open-mode .topbar {
+  margin-bottom: 0.55rem;
+}
+
+body.book-open-mode .card {
+  padding: 0.9rem 0.95rem;
+}
+
 h1, h2 {
   font-family: "Baloo 2", "Trebuchet MS", sans-serif;
   line-height: 1.15;
@@ -250,26 +273,117 @@ dd { margin: 0.1rem 0 0; }
 #back-shelf, #close-admin-book, #preview-back-shelf {
   margin-bottom: 0.9rem;
 }
+
+.book-card {
+  background: #FFFDF8;
+}
+
+.book-spread {
+  background: #FFF9F0;
+  border: 3px solid var(--ink);
+  border-radius: 1.4rem;
+  box-shadow: 0 14px 30px rgba(27, 42, 74, 0.16);
+  padding: 1rem 1rem 1.2rem;
+}
+
+.book-spread-text {
+  min-height: 16rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.spread-stage {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.75rem;
+  padding: 0.45rem;
+  background: #fff;
+  border: 3px solid var(--card-line);
+  border-radius: 1.15rem;
+  box-shadow: inset 0 0 0 2px #fff, 0 8px 18px rgba(27, 42, 74, 0.12);
+}
+
 .page-illustration {
   display: block;
+  width: auto;
   max-width: 100%;
   height: auto;
-  border: 3px solid var(--card-line);
-  border-radius: 1rem;
-  margin: 0.75rem 0;
+  max-height: min(46vh, 26rem);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 0.85rem;
 }
 
 .page-text {
-  font-size: 1.45rem;
-  line-height: 1.8;
+  font-family: Andika, "Nunito", "Segoe UI", sans-serif;
+  font-size: clamp(1.45rem, 3.4vw, 2rem);
+  line-height: 1.7;
+  margin: 0;
+}
+
+@media (orientation: landscape) and (max-height: 860px) {
+  .page-illustration {
+    max-height: min(38vh, 18rem);
+  }
+  .book-spread {
+    padding: 0.65rem 0.75rem 0.7rem;
+  }
+  .page-text {
+    font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  }
+  body.book-open-mode .preview-banner {
+    padding: 0.45rem 0.8rem;
+  }
+  body.book-open-mode #preview-root h1 {
+    font-size: 1.35rem;
+  }
+}
+
+.book-spread-illustrated .page-text {
+  text-align: center;
+}
+
+.page-turn {
+  min-width: 10.5rem;
+}
+
+.page-turn:disabled {
+  border-style: dashed;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.admin-image-tools {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  border: 3px dashed var(--tag-line);
+  border-radius: 1rem;
+}
+
+.admin-image-label {
+  margin: 0 0 0.6rem;
+  font-weight: 700;
+}
+
+.admin-image-tools input[type="file"] {
+  width: 100%;
+  min-height: 3.2rem;
+  font: inherit;
+  margin-bottom: 0.75rem;
+}
+
+.admin-image-tools .btn {
+  margin-bottom: 0.4rem;
 }
 
 .token-static, .token-punct { padding: 0.05rem 0; }
 
 .token-word {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.2rem;
+  align-items: center;
+  gap: 0.35rem;
   margin: 0.05rem 0;
   padding: 0.04rem 0.02rem;
   border: 2px solid transparent;
@@ -285,23 +399,24 @@ dd { margin: 0.1rem 0 0; }
   font-weight: 700;
   text-decoration: underline;
   background: #fff;
-  padding: 0.1rem 0.22rem;
+  padding: 0.18rem 0.45rem;
 }
 
 .token-mark { font-weight: 700; }
 .token-badge {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 700;
   border: 2px solid var(--ink);
   border-radius: 999px;
-  padding: 0 0.35rem;
+  padding: 0.05rem 0.4rem;
+  text-decoration: none;
 }
 
 .page-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 
 .pdf-link {

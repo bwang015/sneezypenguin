@@ -19,12 +19,13 @@
   function api(path, options) {
     var opts = options || {};
     var headers = opts.headers || {};
-    if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    var raw = Boolean(opts.raw);
+    if (opts.body && !raw && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
     return fetch(path, {
       method: opts.method || "GET",
       credentials: "same-origin",
       headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
+      body: opts.body ? (raw ? opts.body : JSON.stringify(opts.body)) : undefined
     }).then(function (res) {
       return res.json().then(function (data) {
         return { res: res, data: data };
@@ -60,6 +61,8 @@
     document.getElementById("admin-root").hidden = on;
     document.getElementById("preview-root").hidden = !on;
     document.getElementById("preview-banner-label").textContent = "Previewing as Reader — " + trackLabel;
+    document.body.classList.toggle("book-open-mode", false);
+    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     if (on) loadPreviewShelf();
   }
 
@@ -77,6 +80,8 @@
     var list = document.getElementById("preview-books");
     document.getElementById("preview-shelf-card").hidden = false;
     document.getElementById("preview-book-card").hidden = true;
+    document.body.classList.remove("book-open-mode");
+    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     status.textContent = "Loading…";
     empty.hidden = true;
     api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
@@ -104,6 +109,7 @@
   function showPreviewBook() {
     document.getElementById("preview-shelf-card").hidden = true;
     document.getElementById("preview-book-card").hidden = false;
+    document.body.classList.add("book-open-mode");
     document.getElementById("preview-lede").textContent = "Read one page at a time.";
     window.SPBookView.renderPage({
       root: document.getElementById("preview-book-view"),
@@ -209,6 +215,7 @@
   function openAdminBook(book) {
     setStatus("admin-read-status", "", "Opening book…");
     document.getElementById("admin-reader-card").hidden = false;
+    document.body.classList.add("book-open-mode");
     api("/api/books/" + encodeURIComponent(book.id)).then(function (out) {
       if (!out.res.ok) {
         setStatus("admin-read-status", "error", "Could not open that book.");
@@ -259,6 +266,7 @@
       mode: canFlag ? "admin" : "reader",
       flags: current.flags,
       onToggleFlag: toggleFlag,
+      onAdminImage: handleAdminImage,
       onPrev: function () {
         current.pageIndex -= 1;
         renderAdminPage();
@@ -269,6 +277,56 @@
       }
     });
     renderFlags();
+  }
+
+  function handleAdminImage(event) {
+    if (!current.payload || !current.payload.book) return;
+    var bookId = current.payload.book.id;
+    var pageNum = event.page.page_num;
+    var statusEl = event.statusEl;
+    var path = "/api/admin/books/" + encodeURIComponent(bookId) + "/pages/" + encodeURIComponent(String(pageNum)) + "/image";
+    if (event.action === "delete") {
+      statusEl.className = "status";
+      statusEl.textContent = "Removing illustration…";
+      api(path, { method: "DELETE" }).then(function (out) {
+        if (!out.res.ok) {
+          statusEl.className = "status error";
+          statusEl.textContent = out.data.error || "Could not remove the illustration.";
+          return;
+        }
+        return reloadAdminBook();
+      });
+      return;
+    }
+    var file = event.file;
+    if (!file) return;
+    statusEl.className = "status";
+    statusEl.textContent = "Uploading illustration…";
+    api(path, {
+      method: "PUT",
+      raw: true,
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file
+    }).then(function (out) {
+      if (!out.res.ok) {
+        statusEl.className = "status error";
+        statusEl.textContent = out.data.error || "Could not upload the illustration.";
+        return;
+      }
+      return reloadAdminBook();
+    });
+  }
+
+  function reloadAdminBook() {
+    if (!current.payload || !current.payload.book) return Promise.resolve();
+    var pageIndex = current.pageIndex;
+    return api("/api/books/" + encodeURIComponent(current.payload.book.id)).then(function (out) {
+      if (!out.res.ok) return;
+      current.payload = out.data;
+      current.pageIndex = Math.min(pageIndex, Math.max(0, (out.data.pages || []).length - 1));
+      current.flags = out.data.flags || current.flags;
+      renderAdminPage();
+    });
   }
 
   function toggleFlag(token, isFlagged) {
@@ -333,6 +391,8 @@
     document.getElementById("admin-reader-card").hidden = true;
     document.getElementById("flag-tray").hidden = true;
     document.getElementById("feedback-card").hidden = true;
+    document.body.classList.remove("book-open-mode");
+    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     current.payload = null;
     current.sessionId = null;
   });

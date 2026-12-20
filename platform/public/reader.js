@@ -19,12 +19,15 @@
     current.pageIndex = 0;
     bookCard.hidden = true;
     shelfCard.hidden = false;
+    document.body.classList.remove("book-open-mode");
+    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     lede.textContent = "Published books on this shelf.";
   }
 
   function showBook() {
     shelfCard.hidden = true;
     bookCard.hidden = false;
+    document.body.classList.add("book-open-mode");
     lede.textContent = "Read one page at a time.";
     window.SPBookView.renderPage({
       root: bookView,
