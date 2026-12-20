@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sneezypenguin-reader",
+  "main": "./src/index.js",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "read.sneezypenguin.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sneezypenguin-db",
+      "database_id": "f63c4d1e-730b-49e0-9e46-93f92009cece",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "SESSION_VERSION": "1",
+    "ALLOWED_ORIGIN": "https://read.sneezypenguin.com"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}

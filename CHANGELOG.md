@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-20
+
+- Added a generic Reader card on the home page that opens https://read.sneezypenguin.com/. The card uses the same look as the other tiles and has no personal names.
+- Added the Phase 1 reading platform in `platform/` (Cloudflare Worker, static pages, and D1). See platform/CHANGELOG.md.
+- Home page cards sit in a 2-by-2 grid on tablet-width screens and a row of four on wide screens.
+
 ## 2026-12-06 (later still)
 
 - Vroom Count: the Sounds roads still leave the question to the grown-up, but after an answer they once again cheer or say try again (see miles-count/CHANGELOG.md).

@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local wrangler. Never commit real values.
+# Generate hashes with: npm run hash-passphrase
+READER_PASSPHRASE_HASH=pbkdf2_sha256$100000$REPLACE_SALT$REPLACE_HASH
+ADMIN_PASSPHRASE_HASH=pbkdf2_sha256$100000$REPLACE_SALT$REPLACE_HASH
+SESSION_SECRET=replace-with-a-long-random-string

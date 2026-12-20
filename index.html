@@ -166,8 +166,14 @@
 
     @media (min-width: 700px) {
       .games {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
         gap: 1.35rem;
+      }
+    }
+
+    @media (min-width: 980px) {
+      .games {
+        grid-template-columns: repeat(4, 1fr);
       }
     }
 
@@ -417,6 +423,13 @@
         url: "/ap-chem-unit3/",
         emoji: "⚗️",
         audience: "High school"
+      },
+      {
+        title: "Reader",
+        description: "A private reading shelf. Sign in to open books.",
+        url: "https://read.sneezypenguin.com/",
+        emoji: "📖",
+        audience: "Sign in"
       }
     ];
 
