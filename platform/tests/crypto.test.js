@@ -31,10 +31,11 @@ describe("PBKDF2 and session cookies", () => {
     const timestamp = "1710000000";
     const body = "{\"event\":\"read_session.submitted\"}";
     const signature = await signWebhook({ secret, timestamp, body });
-    assert.match(signature, /^sha256=[0-9a-f]{64}$/);
+    assert.match(signature, /^t=1710000000,v1=[0-9a-f]{64}$/);
     assert.equal(await verifyWebhookSignature({ secret, timestamp, body, signatureHeader: signature }), true);
     assert.equal(await verifyWebhookSignature({ secret, timestamp, body, signatureHeader: "sha256=00" }), false);
+    assert.equal(await verifyWebhookSignature({ secret, timestamp, body, signatureHeader: "t=1710000000,v1=00" }), false);
     const hex = await hmacSha256Hex(secret, `${timestamp}.${body}`);
-    assert.equal(signature, `sha256=${hex}`);
+    assert.equal(signature, `t=${timestamp},v1=${hex}`);
   });
 });

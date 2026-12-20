@@ -1,5 +1,11 @@
 (function (global) {
   var keyHandler = null;
+  var fullscreenActive = false;
+  var fullscreenRoot = null;
+  var lastRender = null;
+  var nativeSyncBound = false;
+  var swipeState = null;
+  var suppressClick = false;
 
   function tokensForPage(tokens, pageNum) {
     return (tokens || []).filter(function (token) {
@@ -19,6 +25,137 @@
       }
     });
     return map;
+  }
+
+  function classNames(el) {
+    return String((el && el.className) || "").split(/\s+/).filter(Boolean);
+  }
+
+  function hasClass(el, name) {
+    if (!el) return false;
+    if (el.classList && typeof el.classList.contains === "function") {
+      return el.classList.contains(name);
+    }
+    return classNames(el).indexOf(name) !== -1;
+  }
+
+  function addClass(el, name) {
+    if (!el || hasClass(el, name)) return;
+    if (el.classList && typeof el.classList.add === "function") {
+      el.classList.add(name);
+      return;
+    }
+    el.className = classNames(el).concat([name]).join(" ");
+  }
+
+  function removeClass(el, name) {
+    if (!el) return;
+    if (el.classList && typeof el.classList.remove === "function") {
+      el.classList.remove(name);
+      return;
+    }
+    el.className = classNames(el).filter(function (part) {
+      return part !== name;
+    }).join(" ");
+  }
+
+  function bodyEl() {
+    return global.document && document.body ? document.body : null;
+  }
+
+  function closestCard(el) {
+    var node = el;
+    while (node) {
+      if (hasClass(node, "book-card")) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  function nativeFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function requestNativeFullscreen(el) {
+    if (!el) return;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (typeof req !== "function") return;
+    try {
+      var result = req.call(el);
+      if (result && typeof result.catch === "function") {
+        result.catch(function () {});
+      }
+    } catch (err) {
+      // iPad Safari and some embedded browsers reject native fullscreen.
+    }
+  }
+
+  function exitNativeFullscreen() {
+    if (!nativeFullscreenElement()) return;
+    var exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof exit !== "function") return;
+    try {
+      var result = exit.call(document);
+      if (result && typeof result.catch === "function") {
+        result.catch(function () {});
+      }
+    } catch (err) {
+      // Ignore unsupported or already-exited native fullscreen.
+    }
+  }
+
+  function applyFullscreenChrome(on) {
+    var body = bodyEl();
+    if (on) {
+      addClass(body, "book-fullscreen-mode");
+      addClass(fullscreenRoot, "book-fullscreen");
+      addClass(closestCard(fullscreenRoot), "book-fullscreen");
+    } else {
+      removeClass(body, "book-fullscreen-mode");
+      removeClass(fullscreenRoot, "book-fullscreen");
+      removeClass(closestCard(fullscreenRoot), "book-fullscreen");
+    }
+  }
+
+  function bindNativeSync() {
+    if (nativeSyncBound || !document.addEventListener) return;
+    nativeSyncBound = true;
+    function onNativeChange() {
+      if (fullscreenActive && !nativeFullscreenElement()) {
+        exitFullscreen({ skipNative: true });
+      }
+    }
+    document.addEventListener("fullscreenchange", onNativeChange);
+    document.addEventListener("webkitfullscreenchange", onNativeChange);
+  }
+
+  function enterFullscreen(root) {
+    fullscreenRoot = root || fullscreenRoot || (lastRender && lastRender.root) || null;
+    fullscreenActive = true;
+    applyFullscreenChrome(true);
+    bindNativeSync();
+    requestNativeFullscreen(fullscreenRoot);
+    if (lastRender) renderPage(lastRender);
+  }
+
+  function exitFullscreen(options) {
+    var opts = options || {};
+    var wasActive = fullscreenActive;
+    fullscreenActive = false;
+    applyFullscreenChrome(false);
+    if (!opts.skipNative) exitNativeFullscreen();
+    fullscreenRoot = null;
+    if (wasActive && lastRender && !opts.skipRender) renderPage(lastRender);
+  }
+
+  function unmount() {
+    lastRender = null;
+    exitFullscreen({ skipRender: true });
+    bindPageKeys(null);
+  }
+
+  function isFullscreen() {
+    return fullscreenActive;
   }
 
   function renderShelf(listEl, books, onOpen) {
@@ -59,6 +196,11 @@
     keyHandler = function (event) {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (isTypingTarget(event.target)) return;
+      if (event.key === "Escape" && fullscreenActive) {
+        event.preventDefault();
+        exitFullscreen();
+        return;
+      }
       if (event.key === "ArrowLeft" && typeof handlers.onPrev === "function" && handlers.canPrev) {
         event.preventDefault();
         handlers.onPrev();
@@ -70,7 +212,86 @@
     document.addEventListener("keydown", keyHandler);
   }
 
+  function bindSwipe(spread, options, pageIndex, pageCount) {
+    if (!spread || !spread.addEventListener) return;
+    function point(event) {
+      if (event.changedTouches && event.changedTouches[0]) return event.changedTouches[0];
+      if (event.touches && event.touches[0]) return event.touches[0];
+      return event;
+    }
+    function onStart(event) {
+      var p = point(event);
+      swipeState = {
+        x: p.clientX,
+        y: p.clientY,
+        moved: false
+      };
+    }
+    function onMove(event) {
+      if (!swipeState) return;
+      var p = point(event);
+      if (Math.abs(p.clientX - swipeState.x) > 12 || Math.abs(p.clientY - swipeState.y) > 12) {
+        swipeState.moved = true;
+      }
+    }
+    function onEnd(event) {
+      if (!swipeState) return;
+      var p = point(event);
+      var dx = p.clientX - swipeState.x;
+      var dy = p.clientY - swipeState.y;
+      var swiped = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+      swipeState = null;
+      if (!swiped) return;
+      suppressClick = true;
+      if (event.preventDefault) event.preventDefault();
+      if (dx < 0 && pageIndex < pageCount - 1 && typeof options.onNext === "function") {
+        options.onNext();
+      } else if (dx > 0 && pageIndex > 0 && typeof options.onPrev === "function") {
+        options.onPrev();
+      }
+    }
+    spread.addEventListener("pointerdown", onStart);
+    spread.addEventListener("pointermove", onMove);
+    spread.addEventListener("pointerup", onEnd);
+    spread.addEventListener("touchstart", onStart);
+    spread.addEventListener("touchmove", onMove);
+    spread.addEventListener("touchend", onEnd);
+    spread.addEventListener("click", function (event) {
+      if (!suppressClick) return;
+      suppressClick = false;
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }, true);
+  }
+
+  function renderToolbar() {
+    var bar = document.createElement("div");
+    bar.className = "book-toolbar";
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "btn fullscreen-toggle";
+    toggle.setAttribute("aria-pressed", fullscreenActive ? "true" : "false");
+    toggle.setAttribute("aria-label", fullscreenActive ? "Exit Full Screen" : "Full Screen");
+    var icon = document.createElement("span");
+    icon.className = "fullscreen-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = fullscreenActive ? "↙" : "⛶";
+    var label = document.createElement("span");
+    label.className = "fullscreen-label";
+    label.textContent = fullscreenActive ? "Exit Full Screen" : "Full Screen";
+    toggle.appendChild(icon);
+    toggle.appendChild(document.createTextNode(" "));
+    toggle.appendChild(label);
+    toggle.addEventListener("click", function () {
+      if (fullscreenActive) exitFullscreen();
+      else enterFullscreen(lastRender && lastRender.root);
+    });
+    bar.appendChild(toggle);
+    return bar;
+  }
+
   function renderPage(options) {
+    lastRender = options;
     var root = options.root;
     var payload = options.payload;
     var pageIndex = options.pageIndex;
@@ -78,15 +299,22 @@
     var flags = options.flags || [];
     var pages = payload.pages || [];
     var page = pages[pageIndex];
+    if (fullscreenActive) {
+      fullscreenRoot = root;
+      applyFullscreenChrome(true);
+    }
     root.innerHTML = "";
     if (!page) {
+      root.appendChild(renderToolbar());
       var empty = document.createElement("p");
       empty.className = "status";
       empty.textContent = "This book has no pages yet.";
       root.appendChild(empty);
-      bindPageKeys(null);
+      bindPageKeys({ canPrev: false, canNext: false });
       return;
     }
+
+    root.appendChild(renderToolbar());
 
     var heading = document.createElement("h2");
     heading.textContent = payload.book.title;
@@ -169,6 +397,7 @@
       }
     });
     spread.appendChild(text);
+    bindSwipe(spread, options, pageIndex, pages.length);
     root.appendChild(spread);
 
     if (mode === "admin" && typeof options.onAdminImage === "function") {
@@ -253,6 +482,10 @@
     renderPage: renderPage,
     activeFlagMap: activeFlagMap,
     flagKey: flagKey,
-    bindPageKeys: bindPageKeys
+    bindPageKeys: bindPageKeys,
+    enterFullscreen: enterFullscreen,
+    exitFullscreen: exitFullscreen,
+    isFullscreen: isFullscreen,
+    unmount: unmount
   };
 })(window);

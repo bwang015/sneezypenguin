@@ -62,7 +62,8 @@
     document.getElementById("preview-root").hidden = !on;
     document.getElementById("preview-banner-label").textContent = "Previewing as Reader — " + trackLabel;
     document.body.classList.toggle("book-open-mode", false);
-    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
+    if (window.SPBookView.unmount) window.SPBookView.unmount();
+    else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     if (on) loadPreviewShelf();
   }
 
@@ -81,7 +82,8 @@
     document.getElementById("preview-shelf-card").hidden = false;
     document.getElementById("preview-book-card").hidden = true;
     document.body.classList.remove("book-open-mode");
-    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
+    if (window.SPBookView.unmount) window.SPBookView.unmount();
+    else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     status.textContent = "Loading…";
     empty.hidden = true;
     api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
@@ -430,7 +432,8 @@
     document.getElementById("flag-tray").hidden = true;
     document.getElementById("feedback-card").hidden = true;
     document.body.classList.remove("book-open-mode");
-    if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
+    if (window.SPBookView.unmount) window.SPBookView.unmount();
+    else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     current.payload = null;
     current.sessionId = null;
   });

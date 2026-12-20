@@ -1086,7 +1086,7 @@ async function decideAndFireWebhook(env, sessionRow, idempotencyKey, ctx) {
 
   const payload = await buildWebhookPayload(env, sessionRow, track, localDate, idempotencyKey);
   const body = JSON.stringify(payload);
-  const timestamp = String(Math.floor(Date.now() / 1000));
+  const timestamp = Math.floor(Date.now() / 1000);
   const runId = await recordGeneration(env, {
     trackId: sessionRow.track_id,
     localDate,
