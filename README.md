@@ -11,6 +11,7 @@ A kid-friendly home page for learning games, plus the games themselves in this o
 - `capy-math/` — Capy's Learning Adventure
 - `miles-count/` — Vroom Count
 - `ap-chem-unit3/` — AP Chem Unit 3 Quest
+- `platform/` — private reading shelf at `read.sneezypenguin.com` (Cloudflare Worker + D1; not served by GitHub Pages)
 
 ## How to add a game
 
@@ -28,7 +29,7 @@ Open `index.html` and find the `GAMES` array at the top of the `<script>` block.
 
 That is the only change you need. The page builds the cards from this list.
 
-Use a root-relative URL that starts with `/` (for example `/my-new-game/`) so the link works on `sneezypenguin.com`. Put the new game itself in a matching folder of this repo.
+Use a root-relative URL that starts with `/` (for example `/my-new-game/`) so the link works on `sneezypenguin.com`. Put the new game itself in a matching folder of this repo. The Reader card is the exception: it uses the full `https://read.sneezypenguin.com/` address because that shelf is a separate Worker.
 
 Keep the page public-safe: no last names, school names, photos, or other private details.
 

@@ -30,7 +30,13 @@ To add a card, append one object and put the game in a matching folder. Use a ro
 
 Fields: `title`, `description`, `url`, `emoji`, `audience`.
 
-Current cards: Capy's Learning Adventure (`/capy-math/`, Kindergarten), Vroom Count (`/miles-count/`, Preschool), AP Chem Unit 3 Quest (`/ap-chem-unit3/`, High school).
+Current cards: Capy's Learning Adventure (`/capy-math/`, Kindergarten), Vroom Count (`/miles-count/`, Preschool), AP Chem Unit 3 Quest (`/ap-chem-unit3/`, High school), Reader (`https://read.sneezypenguin.com/`, Sign in).
+
+The Reader card is the one exception to the root-relative `url` rule: it points at the reading platform on its own subdomain.
+
+### Reading platform
+
+`platform/` is a Cloudflare Worker + Static Assets + D1 app for `read.sneezypenguin.com`. It is **not** published by GitHub Pages. Boyang authorized Workers + D1 for this platform (an exception to hard rule 8). Public git must use only generic labels (`Phonics Track`, `Sight-Word Track`, `Reader`, `Admin`). Private track labels live only in D1 `track_admin_meta`, seeded outside git. Do not add a reset button to kid-facing reader UI. Every HTML page under `platform/public/` must keep the Cloudflare Web Analytics snippet. See `platform/README.md` for migrate, secret, and deploy commands.
 
 ### Games
 
@@ -58,7 +64,7 @@ Never change localStorage keys, or save-code prefixes and formats, in a way that
 5. **Kid-friendly.** Big touch targets, a readable font (Andika where letters matter, with a fallback), no ads, no trackers besides the Cloudflare snippet above, no external accounts, and no chat.
 6. **Do not change or delete** `CNAME` or `.nojekyll`.
 7. **Changelog.** Add a dated entry to the `CHANGELOG.md` of every folder you touch (and the root `CHANGELOG.md` if the home page or repo-wide docs change).
-8. **Stay self-contained.** Do not add new external libraries or services unless asked.
+8. **Stay self-contained.** Do not add new external libraries or services unless asked. Exception: the reading platform in `platform/` may use Cloudflare Workers and D1, as authorized for `read.sneezypenguin.com`.
 9. **Do not generate or add photos of real kids.**
 
 ## Workflow
