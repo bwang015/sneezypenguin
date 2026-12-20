@@ -1,3 +1,11 @@
+## 2026-12-20 — Sight Words flashcards
+- New **Sight Words** tile on the Vroom Count map, in a Words group. It uses the same big cards, thick borders, and labels as the other roads.
+- 50 preschool sight words (40 Pre-Primer, then 10 Primer). The deck starts with the first 5 words so it stays small. Three **✓ Got it** answers in a row mark a word **★ Mastered** and unlock the next word, up to all 50. A **New word unlocked!** banner names the new word.
+- Each card is one giant word. Tap the card or **🔊 Hear Word** to hear it, with a bounce, sparkle, and chime. **✓ Got it** has a thick solid border and a check mark. **✗ Try again** has a dashed border, an X, and a refresh mark. Prev, Next, swipe, and arrow keys still move between cards. Home and Map go back.
+- **✗ Try again** sets that word's streak back to 0, says the word, and brings it back 1 or 2 cards later. The next card prefers words still being learned and recently missed, does not repeat the same word twice in a row unless it is the only one left, and mixes mastered words back in now and then.
+- Stars go into the usual Vroom Count total: 1 star every 3 Got it answers, plus 1 bonus star when a word is mastered. Unlocked count, streaks, mastery, and missed words save with the usual progress on this device. Save codes stay version 3 and still load. There is no reset button.
+- The progress pill always shows both numbers in words: Unlocked X / 50 and Mastered Y / 50. The current card shows streak stars or a Mastered badge, not color alone.
+
 ## 2026-12-06 (later still) — Sounds roads: after-answer praise is back
 - The Sounds roads still leave the question to the grown-up: no spoken prompt, no 🔊 / "Tap to hear" button, and no "Listen first" note. The first-tap "Vroom!" unlock is back, including when the first tap is a Sounds card, so praise works on iPad Safari.
 - After a right answer, Yaya (or Rex) again says the same praise as before, plus the short answer line from the old Sounds roads, and "Level up!" or a prize line when those happen. After a miss, the same try-again lines come back. The spoken lines are:
