@@ -1,11 +1,11 @@
-import { useState, useEffect, useGrokTheme } from "grok/canvas";
+import { useState, useEffect, useRef, useGrokTheme } from "grok/canvas";
 import type { CSSProperties } from "grok/canvas";
 
 type Mode = "count" | "add" | "take" | "compare" | "find" | "quick" | "letters" | "fsound" | "rhyme" | "lsound" | "blend";
 type Kind = "car" | "ball" | "penguin" | "truck" | "rocket";
 type Slot = "head" | "face" | "back" | "hold";
 type Buddy = "yaya" | "rex";
-type Screen = "home" | "dress" | "play" | "garage" | "grownup";
+type Screen = "home" | "dress" | "play" | "garage" | "grownup" | "sight";
 type Layout = "row" | "rows5" | "scatter" | "tens" | "dice";
 type Spot = { x: number; y: number };
 type Ask = "more" | "fewer";
@@ -50,6 +50,17 @@ type Save = {
   fewerDone: boolean;
   review: string[];
   blendOpen: boolean;
+  sight: SightSave;
+};
+type SightDue = { word: string; wait: number };
+type SightSave = {
+  unlockedCount: number;
+  streak: { [word: string]: number };
+  mastered: string[];
+  missed: string[];
+  due: SightDue[];
+  gotTotal: number;
+  lastWord: string;
 };
 type Item = { id: string; slot: Slot; name: string; cost: number };
 type CarBody = "race" | "sedan" | "truck" | "bus" | "van" | "monster" | "dump" | "tow" | "mixer" | "tractor" | "pickup" | "dozer" | "jeep" | "limo";
@@ -72,6 +83,19 @@ const MAP_GROUPS: Array<{ title: string; emoji: string; modes: Mode[] }> = [
   { title: "Sounds", emoji: "🗣️", modes: ["fsound", "rhyme", "lsound", "blend"] },
 ];
 const MAP_MODES: Mode[] = ["add", "take", "letters", "fsound", "rhyme", "lsound", "blend"];
+// 40 Dolch Pre-Primer words, then 10 top Primer words. Same list as src/sight_words.json.
+const SIGHT_WORDS: string[] = [
+  "a", "and", "away", "big", "blue", "can", "come", "down", "find", "for",
+  "funny", "go", "help", "here", "I", "in", "is", "it", "jump", "little",
+  "look", "make", "me", "my", "not", "one", "play", "red", "run", "said",
+  "see", "the", "three", "to", "two", "up", "we", "where", "yellow", "you",
+  "all", "am", "are", "at", "be", "do", "good", "have", "he", "no",
+];
+const SIGHT_START = 5;
+const SIGHT_MASTER_STREAK = 3;
+const SIGHT_STAR_EVERY_GOT = 3;
+const SIGHT_REVIEW_RATE = 0.2;
+const SIGHT_FONT = 'ui-rounded, "Nunito", Arial, sans-serif';
 const SLOTS: Slot[] = ["head", "face", "back", "hold"];
 const NO_OUTFIT: Outfit = { head: "none", face: "none", back: "none", hold: "none" };
 const ITEM_COLORS = [
@@ -1075,6 +1099,7 @@ function defaultSave(): Save {
   return {
     v: SAVE_VERSION, stars: 0, levels: defaultLevels(), head: "none", face: "none", back: "none", hold: "none", unlocked: ["none"],
     buddy: "yaya", rex: { ...NO_OUTFIT }, garage: emptyGarage(), fewerRun: 0, fewerDone: false, review: [], blendOpen: false,
+    sight: defaultSight(),
   };
 }
 
@@ -1144,6 +1169,7 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
       v?: unknown; stars?: unknown; level?: unknown; levels?: unknown;
       head?: unknown; face?: unknown; back?: unknown; hold?: unknown; unlocked?: unknown;
       buddy?: unknown; rex?: unknown; garage?: unknown; fewerRun?: unknown; fewerDone?: unknown; review?: unknown; blendOpen?: unknown;
+      sight?: unknown;
     };
     if (!v || typeof v !== "object") return { save: base, migrated: false };
     if (typeof v.stars === "number" && isFinite(v.stars) && v.stars >= 0) base.stars = Math.floor(v.stars);
@@ -1199,6 +1225,8 @@ function parseSave(raw: string): { save: Save; migrated: boolean } {
     }
     // Blend Train, once open, stays open (a step-down can take a level back under 10).
     base.blendOpen = base.blendOpen || v.blendOpen === true || blendReached(base.levels);
+    // Sight Words progress (added Dec 2026; older saves start with the first 5 words).
+    base.sight = normalizeSight(v.sight);
   } catch (e) {
     return { save: defaultSave(), migrated: false };
   }
@@ -1532,6 +1560,199 @@ function installSpeechUnlock(): () => void {
   };
   events.forEach((ev) => document.addEventListener(ev, handler, true));
   return () => events.forEach((ev) => document.removeEventListener(ev, handler, true));
+}
+
+// Cheerful chime for Sight Words. This game has no mute switch; if Web Audio is missing, skip the sound.
+let sightAudio: AudioContext | null = null;
+function playSightChime(): void {
+  try {
+    const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const AC = w.AudioContext || w.webkitAudioContext;
+    if (!AC) return;
+    if (!sightAudio) sightAudio = new AC();
+    if (sightAudio.state === "suspended") sightAudio.resume();
+    const now = sightAudio.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    for (let i = 0; i < notes.length; i++) {
+      const osc = sightAudio.createOscillator();
+      const gain = sightAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.value = notes[i];
+      const t0 = now + i * 0.07;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+      osc.connect(gain);
+      gain.connect(sightAudio.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.2);
+    }
+  } catch (e) { /* no audio on this device */ }
+}
+
+function defaultSight(): SightSave {
+  return { unlockedCount: SIGHT_START, streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
+}
+
+function clampSightUnlocked(n: number): number {
+  if (!isFinite(n) || n < SIGHT_START) return SIGHT_START;
+  if (n > SIGHT_WORDS.length) return SIGHT_WORDS.length;
+  return Math.floor(n);
+}
+
+function knownSightWord(word: unknown): word is string {
+  return typeof word === "string" && SIGHT_WORDS.indexOf(word) >= 0;
+}
+
+function normalizeSight(raw: unknown): SightSave {
+  const base = defaultSight();
+  if (!raw || typeof raw !== "object") return base;
+  const v = raw as {
+    unlockedCount?: unknown; streak?: unknown; mastered?: unknown; missed?: unknown;
+    due?: unknown; gotTotal?: unknown; lastWord?: unknown;
+  };
+  base.unlockedCount = clampSightUnlocked(typeof v.unlockedCount === "number" ? v.unlockedCount : SIGHT_START);
+  const unlocked = SIGHT_WORDS.slice(0, base.unlockedCount);
+  if (v.streak && typeof v.streak === "object") {
+    const st = v.streak as { [k: string]: unknown };
+    for (let i = 0; i < unlocked.length; i++) {
+      const w = unlocked[i];
+      const n = st[w];
+      if (typeof n === "number" && isFinite(n) && n > 0) base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
+    }
+  }
+  if (Array.isArray(v.mastered)) {
+    for (let i = 0; i < v.mastered.length; i++) {
+      const w = v.mastered[i];
+      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.mastered.indexOf(w) < 0) base.mastered.push(w);
+    }
+  }
+  if (Array.isArray(v.missed)) {
+    for (let i = 0; i < v.missed.length; i++) {
+      const w = v.missed[i];
+      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.missed.indexOf(w) < 0) base.missed.push(w);
+    }
+  }
+  if (Array.isArray(v.due)) {
+    for (let i = 0; i < v.due.length; i++) {
+      const d = v.due[i] as { word?: unknown; wait?: unknown };
+      if (!d || typeof d !== "object" || !knownSightWord(d.word) || unlocked.indexOf(d.word) < 0) continue;
+      const wait = typeof d.wait === "number" && isFinite(d.wait) ? Math.max(0, Math.min(3, Math.floor(d.wait))) : 1;
+      base.due.push({ word: d.word, wait });
+    }
+  }
+  if (typeof v.gotTotal === "number" && isFinite(v.gotTotal) && v.gotTotal >= 0) base.gotTotal = Math.floor(v.gotTotal);
+  if (knownSightWord(v.lastWord) && unlocked.indexOf(v.lastWord) >= 0) base.lastWord = v.lastWord;
+  return base;
+}
+
+function unlockedSightWords(sight: SightSave): string[] {
+  return SIGHT_WORDS.slice(0, clampSightUnlocked(sight.unlockedCount));
+}
+
+function sightMastered(sight: SightSave, word: string): boolean {
+  return sight.mastered.indexOf(word) >= 0;
+}
+
+function withoutLastWord(list: string[], last: string): string[] {
+  const filtered = list.filter((w) => w !== last);
+  return filtered.length ? filtered : list;
+}
+
+function pickFromWords(list: string[]): string {
+  if (!list.length) return SIGHT_WORDS[0];
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function pickSightWord(sight: SightSave): string {
+  const unlocked = unlockedSightWords(sight);
+  const active = unlocked.filter((w) => !sightMastered(sight, w));
+  const mastered = unlocked.filter((w) => sightMastered(sight, w));
+  const last = sight.lastWord || "";
+  const dueNow: string[] = [];
+  for (let i = 0; i < sight.due.length; i++) {
+    const d = sight.due[i];
+    if (d.wait <= 0 && unlocked.indexOf(d.word) >= 0 && dueNow.indexOf(d.word) < 0) dueNow.push(d.word);
+  }
+  if (dueNow.length) {
+    const duePick = dueNow.filter((w) => w !== last);
+    if (duePick.length) return pickFromWords(duePick);
+    if (unlocked.length === 1) return last;
+  }
+  if (mastered.length && active.length && Math.random() < SIGHT_REVIEW_RATE) {
+    return pickFromWords(withoutLastWord(mastered, last));
+  }
+  const missedActive = active.filter((w) => sight.missed.indexOf(w) >= 0 && w !== last);
+  const pool = missedActive.length ? missedActive : (active.length ? active : unlocked);
+  return pickFromWords(withoutLastWord(pool, last));
+}
+
+function applySightGotIt(sight: SightSave, word: string): { sight: SightSave; stars: number; masteredNow: boolean; newWord: string; note: string; speak: string } {
+  const next = normalizeSight(sight);
+  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) {
+    return { sight: next, stars: 0, masteredNow: false, newWord: "", note: "", speak: "" };
+  }
+  const streak = (next.streak[word] || 0) + 1;
+  next.streak[word] = Math.min(SIGHT_MASTER_STREAK, streak);
+  next.gotTotal += 1;
+  next.missed = next.missed.filter((w) => w !== word);
+  next.due = next.due.filter((d) => d.word !== word);
+  let stars = 0;
+  let note = "✓ Got it!";
+  let speak = "Got it!";
+  if (next.gotTotal % SIGHT_STAR_EVERY_GOT === 0) {
+    stars += 1;
+    note += " ⭐ Star!";
+    speak += " You got a star!";
+  }
+  let masteredNow = false;
+  let newWord = "";
+  if (streak >= SIGHT_MASTER_STREAK && next.mastered.indexOf(word) < 0) {
+    next.mastered.push(word);
+    masteredNow = true;
+    stars += 1;
+    note += " ★ Mastered " + word + "! ⭐ Bonus star!";
+    speak += " Mastered! Bonus star!";
+    if (next.unlockedCount < SIGHT_WORDS.length) {
+      next.unlockedCount += 1;
+      newWord = SIGHT_WORDS[next.unlockedCount - 1];
+      note += " New word unlocked: " + newWord + "!";
+      speak += " New word unlocked: " + newWord + "!";
+    }
+  }
+  return { sight: next, stars, masteredNow, newWord, note, speak };
+}
+
+function applySightTryAgain(sight: SightSave, word: string): { sight: SightSave; speak: string } {
+  const next = normalizeSight(sight);
+  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) return { sight: next, speak: word };
+  next.streak[word] = 0;
+  if (next.missed.indexOf(word) < 0) next.missed.push(word);
+  const wait = Math.random() < 0.5 ? 1 : 2;
+  next.due = next.due.filter((d) => d.word !== word);
+  next.due.push({ word, wait });
+  return { sight: next, speak: word };
+}
+
+function markSightShown(sight: SightSave, word: string): SightSave {
+  const next = normalizeSight(sight);
+  const due: SightDue[] = [];
+  for (let i = 0; i < next.due.length; i++) {
+    if (next.due[i].word === word) continue;
+    due.push({ word: next.due[i].word, wait: Math.max(0, next.due[i].wait - 1) });
+  }
+  next.due = due;
+  next.lastWord = word;
+  return next;
+}
+
+function addSaveStars(save: Save, add: number): Save {
+  if (add <= 0) return save;
+  const stars = save.stars + add;
+  const unlocked = save.unlocked.slice();
+  const earned = unlockedFor(stars);
+  for (let i = 0; i < earned.length; i++) if (unlocked.indexOf(earned[i]) < 0) unlocked.push(earned[i]);
+  return { ...save, stars, unlocked, garage: normalizeGarage(save.garage, stars) };
 }
 
 function makeBoomBits(): BoomBit[] {
@@ -2503,6 +2724,15 @@ export default function App() {
   const [resolving, setResolving] = useState<boolean>(false);
   const [dressWho, setDressWho] = useState<Buddy>(boot.save.buddy);
   const [garagePick, setGaragePick] = useState<number>(-1);
+  const [sightWord, setSightWord] = useState<string>(SIGHT_WORDS[0]);
+  const [sightAnim, setSightAnim] = useState<number>(0);
+  const [sightToast, setSightToast] = useState<string>("");
+  const [sightBanner, setSightBanner] = useState<string>("");
+  const [sightAnswered, setSightAnswered] = useState<boolean>(false);
+  const [sightHistory, setSightHistory] = useState<string[]>([]);
+  const swipeX = useRef<number | null>(null);
+  const saveRef = useRef<Save>(boot.save);
+  saveRef.current = save;
   const [holdPct, setHoldPct] = useState<number>(0);
   const [codeInput, setCodeInput] = useState<string>("");
   const [codePreview, setCodePreview] = useState<Save | null>(null);
@@ -2528,6 +2758,21 @@ export default function App() {
       stallListener = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (screen !== "sight") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        skipSight(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        skipSight(-1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, sightWord, sightHistory]);
 
   useEffect(() => {
     setHop(true);
@@ -2629,7 +2874,102 @@ export default function App() {
     setBoom(false);
     setGaragePick(-1);
     setNextLv(0);
+    setSightToast("");
     stopSpeech();
+  }
+
+  function showSightWord(word: string, speakWord: boolean, pushHistory: boolean): void {
+    const current = saveRef.current;
+    const sight = markSightShown(current.sight, word);
+    const nextSave = { ...current, sight };
+    saveRef.current = nextSave;
+    setSave(nextSave);
+    if (pushHistory) setSightHistory((h) => h.concat([sightWord]).slice(-20));
+    setSightWord(word);
+    setSightAnim((k) => k + 1);
+    setSightAnswered(false);
+    playSightChime();
+    if (speakWord) say(word);
+  }
+
+  function startSight(): void {
+    activeToken++;
+    gate.busy = true;
+    setUnlockNote("");
+    setSightToast("");
+    setSightBanner("");
+    setSightHistory([]);
+    setScreen("sight");
+    const word = pickSightWord(saveRef.current.sight);
+    showSightWord(word, true, false);
+  }
+
+  function hearSightWord(): void {
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(sightWord);
+  }
+
+  function skipSight(dir: number): void {
+    if (dir < 0) {
+      if (!sightHistory.length) return;
+      const prev = sightHistory[sightHistory.length - 1];
+      setSightHistory((h) => h.slice(0, -1));
+      showSightWord(prev, true, false);
+      return;
+    }
+    const word = pickSightWord(saveRef.current.sight);
+    showSightWord(word, true, true);
+  }
+
+  function sightGotIt(): void {
+    if (sightAnswered) return;
+    setSightAnswered(true);
+    const current = saveRef.current;
+    const got = applySightGotIt(current.sight, sightWord);
+    let next = addSaveStars({ ...current, sight: got.sight }, got.stars);
+    if (got.stars > 0) {
+      const fresh = rewardsBetween(current.stars, next.stars);
+      if (fresh.length) {
+        const prize = unlockMessage(fresh);
+        got.note += " " + prize.text;
+        got.speak += " " + prize.speak;
+      }
+    }
+    saveRef.current = next;
+    setSave(next);
+    setSightToast(got.note);
+    setSightBanner(got.newWord ? "New word unlocked: " + got.newWord : (got.masteredNow ? "Mastered " + sightWord + "!" : ""));
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(got.speak);
+    const upcoming = pickSightWord(next.sight);
+    const token = activeToken;
+    window.setTimeout(() => {
+      if (token !== activeToken) return;
+      showSightWord(upcoming, false, true);
+    }, 900);
+  }
+
+  function sightTryAgain(): void {
+    if (sightAnswered) return;
+    setSightAnswered(true);
+    const current = saveRef.current;
+    const miss = applySightTryAgain(current.sight, sightWord);
+    const next = { ...current, sight: miss.sight };
+    saveRef.current = next;
+    setSave(next);
+    setSightToast("✗ Try again. Listen: " + sightWord);
+    setSightBanner("");
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(sightWord);
+    const upcoming = pickSightWord(next.sight);
+    const token = activeToken;
+    window.setTimeout(() => {
+      if (token !== activeToken) return;
+      showSightWord(upcoming, false, true);
+    }, 1100);
   }
 
   function startHint(): void {
@@ -3246,13 +3586,16 @@ export default function App() {
   const phonPlay = screen === "play" && isPhon(q.mode);
   // Letter Land and the phonics paths fill exactly one screen (no scrolling) so the choices never fall off.
   const letterPlay = screen === "play" && (letterChoices || phonPlay);
+  const sightPlay = screen === "sight";
+  const sightShort = sightPlay && vpH <= 520;
+  const fillScreen = letterPlay || sightPlay;
   // Short phones: tighten the header so five letter tiles still sit on screen.
-  const shortPlay = letterPlay && vpH <= 760;
+  const shortPlay = (letterPlay && vpH <= 760) || (sightPlay && vpH <= 820);
   const findChoices = q.mode === "find";
   const roadNumbers = q.mode === "count" || q.mode === "add" || q.mode === "take";
   // Narrow phones: a shorter header so five number buttons sit on the screen.
   const snug = screen === "play" && (roadNumbers || findChoices) && vpW <= 540;
-  const compact = shortPlay || snug || (phonPlay && vpW <= 540);
+  const compact = shortPlay || snug || (phonPlay && vpW <= 540) || (sightPlay && vpW <= 540);
   const tight = phonPlay && vpH <= 520;
   // Rhyme Time on a short landscape phone: the question line already says it, so skip the Say line to keep the picture visible.
   const sayLine = phonPlay && !(tight && q.mode === "rhyme") ? sayLineFor(q) : null;
@@ -3280,12 +3623,12 @@ export default function App() {
       padding: compact ? 8 : 18,
       maxWidth: 840,
       margin: "0 auto",
-      minHeight: letterPlay ? 0 : "100%",
-      height: letterPlay ? "100dvh" : undefined,
-      maxHeight: letterPlay ? "100dvh" : undefined,
-      overflow: letterPlay ? "hidden" : undefined,
-      display: letterPlay ? "flex" : undefined,
-      flexDirection: letterPlay ? "column" : undefined,
+      minHeight: fillScreen ? 0 : "100%",
+      height: fillScreen ? "100dvh" : undefined,
+      maxHeight: fillScreen ? "100dvh" : undefined,
+      overflow: fillScreen ? "hidden" : undefined,
+      display: fillScreen ? "flex" : undefined,
+      flexDirection: fillScreen ? "column" : undefined,
       boxSizing: "border-box",
     }}>
       <style>{`
@@ -3303,7 +3646,11 @@ export default function App() {
         @keyframes miles-wiggle { 0%, 100% { transform: translateX(0) rotate(0deg); } 20% { transform: translateX(-8px) rotate(-3deg); } 40% { transform: translateX(8px) rotate(3deg); } 60% { transform: translateX(-5px) rotate(-2deg); } 80% { transform: translateX(5px) rotate(2deg); } }
         @keyframes miles-fade-x { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.05); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
         @keyframes miles-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+        @keyframes miles-sight-pop { 0% { transform: scale(0.86) rotate(-2deg); } 55% { transform: scale(1.06) rotate(1deg); } 100% { transform: scale(1) rotate(0deg); } }
+        @keyframes miles-sight-spark { 0% { transform: translateY(8px) scale(0.4); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-18px) scale(1); opacity: 0; } }
         .miles-bounce { animation: miles-bounce 650ms ease-out both; }
+        .miles-sight-pop { animation: miles-sight-pop 420ms ease-out both; }
+        .miles-sight-spark { animation: miles-sight-spark 700ms ease-out both; }
         .miles-wiggle { animation: miles-wiggle 500ms ease-in-out both; }
         .miles-fade-x { animation: miles-fade-x 1400ms ease-out forwards; }
         .miles-pulse { animation: miles-pulse 1.1s ease-in-out infinite; }
@@ -3314,7 +3661,7 @@ export default function App() {
         }
       `}</style>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: compact ? 6 : 10, flexShrink: letterPlay ? 0 : undefined }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: compact ? 6 : 10, flexShrink: fillScreen ? 0 : undefined }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <BuddyPic buddy={save.buddy} mood={screen === "play" ? yayaMood : "idle"} size={screen === "home" ? 92 : compact ? 46 : 70} outfit={buddyOutfit} />
           <div>
@@ -3326,7 +3673,10 @@ export default function App() {
                   {MODE_META[mode].title + " · Level " + lvNow + " of " + maxLevelFor(mode)}
                 </span>
               ) : null}
-              {screen === "play" ? (
+              {screen === "sight" ? (
+                <span style={{ fontSize: 16, fontWeight: 700, color: "#334155", marginLeft: 10 }}>Sight Words</span>
+              ) : null}
+              {screen === "play" || screen === "sight" ? (
                 <span style={{ fontSize: 16, fontWeight: 800, color: "#334155", marginLeft: 10 }}>{"🎁 " + prizeMore + " more to the " + prize.name.toLowerCase()}</span>
               ) : null}
             </div>
@@ -3339,8 +3689,8 @@ export default function App() {
         </div>
       </div>
 
-      {unlockNote ? (
-        <div style={tight ? { display: "none" } : { marginTop: compact ? 6 : 12, padding: "10px 14px", borderRadius: 18, background: "#FFFFFF", border: "3px solid #1E3A5F", fontWeight: 800, fontSize: 18, color: "#0F2A4A", flexShrink: letterPlay ? 0 : undefined }}>
+      {unlockNote && screen !== "sight" ? (
+        <div style={tight ? { display: "none" } : { marginTop: compact ? 6 : 12, padding: "10px 14px", borderRadius: 18, background: "#FFFFFF", border: "3px solid #1E3A5F", fontWeight: 800, fontSize: 18, color: "#0F2A4A", flexShrink: fillScreen ? 0 : undefined }}>
           {"🎁 " + unlockNote}
         </div>
       ) : null}
@@ -3349,7 +3699,7 @@ export default function App() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0 12px" }}>
             <div style={{ background: "#FFFFFF", border: "3px solid #1E3A5F", borderRadius: 20, padding: "10px 16px", fontSize: 22, fontWeight: 800, color: "#0F2A4A" }}>
-              {"💬 Yaya says: Pick a road to play! Try the new Sounds roads."}
+              {"💬 Yaya says: Pick a road to play! Try Sight Words or the Sounds roads."}
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 14px" }}>
@@ -3424,6 +3774,26 @@ export default function App() {
               </div>
             </div>
           ))}
+          <div style={{ marginBottom: 6 }}>
+            <div style={{ fontSize: 24, fontWeight: 900, color: "#0F2A4A", margin: "12px 0 8px" }}>
+              {"🃏 Words"}
+              <span style={{ marginLeft: 10, fontSize: 15, background: "#FFFFFF", border: "3px solid #0F2A4A", borderRadius: 9999, padding: "1px 10px", verticalAlign: "middle" }}>{"✨ New"}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+              <button onClick={() => startSight()} aria-label="Sight Words" data-map-mode="sight" style={{
+                position: "relative", textAlign: "left", background: "#FFFFFF", border: "4px solid #1E3A5F",
+                borderRadius: 26, padding: "16px 16px 14px", cursor: "pointer", fontFamily: font, color: "#0F2A4A",
+                boxShadow: "0 6px 0 rgba(15,42,74,0.45)", minHeight: 150,
+              }}>
+                <div style={{ fontSize: 44, lineHeight: "50px" }}>🃏</div>
+                <div style={{ fontSize: 26, fontWeight: 900, lineHeight: "30px" }}>Sight Words</div>
+                <div style={{ fontSize: 16, color: "#334155", marginTop: 4, fontWeight: 700 }}>Tap a card. Hear the word. Then Got it or Try again.</div>
+                <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>
+                  {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50  ·  ★ Mastered: " + save.sight.mastered.length + " / 50"}
+                </div>
+              </button>
+            </div>
+          </div>
           <div aria-label="Next prize" style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 14, background: "#FFFFFF", border: "4px solid #0F2A4A", borderRadius: 24, padding: "10px 14px", boxShadow: "0 6px 0 rgba(15,42,74,0.35)" }}>
             <div style={{ position: "relative", width: 110, display: "flex", justifyContent: "center", flex: "0 0 110px" }}>
               <div style={{ filter: "brightness(0)", opacity: 0.55 }}>
@@ -3439,7 +3809,7 @@ export default function App() {
             <button style={{ ...pillBtn(false), minWidth: 64, minHeight: 64, fontSize: 28, padding: 6 }} aria-label="Say the next prize" onClick={() => say(prizeSpeech)}>🔊</button>
           </div>
           <div style={{ marginTop: 18, fontSize: 14, color: "#334155", lineHeight: "20px", background: "rgba(255,255,255,0.6)", borderRadius: 14, padding: "10px 12px" }}>
-            For the grown-up: pick any road. Add, Take Away and Letter Land have levels 1 to 6; the four Sounds roads have 20 small levels each. Every road moves up after 3 right in a row, and the Sounds roads move down one level after 3 missed questions in a row (never below level 1). A star comes only from a right answer on the very first tap: the answer buttons stay dimmed for a moment at the start, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together: a "Say:" line at the top shows you what to say (for example "mmm (hold it)" or "t (quick tap)"), and the child taps the picture or letter. The device does not read the question, but it still cheers after a right answer and says to try again after a miss. First Sound starts with the stretchy sounds (m, s, f, n, l) and adds one or two sounds a level. Rhyme Time adds one simple rhyme family a level, like cat and hat. Letter Sounds starts with m and s in little letters and has all 26 by level 14. Blend Train is listening only: say the sounds one at a time (two sounds, then three), point to each car, ask "What word?", and the child taps the picture. It opens at level 10 in both First Sound and Letter Sounds. Sounds he misses come back more often. On the Sounds roads you tap Next when you are ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
+            For the grown-up: pick any road. Sight Words starts with 5 cards; 3 Got it in a row masters a word and unlocks the next one, up to 50. A star comes every 3 Got it answers, plus a bonus star when a word is mastered. Add, Take Away and Letter Land have levels 1 to 6; the four Sounds roads have 20 small levels each. Every road moves up after 3 right in a row, and the Sounds roads move down one level after 3 missed questions in a row (never below level 1). A star comes only from a right answer on the very first tap: the answer buttons stay dimmed for a moment at the start, and after the first tap they lock until the result shows, so spamming never earns stars. Add and Take Away show five numbers to choose from; after a miss the items light up and count along. Letter Land starts with M, P and A and works up to all 26, with little letters mixed in. The Sounds roads are played together: a "Say:" line at the top shows you what to say (for example "mmm (hold it)" or "t (quick tap)"), and the child taps the picture or letter. The device does not read the question, but it still cheers after a right answer and says to try again after a miss. First Sound starts with the stretchy sounds (m, s, f, n, l) and adds one or two sounds a level. Rhyme Time adds one simple rhyme family a level, like cat and hat. Letter Sounds starts with m and s in little letters and has all 26 by level 14. Blend Train is listening only: say the sounds one at a time (two sounds, then three), point to each car, ask "What word?", and the child taps the picture. It opens at level 10 in both First Sound and Letter Sounds. Sounds he misses come back more often. On the Sounds roads you tap Next when you are ready for the next one. Rewards come one at a time: Yaya's items, Rex the dino at 39 stars, Rex's 12 items (42 to 75), then the garage at 78 with a new car every 3 stars, golden cars, garage extras, and a trophy every 20 stars after 280. The box above always shows the next prize. Everything saves on this device; to move to another iPad, press and hold the grown-up button below for a save code.
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
             <button
@@ -3626,6 +3996,80 @@ export default function App() {
               </div>
             ) : null}
           </div>
+        </div>
+      ) : null}
+
+      {screen === "sight" ? (
+        <div data-sight="1" style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", margin: compact ? "4px 0" : "10px 0", flexShrink: 0 }}>
+            <div aria-label={"Unlocked " + save.sight.unlockedCount + " of 50, mastered " + save.sight.mastered.length + " of 50"} style={{
+              background: "#FFFFFF", border: "3px solid #1E3A5F", borderRadius: 9999, padding: compact ? "4px 10px" : "8px 14px",
+              fontSize: compact ? 14 : 18, fontWeight: 900, color: "#0F2A4A",
+            }}>
+              {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50   ★ Mastered: " + save.sight.mastered.length + " / 50"}
+            </div>
+            <button style={compact ? { ...pillBtn(false), padding: "6px 12px", minHeight: 44, fontSize: 16 } : pillBtn(false)} onClick={() => goScreen("home")}>🏠 Home</button>
+          </div>
+          {sightBanner ? (
+            <div role="status" style={{ flexShrink: 0, marginBottom: 6, padding: sightShort ? "4px 10px" : "8px 12px", borderRadius: 16, background: "#FFFFFF", border: "4px solid #0F2A4A", fontWeight: 900, fontSize: compact ? 16 : 20, color: "#0F2A4A" }}>
+              {sightBanner.indexOf("New word unlocked") >= 0 ? "✨ " + sightBanner : "★ " + sightBanner}
+            </div>
+          ) : null}
+          <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: sightShort ? "row" : "column", gap: sightShort ? 10 : 0, overflow: "hidden" }}>
+            <button
+              key={"card-" + sightAnim}
+              className="miles-sight-pop"
+              onClick={() => hearSightWord()}
+              aria-label={"Sight word " + sightWord + ". Tap to hear it."}
+              onTouchStart={(e) => { swipeX.current = e.changedTouches[0] ? e.changedTouches[0].clientX : null; }}
+              onTouchEnd={(e) => {
+                if (swipeX.current == null || !e.changedTouches[0]) return;
+                const dx = e.changedTouches[0].clientX - swipeX.current;
+                swipeX.current = null;
+                if (dx <= -50) skipSight(1);
+                else if (dx >= 50) skipSight(-1);
+              }}
+              style={{
+                position: "relative", flex: "1 1 auto", minHeight: 0, minWidth: 0, margin: sightShort ? 0 : "4px 0 8px",
+                borderRadius: 32, border: sightMastered(save.sight, sightWord) ? "8px solid #0F2A4A" : "6px solid #1E3A5F",
+                background: "#FFFFFF", cursor: "pointer", display: "flex", flexDirection: "column",
+                alignItems: "center", justifyContent: "center", boxShadow: "0 8px 0 rgba(15,42,74,0.35)",
+                fontFamily: SIGHT_FONT, color: "#0F2A4A", padding: sightShort ? 8 : 12, boxSizing: "border-box", overflow: "hidden",
+              }}
+            >
+              {sightShort ? null : <span aria-hidden="true" className="miles-sight-spark" style={{ position: "absolute", top: 16, right: 22, fontSize: 28 }}>✨</span>}
+              {sightShort ? null : <span aria-hidden="true" className="miles-sight-spark" style={{ position: "absolute", top: 28, left: 22, fontSize: 22, animationDelay: "80ms" }}>⭐</span>}
+              <div style={{ fontSize: sightShort ? "clamp(36px, 12vh, 64px)" : compact ? "clamp(48px, 16vw, 84px)" : "clamp(64px, 14vw, 120px)", fontWeight: 900, lineHeight: 1, fontFamily: SIGHT_FONT }}>{sightWord}</div>
+              <div style={{ marginTop: sightShort ? 6 : 12, fontSize: compact ? 16 : 20, fontWeight: 900 }}>
+                {sightMastered(save.sight, sightWord)
+                  ? "★ Mastered"
+                  : ("Streak: " + [0, 1, 2].map((i) => ((save.sight.streak[sightWord] || 0) > i ? "★" : "☆")).join(" ") + "  " + (save.sight.streak[sightWord] || 0) + " / 3")}
+              </div>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: sightShort ? 6 : 0, flexShrink: 0, minWidth: sightShort ? 220 : undefined }}>
+              <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", flexShrink: 0 }}>
+                <button onClick={() => hearSightWord()} aria-label="Hear Word" style={{ ...pillBtn(false), minHeight: sightShort ? 48 : compact ? 56 : 68, minWidth: compact ? 140 : 180, fontSize: compact ? 20 : 24, border: "4px solid #1E3A5F" }}>🔊 Hear Word</button>
+              </div>
+              <div style={{ display: "flex", flexDirection: sightShort ? "column" : "row", justifyContent: "center", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: sightShort ? 0 : 10, flexShrink: 0 }}>
+                <button onClick={() => sightGotIt()} disabled={sightAnswered} aria-label="Got it" style={{
+                  minHeight: sightShort ? 52 : compact ? 64 : 76, minWidth: compact ? 140 : 180, padding: "10px 18px", borderRadius: 24,
+                  border: "6px solid #0F2A4A", background: "#FFFFFF", color: "#0F2A4A", fontSize: compact ? 22 : 26,
+                  fontWeight: 900, fontFamily: font, cursor: sightAnswered ? "default" : "pointer", opacity: sightAnswered ? 0.55 : 1,
+                }}>✓ Got it</button>
+                <button onClick={() => sightTryAgain()} disabled={sightAnswered} aria-label="Try again" style={{
+                  minHeight: sightShort ? 52 : compact ? 64 : 76, minWidth: compact ? 140 : 180, padding: "10px 18px", borderRadius: 24,
+                  border: "5px dashed #0F2A4A", background: "#FFFFFF", color: "#0F2A4A", fontSize: compact ? 22 : 26,
+                  fontWeight: 900, fontFamily: font, cursor: sightAnswered ? "default" : "pointer", opacity: sightAnswered ? 0.55 : 1,
+                }}>✗ Try again</button>
+              </div>
+              <div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: sightShort ? 0 : 8, flexShrink: 0 }}>
+                <button onClick={() => skipSight(-1)} aria-label="Previous card" style={{ ...pillBtn(false), minHeight: sightShort ? 44 : 52, minWidth: 110 }}>⬅ Prev</button>
+                <button onClick={() => skipSight(1)} aria-label="Next card" style={{ ...pillBtn(false), minHeight: sightShort ? 44 : 52, minWidth: 110 }}>Next ➡</button>
+              </div>
+              {sightShort ? null : <div style={{ textAlign: "center", fontSize: compact ? 16 : 20, fontWeight: 900, minHeight: 28, marginTop: 6, color: "#0F2A4A", flexShrink: 0 }}>{sightToast}</div>}
+            </div>
+          </div>
+          {sightShort && sightToast ? <div style={{ textAlign: "center", fontSize: 14, fontWeight: 900, color: "#0F2A4A", flexShrink: 0 }}>{sightToast}</div> : null}
         </div>
       ) : null}
 

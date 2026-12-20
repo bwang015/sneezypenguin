@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Vroom Count Sight Words)
+
+- Vroom Count has a new Sight Words flashcard road with 50 words, Got it / Try again, and unlocking from 5 words up to 50. See miles-count/CHANGELOG.md.
+
 ## 2026-12-20 (Phonics Track focus)
 
 - The reading platform Reader and Admin pages now stay on the Phonics Track. The Sight-Word Track tab and Track Switcher are hidden. See platform/CHANGELOG.md.
