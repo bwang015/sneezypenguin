@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 (Phonics Track focus)
+
+- Hid the Sight-Word Track tab and Track Switcher on `/reader`, `/admin`, and View as… preview so those views stay on the Phonics Track.
+- Reader and Admin now load Phonics Track books, settings, word bank, daily gate, and sessions by default. There is no leftover Sight-Word tab or track-switching control.
+- Kept D1 migration `0005_sight_word_track.sql`, the `tracks` and `sight_word_stars` tables, and the Sight-Word Track APIs in place. No tables were dropped and no migrations were deleted.
+- Phonics Track reading, tokenized words, tap-to-flag, Full Screen, illustrations, Admin book management, preview, and webhook submit still work.
+- Automated tests check that the Sight-Word tab is gone from Reader and Admin HTML while Phonics Track APIs and the analytics snippet remain.
+
 ## 2026-12-20 (Phase 3 Sight-Word Track)
 
 - Seeded the public Sight-Word Track and added D1 migration `0005_sight_word_track.sql` with a `sight_word_stars` table for Word Boom pops.

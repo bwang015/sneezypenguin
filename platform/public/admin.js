@@ -61,19 +61,6 @@
     return trackMode === "sight_word";
   }
 
-  function paintTrackSwitchers() {
-    ["admin-track-switcher", "preview-track-switcher"].forEach(function (id) {
-      var root = document.getElementById(id);
-      if (!root) return;
-      root.querySelectorAll(".track-tab").forEach(function (btn) {
-        var on = btn.getAttribute("data-track-id") === trackId;
-        btn.setAttribute("aria-selected", on ? "true" : "false");
-        var state = btn.querySelector(".track-state");
-        if (state) state.textContent = on ? "✓ Selected" : "Not selected";
-      });
-    });
-  }
-
   function closeOpenBooks() {
     document.getElementById("admin-reader-card").hidden = true;
     document.getElementById("flag-tray").hidden = true;
@@ -86,37 +73,6 @@
     current.payload = null;
     current.sessionId = null;
     preview.payload = null;
-  }
-
-  function selectTrack(nextId, nextSlug, nextLabel, nextMode) {
-    trackId = nextId;
-    trackSlug = nextSlug;
-    trackLabel = nextLabel;
-    trackMode = nextMode;
-    paintTrackSwitchers();
-    document.getElementById("preview-banner-label").textContent = "Previewing as Reader — " + trackLabel;
-    closeOpenBooks();
-    return api("/api/admin/tracks/" + encodeURIComponent(trackId)).then(function (adminOut) {
-      if (adminOut.res.ok) fillTrack(adminOut.data);
-      return Promise.all([loadGate(), loadWords(), loadBooks()]);
-    }).then(function () {
-      if (!document.getElementById("preview-root").hidden) loadPreviewShelf();
-    });
-  }
-
-  function bindTrackSwitcher(id) {
-    var root = document.getElementById(id);
-    if (!root) return;
-    root.querySelectorAll(".track-tab").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        selectTrack(
-          btn.getAttribute("data-track-id"),
-          btn.getAttribute("data-track-slug"),
-          btn.querySelector(".track-name").textContent,
-          btn.getAttribute("data-track-slug") === "sight-word" ? "sight_word" : "phonics"
-        );
-      });
-    });
   }
 
   function setPreview(on) {
@@ -144,13 +100,12 @@
     var list = document.getElementById("preview-books");
     document.getElementById("preview-shelf-card").hidden = false;
     document.getElementById("preview-book-card").hidden = true;
-    document.getElementById("preview-track-switcher-card").hidden = false;
     document.body.classList.remove("book-open-mode");
     if (window.SPBookView.unmount) window.SPBookView.unmount();
     else if (window.SPBookView.bindPageKeys) window.SPBookView.bindPageKeys(null);
     status.textContent = "Loading…";
     empty.hidden = true;
-    api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
+    api("/api/tracks/phonics/books").then(function (out) {
       var published = (out.data.books || []).filter(function (book) {
         return book.status === "published";
       });
@@ -185,7 +140,6 @@
   function showPreviewBook() {
     document.getElementById("preview-shelf-card").hidden = true;
     document.getElementById("preview-book-card").hidden = false;
-    document.getElementById("preview-track-switcher-card").hidden = true;
     document.body.classList.add("book-open-mode");
     document.getElementById("preview-lede").textContent = "Read one page at a time.";
     var sight = preview.payload && preview.payload.track && preview.payload.track.mode === "sight_word";
@@ -273,7 +227,6 @@
     trackSlug = track.slug;
     trackLabel = track.public_label;
     trackMode = track.mode;
-    paintTrackSwitchers();
     document.getElementById("difficulty-level").value = track.difficulty_level;
     document.getElementById("active-patterns").value = (track.active_patterns || []).join(", ");
     document.getElementById("generation-paused").checked = Boolean(track.generation_paused);
@@ -335,7 +288,7 @@
   }
 
   function loadBooks() {
-    return api("/api/tracks/" + encodeURIComponent(trackSlug) + "/books").then(function (out) {
+    return api("/api/tracks/phonics/books").then(function (out) {
       books = out.data.books || [];
       var status = document.getElementById("books-status");
       var list = document.getElementById("admin-books");
@@ -591,9 +544,10 @@
       image_url: document.getElementById("book-image").value || null
     });
     if (page2.trim()) pages.push({ page_num: 2, text: page2 });
-    var sightTargets = document.getElementById("book-sight-targets").value.split(",").map(function (part) {
+    var sightField = document.getElementById("book-sight-targets");
+    var sightTargets = sightField ? sightField.value.split(",").map(function (part) {
       return part.trim();
-    }).filter(Boolean);
+    }).filter(Boolean) : [];
     var body = {
       track_id: trackId,
       number: Number(document.getElementById("book-number").value),
@@ -788,19 +742,15 @@
   }).then(function (out) {
     if (!out) return;
     var tracks = out.data.tracks || [];
-    var track = tracks[0];
-    if (!track) {
+    var phonics = tracks.filter(function (row) { return row.slug === "phonics" || row.id === "track-phonics"; })[0];
+    if (!phonics) {
       setStatus("gate-status", "error", "No track found.");
       return;
     }
-    var phonics = tracks.filter(function (row) { return row.slug === "phonics"; })[0] || track;
     trackId = phonics.id;
     trackSlug = phonics.slug;
     trackLabel = phonics.public_label;
     trackMode = phonics.mode;
-    paintTrackSwitchers();
-    bindTrackSwitcher("admin-track-switcher");
-    bindTrackSwitcher("preview-track-switcher");
     return api("/api/admin/tracks/" + encodeURIComponent(phonics.id)).then(function (adminOut) {
       fillTrack(adminOut.data);
       return Promise.all([loadGate(), loadWords(), loadBooks()]);
