@@ -33,6 +33,7 @@ describe("reading platform API", () => {
       assert.doesNotMatch(html, /Phonics Track/);
       assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
       assert.equal(res.headers.get("Cache-Control"), "no-store");
+      assert.match(res.headers.get("Content-Security-Policy") || "", /static\.cloudflareinsights\.com/);
     }
     const tracks = await api(env, "/api/tracks");
     assert.equal(tracks.status, 401);
@@ -181,7 +182,7 @@ describe("reading platform API", () => {
     assert.equal(readerBook.status, 200);
     assert.equal(readerPayload.sessions, undefined);
     assert.equal(readerPayload.flags, undefined);
-    assert.equal(readerPayload.book.pdf_drive_url, undefined);
+    assert.equal(readerPayload.book.pdf_drive_file_id, undefined);
   });
 
   it("hides draft books from the reader role", async () => {

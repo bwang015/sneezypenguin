@@ -11,11 +11,14 @@ export const ORIGIN = "https://read.sneezypenguin.com";
 export const READER_PASS = "reader-test-pass";
 export const ADMIN_PASS = "admin-test-pass";
 export const SESSION_SECRET = "test-session-secret-value-32bytes!";
+export const WEBHOOK_SECRET = "test-webhook-secret-value";
+export const WEBHOOK_URL = "https://example.test/book-gen";
 
 export function applyMigrations(sqlite) {
   sqlite.exec("PRAGMA foreign_keys = ON;");
   sqlite.exec(readFileSync(join(root, "migrations/0001_initial.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "migrations/0002_seed_tracks.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "migrations/0003_phase2_feedback.sql"), "utf8"));
 }
 
 export function createD1(sqlite) {
@@ -40,6 +43,20 @@ export function createD1(sqlite) {
   return {
     prepare(sql) {
       return statement(sql);
+    },
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = [];
+        for (const stmt of statements) {
+          results.push(await stmt.run());
+        }
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (err) {
+        sqlite.exec("ROLLBACK");
+        throw err;
+      }
     }
   };
 }
@@ -53,7 +70,8 @@ export function createAssets() {
     "/styles.css": readFileSync(join(root, "public/styles.css"), "utf8"),
     "/login.js": readFileSync(join(root, "public/login.js"), "utf8"),
     "/reader.js": readFileSync(join(root, "public/reader.js"), "utf8"),
-    "/admin.js": readFileSync(join(root, "public/admin.js"), "utf8")
+    "/admin.js": readFileSync(join(root, "public/admin.js"), "utf8"),
+    "/book-view.js": readFileSync(join(root, "public/book-view.js"), "utf8")
   };
   return {
     async fetch(request) {
@@ -70,7 +88,7 @@ export function createAssets() {
   };
 }
 
-export async function createEnv() {
+export async function createEnv(extra = {}) {
   const sqlite = new DatabaseSync(":memory:");
   applyMigrations(sqlite);
   const env = {
@@ -80,7 +98,8 @@ export async function createEnv() {
     SESSION_VERSION: "1",
     ALLOWED_ORIGIN: ORIGIN,
     READER_PASSPHRASE_HASH: await hashPassphrase(READER_PASS, 1000),
-    ADMIN_PASSPHRASE_HASH: await hashPassphrase(ADMIN_PASS, 1000)
+    ADMIN_PASSPHRASE_HASH: await hashPassphrase(ADMIN_PASS, 1000),
+    ...extra
   };
   return { env, sqlite };
 }
@@ -91,9 +110,23 @@ export function cookieFrom(response) {
   return match ? match[1] : "";
 }
 
-export async function api(env, path, { method = "GET", body, cookie, origin = ORIGIN, ip = "203.0.113.10" } = {}) {
+export function createCtx() {
+  const pending = [];
+  return {
+    pending,
+    waitUntil(promise) {
+      pending.push(Promise.resolve(promise));
+    },
+    async flush() {
+      await Promise.all(pending);
+    }
+  };
+}
+
+export async function api(env, path, { method = "GET", body, cookie, origin = ORIGIN, ip = "203.0.113.10", headers: extraHeaders = {}, ctx } = {}) {
   const headers = {
-    "CF-Connecting-IP": ip
+    "CF-Connecting-IP": ip,
+    ...extraHeaders
   };
   if (cookie) headers.Cookie = `__Host-sp_session=${cookie}`;
   if (method !== "GET" && method !== "HEAD") {
@@ -105,7 +138,7 @@ export async function api(env, path, { method = "GET", body, cookie, origin = OR
     headers,
     body: body != null ? JSON.stringify(body) : undefined
   });
-  return handleRequest(request, env);
+  return handleRequest(request, env, ctx);
 }
 
 export async function login(env, role, passphrase) {

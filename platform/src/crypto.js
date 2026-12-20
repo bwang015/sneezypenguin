@@ -51,6 +51,21 @@ export async function hmacSha256(secret, message) {
   return new Uint8Array(sig);
 }
 
+export function bytesToHex(bytes) {
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let hex = "";
+  for (let i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, "0");
+  return hex;
+}
+
+export async function hmacSha256Hex(secret, message) {
+  return bytesToHex(await hmacSha256(secret, message));
+}
+
+export function webhookSignaturePayload(timestamp, body) {
+  return `${timestamp}.${body}`;
+}
+
 export async function pbkdf2Sha256(passphrase, salt, iterations, length = 32) {
   const key = await crypto.subtle.importKey(
     "raw",

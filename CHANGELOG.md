@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (later)
+
+- Phase 2 of the reading platform: tokenized reader, Admin tap-to-flag, View as Reader preview, session feedback, and a signed book-generation webhook. See platform/CHANGELOG.md.
+
 ## 2026-12-20
 
 - Added a generic Reader card on the home page that opens https://read.sneezypenguin.com/. The card uses the same look as the other tiles and has no personal names.
