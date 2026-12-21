@@ -1,6 +1,6 @@
 # Capy's Learning Adventure
 
-**Math, reading, and trivia for little learners.** Capy the capybara (and, later, Marina the Mermaid) cheer the player on through short, friendly practice games made for late kindergarten into 1st grade, with two newer math paths that keep going into early 3rd grade.
+**Math, reading, trivia, and sight-word flashcards for little learners.** Capy the capybara (and, later, Marina the Mermaid) cheer the player on through short, friendly practice games made for late kindergarten into 1st grade, with two newer math paths that keep going into early 3rd grade.
 
 Play it here: https://sneezypenguin.com/capy-math/
 
@@ -8,6 +8,7 @@ Play it here: https://sneezypenguin.com/capy-math/
 
 **Reading**
 - 🔤 **Word Pond**: Capy says a word out loud, and the player taps it from four written words. The words come from a beginning-reader list (sight words like *the, has, goes* and short words like *sun, top, bus*). The wrong answers are look-alike words (*has / hat / his / had*), so the player has to really look at the letters. Missed words come back sooner, and known words show up less often.
+- 🃏 **Sight Words**: 50 flashcards. The deck starts with 5 words. Tap the card or **Hear Word** to hear it, then **Got it** or **Try again**. Three Got it answers in a row master a word and unlock the next one. Try again brings a word back soon. Word list: `src/sight_words.json`. Progress rules: `src/sight_progress.js`. Tests: `node --test capy-math/tests/sight_progress.test.js`.
 
 **Math** (the first seven paths keep every number under 100)
 - ➕ **Pond Picnic**: adding, including "Split it" for two-digit sums (add the tens, then the ones, then put them together)
@@ -33,6 +34,7 @@ Shape Garden and Capy Measures are drawn entirely in code and read each question
 - **Path prizes**: Shape Garden and Capy Measures each have ten prizes, one every 5 levels, won by reaching that level. They are not tied to stars, so the star ladder above is unchanged, and they are never taken away.
 - **Head start**: if the older math paths are at Level 4 or higher, the new paths start at Level 20 (with the prizes for levels 5–20). Otherwise they start at Level 1.
 - **Capy Trivia** adds one star when a round has 3 or more right out of 5. That star joins the same count as the other paths. After 14 starred rounds, more trivia rounds are just for fun and do not add stars.
+- **Sight Words** adds 1 star every 3 Got it answers, plus 1 bonus star when a word is mastered. Those stars join the same count as the other paths.
 - The map always shows the next prize and how many more stars it takes. The star count never goes down.
 
 
@@ -49,7 +51,7 @@ A new player on a fresh device starts at Level 1. A head start to Level 20 is gi
 
 ## For grown-ups
 
-- Progress saves on the device (no account, no internet needed after it loads).
+- Progress saves on the device (no account, no internet needed after it loads). Sight Words progress is stored with that same save. Save codes stay version 4 and still load; a code does not pack Sight Words, so loading a code keeps this device's Sight Words progress.
 - Press and hold **🔒 Grown-ups** on the map for:
   - **Save code**: "Get my code" shows a code like `CAPY-040Z-8GGK-…` that holds all of the saved progress. On another device, "Enter a code" shows a preview and asks before replacing anything. The code never leaves the device unless you copy it.
   - **Word list**: which reading words are solid, still learning, or shaky.

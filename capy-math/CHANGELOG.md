@@ -1,3 +1,11 @@
+## 2026-12-20 — Sight Words flashcards
+- New **Sight Words** tile on the Capy map, next to Word Pond. It uses the same cards, thick borders, and labels as the other paths.
+- 50 sight words in a fixed order. The deck starts with the first 5 words (`with, said, was, of, are`). Three **✓ Got it** answers in a row mark a word **★ Mastered** and unlock the next word, up to all 50. A **New word unlocked!** banner names the new word.
+- Each card is one giant word. Tap the card or **🔊 Hear Word** to hear it, with a bounce, sparkle, and chime. **✓ Got it** has a thick solid border and a check mark. **✗ Try again** has a dashed border and an X. Prev, Next, swipe, and arrow keys still move between cards. Map goes back.
+- **✗ Try again** sets that word's streak back to 0, says the word, and brings it back 1 or 2 cards later. The next card prefers words still being learned and recently missed, does not repeat the same word twice in a row unless it is the only one left, and mixes mastered words back in now and then.
+- Stars go into the usual Capy total: 1 star every 3 Got it answers, plus 1 bonus star when a word is mastered. Unlocked count, streaks, mastery, missed words, and Got it total save with the usual progress on this device. Older saves still load and start Sight Words with 5 words. Save codes stay version 4 and still load; a code does not pack Sight Words, so loading a code keeps this device's Sight Words progress. There is no reset button.
+- The progress pill always shows both numbers in words: Unlocked X / 50 and Mastered Y / 50. The current card shows streak stars or a Mastered badge, not color alone.
+
 ## 2026-12-04 — Read-aloud fix for iPhone and iPad
 
 - Fixed: the read-aloud voice was silent on iPhone and iPad (Safari). Safari only allows a web page to speak after something was spoken straight from a tap, and the game was speaking from timers and screen changes, and cancelling and speaking again too quickly.
