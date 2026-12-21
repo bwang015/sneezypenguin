@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Capy Sight Words)
+
+- Capy's Learning Adventure has a new Sight Words flashcard path with 50 words, Got it / Try again, and unlocking from 5 words up to 50. See capy-math/CHANGELOG.md.
+
 ## 2026-12-20 (Gap types and Admin cards)
 
 - The reading platform Admin flag tray now uses six kindergarten-friendly gap types. Track settings, Publish a book, and Daily gate cards are gone from `/admin`, and Books sits at the top. See platform/CHANGELOG.md.

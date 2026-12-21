@@ -58,7 +58,7 @@ type Mode = "add" | "sub" | "missing" | "place" | "compare" | "skip" | "story" |
 type Path = Mode | "word" | "trivia";
 type Slot = "hat" | "face" | "neck" | "hold";
 type MSlot = "friend" | "hair" | "mhead" | "mneck" | "mtail" | "mhold" | "pet" | "scene";
-type Screen = "home" | "dress" | "play" | "words" | "grownup" | "trivia";
+type Screen = "home" | "dress" | "play" | "words" | "grownup" | "trivia" | "sight";
 type Friend = "capy" | "mermaid";
 type QKind = "number" | "choice";
 
@@ -121,6 +121,19 @@ type Save = {
   /* Trivia was added after the other paths. Missing on older saves, so it defaults to not started. */
   triviaTried: boolean;
   triviaMastered: boolean;
+  /* Sight Words was added after trivia. Missing on older saves, so it starts with the first 5 words. */
+  sight: SightSave;
+};
+
+type SightDue = { word: string; wait: number };
+type SightSave = {
+  unlockedCount: number;
+  streak: { [word: string]: number };
+  mastered: string[];
+  missed: string[];
+  due: SightDue[];
+  gotTotal: number;
+  lastWord: string;
 };
 
 type Item = { id: string; slot: Slot; name: string; cost: number };
@@ -255,6 +268,20 @@ const MODE_META: {
   measure: { title: "Capy Measures", emoji: "📏", blurb: "Length, time, money, graphs, and area in 50 small levels." },
 };
 const WORD_META = { title: "Word Pond", emoji: "🔤", blurb: "Listen to the word, then tap it. Reading practice!" };
+const SIGHT_META = { title: "Sight Words", emoji: "🃏", blurb: "Tap a card. Hear the word. Then Got it or Try again." };
+/* 50-word Sight Words deck. Keep this exact order. Same list as src/sight_words.json. */
+const SIGHT_WORDS: string[] = [
+  "with", "said", "was", "of", "are", "for", "you", "have", "from", "they",
+  "this", "that", "what", "where", "when", "who", "why", "here", "there", "their",
+  "come", "some", "done", "does", "goes", "one", "two", "four", "want", "were",
+  "went", "like", "make", "little", "good", "into", "out", "down", "away", "very",
+  "could", "would", "should", "because", "again", "every", "many", "other", "about", "friend",
+];
+const SIGHT_START = 5;
+const SIGHT_MASTER_STREAK = 3;
+const SIGHT_STAR_EVERY_GOT = 3;
+const SIGHT_REVIEW_RATE = 0.2;
+const SIGHT_FONT = "Andika, 'Andika New Basic', 'Chalkboard SE', 'Comic Sans MS', 'Arial Rounded MT Bold', ui-rounded, sans-serif";
 
 /* ============ Trivia ============
    Change TRIVIA_ROUND and TRIVIA_STAR_AT to retune a round later.
@@ -654,6 +681,7 @@ function defaultSave(): Save {
     last: "add",
     triviaTried: false,
     triviaMastered: false,
+    sight: defaultSight(),
   };
 }
 
@@ -836,6 +864,8 @@ function parseSave(raw: string): Save {
     }
     base.triviaTried = v.triviaTried === true;
     base.triviaMastered = v.triviaMastered === true;
+    /* Sight Words progress (added Dec 2026; older saves start with the first 5 words). */
+    base.sight = normalizeSight(v.sight);
     base.last = isPath(v.last) ? v.last : "add";
   } catch (e) {
     return defaultSave();
@@ -1025,6 +1055,192 @@ function installSpeechUnlock(): () => void {
   };
   events.forEach((ev) => document.addEventListener(ev, handler, true));
   return () => events.forEach((ev) => document.removeEventListener(ev, handler, true));
+}
+
+/* Cheerful chime for Sight Words. If Web Audio is missing, skip the sound. */
+let sightAudio: AudioContext | null = null;
+function playSightChime(): void {
+  try {
+    const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const AC = w.AudioContext || w.webkitAudioContext;
+    if (!AC) return;
+    if (!sightAudio) sightAudio = new AC();
+    if (sightAudio.state === "suspended") sightAudio.resume();
+    const now = sightAudio.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    for (let i = 0; i < notes.length; i++) {
+      const osc = sightAudio.createOscillator();
+      const gain = sightAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.value = notes[i];
+      const t0 = now + i * 0.07;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+      osc.connect(gain);
+      gain.connect(sightAudio.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.2);
+    }
+  } catch (e) {
+    /* no audio on this device */
+  }
+}
+
+function defaultSight(): SightSave {
+  return { unlockedCount: SIGHT_START, streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
+}
+
+function clampSightUnlocked(n: number): number {
+  if (!isFinite(n) || n < SIGHT_START) return SIGHT_START;
+  if (n > SIGHT_WORDS.length) return SIGHT_WORDS.length;
+  return Math.floor(n);
+}
+
+function knownSightWord(word: unknown): word is string {
+  return typeof word === "string" && SIGHT_WORDS.indexOf(word) >= 0;
+}
+
+function normalizeSight(raw: unknown): SightSave {
+  const base = defaultSight();
+  if (!raw || typeof raw !== "object") return base;
+  const v = raw as {
+    unlockedCount?: unknown; streak?: unknown; mastered?: unknown; missed?: unknown;
+    due?: unknown; gotTotal?: unknown; lastWord?: unknown;
+  };
+  base.unlockedCount = clampSightUnlocked(typeof v.unlockedCount === "number" ? v.unlockedCount : SIGHT_START);
+  const unlocked = SIGHT_WORDS.slice(0, base.unlockedCount);
+  if (v.streak && typeof v.streak === "object") {
+    const st = v.streak as { [k: string]: unknown };
+    for (let i = 0; i < unlocked.length; i++) {
+      const w = unlocked[i];
+      const n = st[w];
+      if (typeof n === "number" && isFinite(n) && n > 0) base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
+    }
+  }
+  if (Array.isArray(v.mastered)) {
+    for (let i = 0; i < v.mastered.length; i++) {
+      const w = v.mastered[i];
+      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.mastered.indexOf(w) < 0) base.mastered.push(w);
+    }
+  }
+  if (Array.isArray(v.missed)) {
+    for (let i = 0; i < v.missed.length; i++) {
+      const w = v.missed[i];
+      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.missed.indexOf(w) < 0) base.missed.push(w);
+    }
+  }
+  if (Array.isArray(v.due)) {
+    for (let i = 0; i < v.due.length; i++) {
+      const d = v.due[i] as { word?: unknown; wait?: unknown };
+      if (!d || typeof d !== "object" || !knownSightWord(d.word) || unlocked.indexOf(d.word) < 0) continue;
+      const wait = typeof d.wait === "number" && isFinite(d.wait) ? Math.max(0, Math.min(3, Math.floor(d.wait))) : 1;
+      base.due.push({ word: d.word, wait });
+    }
+  }
+  if (typeof v.gotTotal === "number" && isFinite(v.gotTotal) && v.gotTotal >= 0) base.gotTotal = Math.floor(v.gotTotal);
+  if (knownSightWord(v.lastWord) && unlocked.indexOf(v.lastWord) >= 0) base.lastWord = v.lastWord;
+  return base;
+}
+
+function unlockedSightWords(sight: SightSave): string[] {
+  return SIGHT_WORDS.slice(0, clampSightUnlocked(sight.unlockedCount));
+}
+
+function sightMastered(sight: SightSave, word: string): boolean {
+  return sight.mastered.indexOf(word) >= 0;
+}
+
+function withoutLastWord(list: string[], last: string): string[] {
+  const filtered = list.filter((w) => w !== last);
+  return filtered.length ? filtered : list;
+}
+
+function pickFromWords(list: string[]): string {
+  if (!list.length) return SIGHT_WORDS[0];
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function pickSightWord(sight: SightSave): string {
+  const unlocked = unlockedSightWords(sight);
+  const active = unlocked.filter((w) => !sightMastered(sight, w));
+  const mastered = unlocked.filter((w) => sightMastered(sight, w));
+  const last = sight.lastWord || "";
+  const dueNow: string[] = [];
+  for (let i = 0; i < sight.due.length; i++) {
+    const d = sight.due[i];
+    if (d.wait <= 0 && unlocked.indexOf(d.word) >= 0 && dueNow.indexOf(d.word) < 0) dueNow.push(d.word);
+  }
+  if (dueNow.length) {
+    const duePick = dueNow.filter((w) => w !== last);
+    if (duePick.length) return pickFromWords(duePick);
+    if (unlocked.length === 1) return last;
+  }
+  if (mastered.length && active.length && Math.random() < SIGHT_REVIEW_RATE) {
+    return pickFromWords(withoutLastWord(mastered, last));
+  }
+  const missedActive = active.filter((w) => sight.missed.indexOf(w) >= 0 && w !== last);
+  const pool = missedActive.length ? missedActive : (active.length ? active : unlocked);
+  return pickFromWords(withoutLastWord(pool, last));
+}
+
+function applySightGotIt(sight: SightSave, word: string): { sight: SightSave; stars: number; masteredNow: boolean; newWord: string; note: string; speak: string } {
+  const next = normalizeSight(sight);
+  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) {
+    return { sight: next, stars: 0, masteredNow: false, newWord: "", note: "", speak: "" };
+  }
+  const streak = (next.streak[word] || 0) + 1;
+  next.streak[word] = Math.min(SIGHT_MASTER_STREAK, streak);
+  next.gotTotal += 1;
+  next.missed = next.missed.filter((w) => w !== word);
+  next.due = next.due.filter((d) => d.word !== word);
+  let stars = 0;
+  let note = "✓ Got it!";
+  let speak = "Got it!";
+  if (next.gotTotal % SIGHT_STAR_EVERY_GOT === 0) {
+    stars += 1;
+    note += " ⭐ Star!";
+    speak += " You got a star!";
+  }
+  let masteredNow = false;
+  let newWord = "";
+  if (streak >= SIGHT_MASTER_STREAK && next.mastered.indexOf(word) < 0) {
+    next.mastered.push(word);
+    masteredNow = true;
+    stars += 1;
+    note += " ★ Mastered " + word + "! ⭐ Bonus star!";
+    speak += " Mastered! Bonus star!";
+    if (next.unlockedCount < SIGHT_WORDS.length) {
+      next.unlockedCount += 1;
+      newWord = SIGHT_WORDS[next.unlockedCount - 1];
+      note += " New word unlocked: " + newWord + "!";
+      speak += " New word unlocked: " + newWord + "!";
+    }
+  }
+  return { sight: next, stars, masteredNow, newWord, note, speak };
+}
+
+function applySightTryAgain(sight: SightSave, word: string): { sight: SightSave; speak: string } {
+  const next = normalizeSight(sight);
+  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) return { sight: next, speak: word };
+  next.streak[word] = 0;
+  if (next.missed.indexOf(word) < 0) next.missed.push(word);
+  const wait = Math.random() < 0.5 ? 1 : 2;
+  next.due = next.due.filter((d) => d.word !== word);
+  next.due.push({ word, wait });
+  return { sight: next, speak: word };
+}
+
+function markSightShown(sight: SightSave, word: string): SightSave {
+  const next = normalizeSight(sight);
+  const due: SightDue[] = [];
+  for (let i = 0; i < next.due.length; i++) {
+    if (next.due[i].word === word) continue;
+    due.push({ word: next.due[i].word, wait: Math.max(0, next.due[i].wait - 1) });
+  }
+  next.due = due;
+  next.lastWord = word;
+  return next;
 }
 
 /* ---------- Save code: packed bytes -> Crockford base32, version byte + CRC-16 ---------- */
@@ -1228,6 +1444,9 @@ function codePreview(sv: Save): string {
   const seen = Object.keys(sv.words).length;
   if (seen > 0) parts.push(seen + " Word Pond words");
   if (sv.unlocked.indexOf("mermaid") >= 0) parts.push(MERMAID_NAME + " the Mermaid unlocked");
+  if (sv.sight && sv.sight.unlockedCount > SIGHT_START) {
+    parts.push("Sight Words " + sv.sight.unlockedCount + " / 50");
+  }
   return parts.join(", ");
 }
 
@@ -5789,7 +6008,17 @@ export default function App() {
     noteTimer: 0 as unknown as ReturnType<typeof setTimeout>,
     trScore: 0,
     trDone: false,
+    sightSave: null as Save | null,
+    sightToken: 0,
+    sightSwipeX: null as number | null,
   }));
+  const [sightWord, setSightWord] = useState<string>(SIGHT_WORDS[0]);
+  const [sightAnim, setSightAnim] = useState<number>(0);
+  const [sightToast, setSightToast] = useState<string>("");
+  const [sightBanner, setSightBanner] = useState<string>("");
+  const [sightAnswered, setSightAnswered] = useState<boolean>(false);
+  const [sightHistory, setSightHistory] = useState<string[]>([]);
+  R.sightSave = save;
   const [levelNote, setLevelNote] = useState<string>("");
   const [levelMsg, setLevelMsg] = useState<string>("");
   const friendName = save.friend === "mermaid" ? MERMAID_NAME : "Capy";
@@ -5831,6 +6060,21 @@ export default function App() {
   useEffect(() => {
     speechUnlockWanted = screen !== "trivia";
   }, [screen]);
+
+  useEffect(() => {
+    if (screen !== "sight") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        skipSight(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        skipSight(-1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, sightWord, sightHistory]);
 
   useEffect(() => {
     stallListener = setSpeechStalled;
@@ -6358,7 +6602,8 @@ export default function App() {
   function confirmCode(): void {
     if (!pending) return;
     const sv = pending;
-    setSave(sv);
+    /* Save codes stay version 4 and do not pack Sight Words. Keep this device's Sight Words progress. */
+    setSave({ ...sv, sight: save.sight });
     setDressTab(sv.friend);
     setPending(null);
     setCodeInput("");
@@ -6375,6 +6620,100 @@ export default function App() {
     R.trDone = false;
     setSave((prev) => (prev.triviaTried && prev.last === "trivia" ? prev : { ...prev, triviaTried: true, last: "trivia" }));
     setScreen("trivia");
+  }
+
+  /* ---------- Sight Words ---------- */
+
+  function currentSightSave(): Save {
+    return R.sightSave || save;
+  }
+
+  function showSightWord(word: string, speakWord: boolean, pushHistory: boolean): void {
+    const current = currentSightSave();
+    const sight = markSightShown(current.sight, word);
+    const nextSave = { ...current, sight };
+    R.sightSave = nextSave;
+    setSave(nextSave);
+    if (pushHistory) setSightHistory((h) => h.concat([sightWord]).slice(-20));
+    setSightWord(word);
+    setSightAnim((k) => k + 1);
+    setSightAnswered(false);
+    playSightChime();
+    if (speakWord) say(word);
+  }
+
+  function startSight(): void {
+    quiet();
+    R.wpToken += 1;
+    R.sightToken += 1;
+    setUnlockNote("");
+    setSightToast("");
+    setSightBanner("");
+    setSightHistory([]);
+    setScreen("sight");
+    const word = pickSightWord(currentSightSave().sight);
+    showSightWord(word, true, false);
+  }
+
+  function hearSightWord(): void {
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(sightWord);
+  }
+
+  function skipSight(dir: number): void {
+    if (dir < 0) {
+      if (!sightHistory.length) return;
+      const prev = sightHistory[sightHistory.length - 1];
+      setSightHistory((h) => h.slice(0, -1));
+      showSightWord(prev, true, false);
+      return;
+    }
+    const word = pickSightWord(currentSightSave().sight);
+    showSightWord(word, true, true);
+  }
+
+  function sightGotIt(): void {
+    if (sightAnswered) return;
+    setSightAnswered(true);
+    const current = currentSightSave();
+    const got = applySightGotIt(current.sight, sightWord);
+    const withSight = { ...current, sight: got.sight };
+    const next = got.stars > 0 ? applyStars(withSight, got.stars) : withSight;
+    R.sightSave = next;
+    setSave(next);
+    setSightToast(got.note);
+    setSightBanner(got.newWord ? "New word unlocked: " + got.newWord : got.masteredNow ? "Mastered " + sightWord + "!" : "");
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(got.speak);
+    const upcoming = pickSightWord(next.sight);
+    const token = R.sightToken;
+    window.setTimeout(() => {
+      if (token !== R.sightToken) return;
+      showSightWord(upcoming, false, true);
+    }, 900);
+  }
+
+  function sightTryAgain(): void {
+    if (sightAnswered) return;
+    setSightAnswered(true);
+    const current = currentSightSave();
+    const miss = applySightTryAgain(current.sight, sightWord);
+    const next = { ...current, sight: miss.sight };
+    R.sightSave = next;
+    setSave(next);
+    setSightToast("✗ Try again. Listen: " + sightWord);
+    setSightBanner("");
+    setSightAnim((k) => k + 1);
+    playSightChime();
+    say(sightWord);
+    const upcoming = pickSightWord(next.sight);
+    const token = R.sightToken;
+    window.setTimeout(() => {
+      if (token !== R.sightToken) return;
+      showSightWord(upcoming, false, true);
+    }, 1100);
   }
 
   function startTriviaRound(topicIndex: number): void {
@@ -6538,12 +6877,14 @@ export default function App() {
         background: oceanOn ? "linear-gradient(180deg, #E0F5FC 0%, #B9E4F4 60%, #9FD8EE 100%)" : theme.bg.base,
         borderRadius: oceanOn ? 24 : 0,
         padding: 20,
-        maxWidth: 800,
+        maxWidth: screen === "sight" ? 920 : 800,
         margin: "0 auto",
+        minHeight: screen === "sight" ? "100dvh" : undefined,
+        boxSizing: "border-box",
       }}
     >
-      <style>{"@keyframes capyPulse { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } } .capy-pulse { animation: capyPulse 1.1s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .capy-pulse { animation: none; } }"}</style>
-      {speechStalled && (screen === "play" || screen === "words") ? (
+      <style>{"@keyframes capyPulse { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } } .capy-pulse { animation: capyPulse 1.1s ease-in-out infinite; } @keyframes capySightPop { 0% { transform: scale(0.86) rotate(-2deg); } 55% { transform: scale(1.06) rotate(1deg); } 100% { transform: scale(1) rotate(0deg); } } @keyframes capySightSpark { 0% { transform: translateY(8px) scale(0.4); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-18px) scale(1); opacity: 0; } } .capy-sight-pop { animation: capySightPop 420ms ease-out both; } .capy-sight-spark { animation: capySightSpark 700ms ease-out both; } @media (max-height: 560px) { .capy-sight-pop { min-height: 132px !important; padding: 8px !important; } } @media (prefers-reduced-motion: reduce) { .capy-pulse, .capy-sight-pop, .capy-sight-spark { animation: none; } }"}</style>
+      {speechStalled && (screen === "play" || screen === "words" || screen === "sight") ? (
         <div role="status" style={{ margin: "0 0 10px", padding: "8px 12px", borderRadius: theme.radius.lg, border: "2px dashed " + theme.text.primary, fontSize: 14, lineHeight: "20px" }}>
           🔊 No sound yet? Tap the speaker button. Also check that the ring/silent switch is on ring and the volume is up.
         </div>
@@ -6583,6 +6924,7 @@ export default function App() {
               {screen === "words" ? "   Level " + save.levels.word : ""}
               {screen === "trivia" && trPhase === "ask" ? "   Question " + (trIdx + 1) + " of " + trCards.length : ""}
               {screen === "trivia" && trPhase !== "ask" ? "   Trivia" : ""}
+              {screen === "sight" ? "   Sight Words" : ""}
               {headerWorn.length > 0 ? "   ·  " + headerWorn.join(", ") : ""}
             </div>
           </div>
@@ -6596,6 +6938,7 @@ export default function App() {
                 quiet();
                 R.wpToken += 1;
                 R.wpArmed = false;
+                R.sightToken += 1;
                 setScreen("home");
               }}
             >
@@ -6821,6 +7164,20 @@ export default function App() {
               <div style={{ fontSize: 14, color: theme.text.secondary, marginTop: 6 }}>{WORD_META.blurb}</div>
               <LevelBar lv={save.levels.word} max={6} theme={theme} />
             </button>
+            <button
+              key="sight"
+              data-path="sight"
+              aria-label="Sight Words"
+              style={{ ...card, border: "3px solid " + theme.text.primary, minHeight: 120 }}
+              onClick={startSight}
+            >
+              <div style={{ fontSize: 22, fontWeight: 700 }}>{SIGHT_META.emoji + "  " + SIGHT_META.title}</div>
+              <div style={{ fontSize: 14, color: theme.text.secondary, marginTop: 6 }}>{SIGHT_META.blurb}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>
+                {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50  ·  ★ Mastered: " + save.sight.mastered.length + " / 50"}
+              </div>
+              {save.sight.gotTotal === 0 ? <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{"🆕 New path!"}</div> : null}
+            </button>
             {MODES.map((m) => (
               <button key={m} style={card} onClick={() => startMode(m)}>
                 <div style={{ fontSize: 22, fontWeight: 700 }}>
@@ -6904,6 +7261,7 @@ export default function App() {
             Grown-ups screen can set any path's level. Hold the Grown-ups button for the save code
             and the word list.
             {" Capy Trivia asks " + TRIVIA_ROUND + " short questions on one topic. A speaker button reads just that line, and only when it is tapped. " + TRIVIA_STAR_AT + " or more right earns one star. After " + TRIVIA_TOPICS.length + " starred rounds, trivia is mastered and later rounds are just for fun."}
+            {" Sight Words starts with 5 cards. Three Got it answers in a row master a word and unlock the next one, up to 50. Try again says the word and brings it back soon. A star comes every 3 Got it answers, plus a bonus star when a word is mastered."}
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -7798,6 +8156,147 @@ export default function App() {
               </button>
             </div>
           ) : null}
+        </div>
+      ) : null}
+
+      {screen === "sight" ? (
+        <div data-sight="1" style={{ marginTop: 12 }}>
+          <div
+            aria-label={"Unlocked " + save.sight.unlockedCount + " of 50, mastered " + save.sight.mastered.length + " of 50"}
+            style={{
+              display: "inline-block",
+              background: theme.bg.elevated,
+              border: "3px solid " + theme.text.primary,
+              borderRadius: theme.radius.full,
+              padding: "8px 14px",
+              fontSize: 16,
+              fontWeight: 700,
+              marginBottom: 10,
+            }}
+          >
+            {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50   ★ Mastered: " + save.sight.mastered.length + " / 50"}
+          </div>
+          {sightBanner ? (
+            <div
+              role="status"
+              style={{
+                marginBottom: 10,
+                padding: "10px 14px",
+                borderRadius: theme.radius.lg,
+                background: theme.bg.elevated,
+                border: "4px solid " + theme.text.primary,
+                fontWeight: 700,
+                fontSize: 18,
+              }}
+            >
+              {sightBanner.indexOf("New word unlocked") >= 0 ? "✨ " + sightBanner : "★ " + sightBanner}
+            </div>
+          ) : null}
+          <button
+            key={"card-" + sightAnim}
+            className="capy-sight-pop"
+            onClick={() => hearSightWord()}
+            aria-label={"Sight word " + sightWord + ". Tap to hear it."}
+            onTouchStart={(e) => {
+              R.sightSwipeX = e.changedTouches[0] ? e.changedTouches[0].clientX : null;
+            }}
+            onTouchEnd={(e) => {
+              if (R.sightSwipeX == null || !e.changedTouches[0]) return;
+              const dx = e.changedTouches[0].clientX - R.sightSwipeX;
+              R.sightSwipeX = null;
+              if (dx <= -50) skipSight(1);
+              else if (dx >= 50) skipSight(-1);
+            }}
+            style={{
+              position: "relative",
+              width: "100%",
+              minHeight: 220,
+              margin: "4px 0 12px",
+              borderRadius: 28,
+              border: sightMastered(save.sight, sightWord) ? "8px solid " + theme.text.primary : "6px solid " + theme.border.strong,
+              background: theme.bg.elevated,
+              cursor: "pointer",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: SIGHT_FONT,
+              color: theme.text.primary,
+              padding: 16,
+              boxSizing: "border-box",
+            }}
+          >
+            <span aria-hidden="true" className="capy-sight-spark" style={{ position: "absolute", top: 16, right: 22, fontSize: 28 }}>✨</span>
+            <span aria-hidden="true" className="capy-sight-spark" style={{ position: "absolute", top: 28, left: 22, fontSize: 22, animationDelay: "80ms" }}>⭐</span>
+            <div style={{ fontSize: "clamp(48px, 14vw, 112px)", fontWeight: 700, lineHeight: 1.05, fontFamily: SIGHT_FONT }}>{sightWord}</div>
+            <div style={{ marginTop: 12, fontSize: 18, fontWeight: 700 }}>
+              {sightMastered(save.sight, sightWord)
+                ? "★ Mastered"
+                : "Streak: " + [0, 1, 2].map((i) => ((save.sight.streak[sightWord] || 0) > i ? "★" : "☆")).join(" ") + "  " + (save.sight.streak[sightWord] || 0) + " / 3"}
+            </div>
+          </button>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              onClick={() => hearSightWord()}
+              aria-label="Hear Word"
+              style={{ ...pill(theme, false), minHeight: 64, minWidth: 180, fontSize: 22, border: "4px solid " + theme.text.primary }}
+            >
+              🔊 Hear Word
+            </button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+            <button
+              onClick={() => sightGotIt()}
+              disabled={sightAnswered}
+              aria-label="Got it"
+              style={{
+                minHeight: 72,
+                minWidth: 170,
+                padding: "10px 18px",
+                borderRadius: 24,
+                border: "6px solid " + theme.text.primary,
+                background: theme.bg.elevated,
+                color: theme.text.primary,
+                fontSize: 24,
+                fontWeight: 700,
+                fontFamily: theme.font.family,
+                cursor: sightAnswered ? "default" : "pointer",
+                opacity: sightAnswered ? 0.55 : 1,
+              }}
+            >
+              ✓ Got it
+            </button>
+            <button
+              onClick={() => sightTryAgain()}
+              disabled={sightAnswered}
+              aria-label="Try again"
+              style={{
+                minHeight: 72,
+                minWidth: 170,
+                padding: "10px 18px",
+                borderRadius: 24,
+                border: "5px dashed " + theme.text.primary,
+                background: theme.bg.elevated,
+                color: theme.text.primary,
+                fontSize: 24,
+                fontWeight: 700,
+                fontFamily: theme.font.family,
+                cursor: sightAnswered ? "default" : "pointer",
+                opacity: sightAnswered ? 0.55 : 1,
+              }}
+            >
+              ✗ Try again
+            </button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
+            <button onClick={() => skipSight(-1)} aria-label="Previous card" style={{ ...pill(theme, false), minHeight: 52, minWidth: 110 }}>
+              ⬅ Prev
+            </button>
+            <button onClick={() => skipSight(1)} aria-label="Next card" style={{ ...pill(theme, false), minHeight: 52, minWidth: 110 }}>
+              Next ➡
+            </button>
+          </div>
+          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, minHeight: 28, marginTop: 8 }}>{sightToast}</div>
         </div>
       ) : null}
     </div>
