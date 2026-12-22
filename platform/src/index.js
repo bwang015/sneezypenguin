@@ -41,6 +41,19 @@ import {
 import { WEBHOOK_EVENT, deliverWebhook, webhookConfigured } from "./webhook.js";
 
 const STATIC_EXT = /\.(css|js|svg|png|ico|woff2?|map|txt)$/i;
+const ASSET_CONTENT_TYPES = {
+  css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  html: "text/html; charset=utf-8",
+  svg: "image/svg+xml",
+  png: "image/png",
+  webp: "image/webp",
+  ico: "image/x-icon",
+  woff2: "font/woff2",
+  json: "application/json; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  map: "application/json; charset=utf-8"
+};
 const BATCH_CHUNK = 40;
 const GATED_READER_JS = new Set(["/reader.js", "/book-view.js"]);
 const GATED_ADMIN_JS = new Set(["/admin.js"]);
@@ -403,11 +416,29 @@ async function serveHtml(request, env, assetPath, session, status = 200) {
   return session ? withRefresh(response, session, env) : response;
 }
 
+function contentTypeForPath(path) {
+  const match = String(path || "").toLowerCase().match(/\.([a-z0-9]+)$/);
+  if (!match) return null;
+  return ASSET_CONTENT_TYPES[match[1]] || null;
+}
+
+function hasContentType(headers) {
+  const value = headers.get("Content-Type");
+  return Boolean(value && String(value).trim());
+}
+
 async function serveAsset(request, env, path) {
   const asset = await fetchAsset(request, env, path);
   const headers = new Headers(asset.headers);
   headers.set("X-Robots-Tag", "noindex, nofollow");
   headers.set("Cache-Control", "no-store");
+  headers.set("X-Content-Type-Options", "nosniff");
+  // Fill in a MIME type only for successful asset bodies. Error responses keep
+  // their original status and are not relabeled as CSS or JavaScript.
+  if (asset.ok && !hasContentType(headers)) {
+    const type = contentTypeForPath(path);
+    if (type) headers.set("Content-Type", type);
+  }
   return new Response(asset.body, { status: asset.status, headers });
 }
 
