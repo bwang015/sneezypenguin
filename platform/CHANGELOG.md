@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21
+
+- Static files such as `/styles.css`, `/login.js`, `/admin.js`, `/reader.js`, and `/book-view.js` now send a `Content-Type` header when the asset store leaves it blank. Browsers can apply CSS and run JavaScript again on `/login` and `/admin`.
+- Those asset responses keep `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`, and `Cache-Control: no-store`. Missing files keep their error status and are not labeled as CSS or JavaScript.
+- Automated tests cover public and auth-gated scripts when `ASSETS.fetch` returns `200` with no `Content-Type`.
+
 ## 2026-12-20 (Gap types and Admin cards)
 
 - Expanded `word_flags.gap_type` from 3 values to 6: `reminder`, `decoding`, `guessed`, `sight_word`, `vocab`, and `unknown`. D1 migration `0006_expand_gap_types.sql` rebuilds the table, copies every existing row, and keeps the primary key, unique constraint, and foreign keys.

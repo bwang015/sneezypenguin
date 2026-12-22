@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21
+
+- The reading platform now sends a `Content-Type` header on CSS and JavaScript files so `/login` and `/admin` can load styles and scripts. See platform/CHANGELOG.md.
+
 ## 2026-12-20 (Capy Sight Words)
 
 - Capy's Learning Adventure has a new Sight Words flashcard path with 50 words, Got it / Try again, and unlocking from 5 words up to 50. See capy-math/CHANGELOG.md.
