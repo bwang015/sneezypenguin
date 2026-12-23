@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22
+
+- Vroom Count Sight Words is now version 2: a new 50-word deck starting with 3 cards, word-only fronts, Peek / Hear Word hints, and 3-day mastery. See miles-count/CHANGELOG.md.
+- AGENTS.md notes the Sight Words v2 deck order and the word-only card front.
+
 ## 2026-12-21
 
 - The reading platform now sends a `Content-Type` header on CSS and JavaScript files so `/login` and `/admin` can load styles and scripts. See platform/CHANGELOG.md.
