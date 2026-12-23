@@ -1,3 +1,9 @@
+## 2026-12-22 — Sight Words v2
+- Sight Words now uses a new 50-word deck that starts with **go**, **up**, and **no** (3 cards, not 5). The front of each card shows the word only, so the child reads the letters. **👀 Peek** and **🔊 Hear Word** are labeled hint buttons: they speak the word and show a built-in picture or gesture cue. The cue for **red** is a labeled apple plus the word RED, not a bare color patch.
+- Mastery uses a 3-day Leitner box. A cold **✓ Got it** (no Peek or Hear Word) can count once per local calendar day. Three separate days master the word, award a bonus star, and unlock exactly one new word, up to 50. A second cold Got it on the same day still celebrates and can earn the usual star, but it does not advance the day count. A hinted Got it is gentle practice and does not advance mastery. **✗ Try again** resets that word to day 0 and brings it back 1 or 2 cards later.
+- Each day, cards that still need a cold read come first. Missed words return soon. Mastered words keep rotating back, including at the start of a new day, at about 30%. The card shows filled vs outlined day marks plus a text label such as `■ □ □  1/3 days`.
+- Old Sight Words v1 progress on this device starts the new deck cleanly at 3 words. Stars and every other road stay as they were. Save codes stay version 3, still load, and keep this device's Sight Words progress. There is no reset button.
+
 ## 2026-12-20 — Sight Words flashcards
 - New **Sight Words** tile on the Vroom Count map, in a Words group. It uses the same big cards, thick borders, and labels as the other roads.
 - 50 preschool sight words (40 Pre-Primer, then 10 Primer). The deck starts with the first 5 words so it stays small. Three **✓ Got it** answers in a row mark a word **★ Mastered** and unlock the next word, up to all 50. A **New word unlocked!** banner names the new word.
