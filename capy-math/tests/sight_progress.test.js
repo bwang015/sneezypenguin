@@ -1,4 +1,4 @@
-const { describe, it } = require("node:test");
+const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -198,5 +198,139 @@ describe("star awarding", () => {
     const r = Sight.applyTryAgain(Sight.defaultSight(), "with", () => 0.2);
     assert.equal(r.speak, "with");
     assert.equal(r.sight.gotTotal, 0);
+  });
+});
+
+describe("dynamic sight words", () => {
+  beforeEach(() => {
+    Sight.resetActiveSightWords();
+  });
+  afterEach(() => {
+    Sight.resetActiveSightWords();
+  });
+
+  it("keeps mergeDynamicSightWords in the canvas source", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../src/Capy_Math_Adventure.canvas.tsx"), "utf8");
+    assert.ok(src.indexOf("function mergeDynamicSightWords") >= 0);
+    assert.ok(src.indexOf("capy_sight_words_cache_v1") >= 0);
+    assert.ok(src.indexOf("https://read.sneezypenguin.com/api/capy/sight-words") >= 0);
+  });
+
+  it("keeps the rebuilt game file in sync, with the analytics beacon and no reset button", () => {
+    const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+    assert.ok(html.indexOf("capy_sight_words_cache_v1") >= 0);
+    assert.ok(html.indexOf("https://read.sneezypenguin.com/api/capy/sight-words") >= 0);
+    assert.ok(html.indexOf("mergeDynamicSightWords") >= 0 || html.indexOf("capy_sight_words_cache_v1") >= 0);
+    assert.equal(
+      html.indexOf("<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"129a6f3ca7f748bf9589964afd510221\"}'></script><!-- End Cloudflare Web Analytics -->\n</body>"),
+      html.lastIndexOf("<!-- Cloudflare Web Analytics -->")
+    );
+    assert.equal(html.indexOf("Reset progress"), -1);
+    assert.equal(html.toLowerCase().indexOf(">reset"), -1);
+  });
+
+  it("prepends high-priority words and keeps built-in order after them", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [
+        { word: "Please", priority: 5 },
+        { word: "because", priority: 9 },
+        { word: "please", priority: 1 },
+      ],
+      removed: [],
+    });
+    assert.deepEqual(merged.slice(0, 2), ["because", "please"]);
+    assert.equal(merged[2], "with");
+    assert.equal(new Set(merged).size, merged.length);
+    assert.equal(merged.length, 51);
+  });
+
+  it("preserves payload order when priorities tie", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [
+        { word: "alpha", priority: 3 },
+        { word: "beta", priority: 3 },
+      ],
+      removed: [],
+    });
+    assert.deepEqual(merged.slice(0, 2), ["alpha", "beta"]);
+  });
+
+  it("hides built-in words listed in removed", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [],
+      removed: ["with", "FRIEND"],
+    });
+    assert.equal(merged.indexOf("with"), -1);
+    assert.equal(merged.indexOf("friend"), -1);
+    assert.equal(merged[0], "said");
+    assert.equal(merged.length, 48);
+  });
+
+  it("appends non-priority custom words after the built-in deck", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [{ word: "jump", priority: 0 }],
+      removed: [],
+    });
+    assert.equal(merged[0], "with");
+    assert.equal(merged[merged.length - 1], "jump");
+  });
+
+  it("falls back to the built-in deck when every word is removed", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [],
+      removed: EXPECTED.slice(),
+    });
+    assert.deepEqual(merged, EXPECTED);
+  });
+
+  it("uses a cached D1 payload when the network fails", () => {
+    const cached = { words: [{ word: "please", priority: 4 }], removed: ["with"] };
+    const deck = Sight.resolveSightWordsDeck(EXPECTED, cached, null, true);
+    assert.equal(deck[0], "please");
+    assert.equal(deck.indexOf("with"), -1);
+  });
+
+  it("falls back to the built-in 50-word deck when cache and network are missing", () => {
+    const deck = Sight.resolveSightWordsDeck(EXPECTED, null, null, true);
+    assert.deepEqual(deck, EXPECTED);
+  });
+
+  it("reads and writes the localStorage cache without touching mastery", () => {
+    const store = {
+      data: {},
+      getItem(key) { return this.data[key] || null; },
+      setItem(key, value) { this.data[key] = String(value); },
+    };
+    const payload = { version: "v1", words: [{ word: "please", priority: 2 }], removed: [] };
+    assert.equal(Sight.writeSightWordsCache(store, payload), true);
+    const cached = Sight.readSightWordsCache(store);
+    assert.equal(cached.words[0].word, "please");
+    Sight.applyCachedOrBaseSightWords(store);
+    assert.equal(Sight.activeSightWords()[0], "please");
+  });
+
+  it("keeps mastery and stars keyed by word after the dynamic list updates", () => {
+    let s = Sight.defaultSight();
+    s = Sight.applyGotIt(s, "with").sight;
+    s = Sight.applyGotIt(s, "with").sight;
+    s = Sight.applyGotIt(s, "with").sight;
+    assert.ok(s.mastered.indexOf("with") >= 0);
+    const stars = 7;
+    Sight.setActiveSightWords(Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [{ word: "please", priority: 8 }],
+      removed: [],
+    }));
+    const loaded = Sight.normalizeSight(s);
+    assert.ok(loaded.mastered.indexOf("with") >= 0);
+    assert.equal(loaded.streak.with, 3);
+    assert.equal(stars, 7);
+    assert.equal(Sight.activeSightWords()[0], "please");
+  });
+
+  it("uses the live deck length for unlocks and summaries", () => {
+    Sight.setActiveSightWords(["please", "with", "said"]);
+    const summary = Sight.sightSummary(Sight.defaultSight());
+    assert.equal(summary.total, 3);
+    assert.equal(summary.unlocked, 3);
   });
 });

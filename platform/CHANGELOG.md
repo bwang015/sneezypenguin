@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-25
+
+- Added D1 migration `0007_capy_and_wandering_panda.sql` with `capy_sight_words`, `wp_words`, and `wp_progress`. The migration is safe to apply more than once.
+- Public CORS routes for `https://sneezypenguin.com`: `GET /api/capy/sight-words`, `POST /api/wp/auth`, `GET /api/wp/deck`, and `GET`/`POST /api/wp/progress`. Preflight returns 204. Error responses include the same CORS headers so a browser can read them.
+- Admin can list, add, and hide Capy sight words, including built-in words, through `/api/admin/sight-words`. Those writes still need an Admin session and the reading-platform Origin.
+- Wandering Panda can sign in with a Reader or Admin passphrase and receive a bearer token, then read and merge progress. Counters merge with the larger value so two devices can sync without losing counts. Distinct local dates in `correct_days` are kept.
+- Admin can upsert Wandering Panda words, hide a hanzi (including a built-in word that is not in D1 yet), and read a mastery summary.
+- Existing `/api/admin/*` session and Origin checks are unchanged. `wrangler.jsonc`, secrets, and D1/R2 bindings are unchanged.
+- Automated tests cover the new migration, CORS, Capy sight-word APIs, Wandering Panda auth/progress, and Admin summary.
+
 ## 2026-12-21
 
 - Static files such as `/styles.css`, `/login.js`, `/admin.js`, `/reader.js`, and `/book-view.js` now send a `Content-Type` header when the asset store leaves it blank. Browsers can apply CSS and run JavaScript again on `/login` and `/admin`.

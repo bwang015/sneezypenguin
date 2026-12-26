@@ -39,6 +39,17 @@ import {
   tokenizePage
 } from "./tokenize.js";
 import { WEBHOOK_EVENT, deliverWebhook, webhookConfigured } from "./webhook.js";
+import {
+  deleteAdminSightWord,
+  deleteAdminWpWord,
+  getAdminWpSummary,
+  handleCorsApi,
+  isCorsApiPath,
+  listAdminSightWords,
+  postAdminSightWords,
+  postAdminWpWords,
+  withCors
+} from "./dynamic.js";
 
 const STATIC_EXT = /\.(css|js|svg|png|ico|woff2?|map|txt)$/i;
 const ASSET_CONTENT_TYPES = {
@@ -71,8 +82,10 @@ export default {
     } catch (err) {
       console.error(JSON.stringify({ msg: "unhandled", error: String(err && err.message ? err.message : err) }));
       const url = new URL(request.url);
-      if (url.pathname.startsWith("/api/")) {
-        return jsonResponse({ error: "Server error" }, 500);
+      const path = url.pathname.replace(/\/+$/, "") || "/";
+      if (path.startsWith("/api/")) {
+        const response = jsonResponse({ error: "Server error" }, 500);
+        return isCorsApiPath(path) ? withCors(request, env, response) : response;
       }
       return htmlResponse("<!DOCTYPE html><title>Error</title><p>Something went wrong.</p>", 500);
     }
@@ -90,6 +103,10 @@ export async function handleRequest(request, env, ctx = {}) {
 }
 
 async function handleApi(request, env, path, ctx) {
+  if (isCorsApiPath(path)) {
+    return handleCorsApi(request, env, path);
+  }
+
   if (isMutating(request.method) && !originAllowed(request, env)) {
     return jsonResponse({ error: "Forbidden" }, 403);
   }
@@ -305,6 +322,28 @@ async function handleAdminApi(request, env, path, session, ctx) {
   match = path.match(/^\/api\/admin\/sessions\/([^/]+)$/);
   if (match && request.method === "GET") {
     return getAdminSession(env, match[1]);
+  }
+
+  if (path === "/api/admin/sight-words" && request.method === "GET") {
+    return listAdminSightWords(env);
+  }
+  if (path === "/api/admin/sight-words" && request.method === "POST") {
+    return postAdminSightWords(request, env);
+  }
+  match = path.match(/^\/api\/admin\/sight-words\/([^/]+)$/);
+  if (match && request.method === "DELETE") {
+    return deleteAdminSightWord(env, match[1]);
+  }
+
+  if (path === "/api/admin/wp/summary" && request.method === "GET") {
+    return getAdminWpSummary(env);
+  }
+  if (path === "/api/admin/wp/words" && request.method === "POST") {
+    return postAdminWpWords(request, env);
+  }
+  match = path.match(/^\/api\/admin\/wp\/words\/([^/]+)$/);
+  if (match && request.method === "DELETE") {
+    return deleteAdminWpWord(env, match[1]);
   }
 
   if (path === "/api/admin/audit" && request.method === "GET") {

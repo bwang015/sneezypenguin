@@ -282,6 +282,113 @@ const SIGHT_MASTER_STREAK = 3;
 const SIGHT_STAR_EVERY_GOT = 3;
 const SIGHT_REVIEW_RATE = 0.2;
 const SIGHT_FONT = "Andika, 'Andika New Basic', 'Chalkboard SE', 'Comic Sans MS', 'Arial Rounded MT Bold', ui-rounded, sans-serif";
+const SIGHT_CACHE_KEY = "capy_sight_words_cache_v1";
+const SIGHT_WORDS_URL = "https://read.sneezypenguin.com/api/capy/sight-words";
+const SIGHT_FETCH_MS = 3000;
+let ACTIVE_SIGHT_WORDS: string[] = SIGHT_WORDS.slice();
+
+function normalizeSightWord(value: unknown): string {
+  return String(value == null ? "" : value).trim().toLowerCase();
+}
+
+function sightDeck(): string[] {
+  return ACTIVE_SIGHT_WORDS;
+}
+
+function setActiveSightWords(words: string[]): string[] {
+  const next: string[] = [];
+  const seen: { [w: string]: boolean } = {};
+  for (let i = 0; i < words.length; i++) {
+    const w = normalizeSightWord(words[i]);
+    if (!w || seen[w]) continue;
+    seen[w] = true;
+    next.push(w);
+  }
+  ACTIVE_SIGHT_WORDS = next.length ? next : SIGHT_WORDS.slice();
+  return ACTIVE_SIGHT_WORDS;
+}
+
+function mergeDynamicSightWords(baseWords: string[], payload: unknown): string[] {
+  const base = Array.isArray(baseWords) && baseWords.length ? baseWords.slice() : SIGHT_WORDS.slice();
+  if (!payload || typeof payload !== "object") return base.slice();
+  const data = payload as { words?: unknown; removed?: unknown };
+  const removed: { [w: string]: boolean } = {};
+  const removedList = Array.isArray(data.removed) ? data.removed : [];
+  for (let i = 0; i < removedList.length; i++) {
+    const w = normalizeSightWord(removedList[i]);
+    if (w) removed[w] = true;
+  }
+  const incoming = Array.isArray(data.words) ? data.words : [];
+  const active: { word: string; priority: number; order: number }[] = [];
+  for (let i = 0; i < incoming.length; i++) {
+    const item = incoming[i] as { word?: unknown; priority?: unknown } | string;
+    const raw = item && typeof item === "object" ? item.word : item;
+    const w = normalizeSightWord(raw);
+    if (!w || removed[w]) continue;
+    const priority = item && typeof item === "object" && typeof item.priority === "number" && isFinite(item.priority) ? item.priority : 0;
+    active.push({ word: w, priority, order: i });
+  }
+  active.sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.order - b.order));
+  const out: string[] = [];
+  const seen: { [w: string]: boolean } = {};
+  const pushWord = (word: string) => {
+    const w = normalizeSightWord(word);
+    if (!w || removed[w] || seen[w]) return;
+    seen[w] = true;
+    out.push(w);
+  };
+  for (let i = 0; i < active.length; i++) {
+    if (active[i].priority > 0) pushWord(active[i].word);
+  }
+  for (let i = 0; i < base.length; i++) pushWord(base[i]);
+  for (let i = 0; i < active.length; i++) {
+    if (active[i].priority <= 0) pushWord(active[i].word);
+  }
+  return out.length ? out : base.slice();
+}
+
+function isSightPayload(payload: unknown): payload is { version?: unknown; words?: unknown; removed?: unknown } {
+  if (!payload || typeof payload !== "object") return false;
+  const data = payload as { words?: unknown; removed?: unknown };
+  return Array.isArray(data.words) || Array.isArray(data.removed);
+}
+
+function readSightWordsCache(): { version?: unknown; words?: unknown; removed?: unknown } | null {
+  try {
+    const s = storage();
+    if (!s) return null;
+    const raw = s.getItem(SIGHT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return isSightPayload(parsed) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeSightWordsCache(payload: { version?: unknown; words?: unknown; removed?: unknown }): void {
+  try {
+    const s = storage();
+    if (!s || !isSightPayload(payload)) return;
+    s.setItem(
+      SIGHT_CACHE_KEY,
+      JSON.stringify({
+        version: payload.version || "",
+        words: Array.isArray(payload.words) ? payload.words : [],
+        removed: Array.isArray(payload.removed) ? payload.removed : [],
+      })
+    );
+  } catch (e) {
+    /* storage unavailable */
+  }
+}
+
+function applyCachedOrBaseSightWords(): string[] {
+  const cached = readSightWordsCache();
+  if (cached) return setActiveSightWords(mergeDynamicSightWords(SIGHT_WORDS, cached));
+  ACTIVE_SIGHT_WORDS = SIGHT_WORDS.slice();
+  return ACTIVE_SIGHT_WORDS;
+}
 
 /* ============ Trivia ============
    Change TRIVIA_ROUND and TRIVIA_STAR_AT to retune a round later.
@@ -887,6 +994,7 @@ function storage(): { getItem: (k: string) => string | null; setItem: (k: string
 
 function loadSave(): Save {
   try {
+    applyCachedOrBaseSightWords();
     const s = storage();
     if (!s) return defaultSave();
     const raw = s.getItem(SAVE_KEY);
@@ -1088,17 +1196,23 @@ function playSightChime(): void {
 }
 
 function defaultSight(): SightSave {
-  return { unlockedCount: SIGHT_START, streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
+  return { unlockedCount: Math.min(SIGHT_START, Math.max(1, sightDeck().length)), streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
 }
 
 function clampSightUnlocked(n: number): number {
-  if (!isFinite(n) || n < SIGHT_START) return SIGHT_START;
-  if (n > SIGHT_WORDS.length) return SIGHT_WORDS.length;
+  const deck = sightDeck();
+  const start = Math.min(SIGHT_START, Math.max(1, deck.length));
+  if (!isFinite(n) || n < start) return start;
+  if (n > deck.length) return deck.length;
   return Math.floor(n);
 }
 
 function knownSightWord(word: unknown): word is string {
-  return typeof word === "string" && SIGHT_WORDS.indexOf(word) >= 0;
+  return typeof word === "string" && sightDeck().indexOf(word) >= 0;
+}
+
+function savedSightWord(word: unknown): word is string {
+  return typeof word === "string" && word.trim().length > 0;
 }
 
 function normalizeSight(raw: unknown): SightSave {
@@ -1109,25 +1223,26 @@ function normalizeSight(raw: unknown): SightSave {
     due?: unknown; gotTotal?: unknown; lastWord?: unknown;
   };
   base.unlockedCount = clampSightUnlocked(typeof v.unlockedCount === "number" ? v.unlockedCount : SIGHT_START);
-  const unlocked = SIGHT_WORDS.slice(0, base.unlockedCount);
+  const unlocked = sightDeck().slice(0, base.unlockedCount);
   if (v.streak && typeof v.streak === "object") {
     const st = v.streak as { [k: string]: unknown };
-    for (let i = 0; i < unlocked.length; i++) {
-      const w = unlocked[i];
+    const keys = Object.keys(st);
+    for (let i = 0; i < keys.length; i++) {
+      const w = keys[i];
       const n = st[w];
-      if (typeof n === "number" && isFinite(n) && n > 0) base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
+      if (savedSightWord(w) && typeof n === "number" && isFinite(n) && n > 0) base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
     }
   }
   if (Array.isArray(v.mastered)) {
     for (let i = 0; i < v.mastered.length; i++) {
       const w = v.mastered[i];
-      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.mastered.indexOf(w) < 0) base.mastered.push(w);
+      if (savedSightWord(w) && base.mastered.indexOf(w) < 0) base.mastered.push(w);
     }
   }
   if (Array.isArray(v.missed)) {
     for (let i = 0; i < v.missed.length; i++) {
       const w = v.missed[i];
-      if (knownSightWord(w) && unlocked.indexOf(w) >= 0 && base.missed.indexOf(w) < 0) base.missed.push(w);
+      if (savedSightWord(w) && base.missed.indexOf(w) < 0) base.missed.push(w);
     }
   }
   if (Array.isArray(v.due)) {
@@ -1144,7 +1259,7 @@ function normalizeSight(raw: unknown): SightSave {
 }
 
 function unlockedSightWords(sight: SightSave): string[] {
-  return SIGHT_WORDS.slice(0, clampSightUnlocked(sight.unlockedCount));
+  return sightDeck().slice(0, clampSightUnlocked(sight.unlockedCount));
 }
 
 function sightMastered(sight: SightSave, word: string): boolean {
@@ -1157,7 +1272,7 @@ function withoutLastWord(list: string[], last: string): string[] {
 }
 
 function pickFromWords(list: string[]): string {
-  if (!list.length) return SIGHT_WORDS[0];
+  if (!list.length) return sightDeck()[0] || SIGHT_WORDS[0];
   return list[Math.floor(Math.random() * list.length)];
 }
 
@@ -1210,9 +1325,9 @@ function applySightGotIt(sight: SightSave, word: string): { sight: SightSave; st
     stars += 1;
     note += " ★ Mastered " + word + "! ⭐ Bonus star!";
     speak += " Mastered! Bonus star!";
-    if (next.unlockedCount < SIGHT_WORDS.length) {
+    if (next.unlockedCount < sightDeck().length) {
       next.unlockedCount += 1;
-      newWord = SIGHT_WORDS[next.unlockedCount - 1];
+      newWord = sightDeck()[next.unlockedCount - 1];
       note += " New word unlocked: " + newWord + "!";
       speak += " New word unlocked: " + newWord + "!";
     }
@@ -1445,7 +1560,7 @@ function codePreview(sv: Save): string {
   if (seen > 0) parts.push(seen + " Word Pond words");
   if (sv.unlocked.indexOf("mermaid") >= 0) parts.push(MERMAID_NAME + " the Mermaid unlocked");
   if (sv.sight && sv.sight.unlockedCount > SIGHT_START) {
-    parts.push("Sight Words " + sv.sight.unlockedCount + " / 50");
+    parts.push("Sight Words " + sv.sight.unlockedCount + " / " + sightDeck().length);
   }
   return parts.join(", ");
 }
@@ -6012,7 +6127,8 @@ export default function App() {
     sightToken: 0,
     sightSwipeX: null as number | null,
   }));
-  const [sightWord, setSightWord] = useState<string>(SIGHT_WORDS[0]);
+  const [sightWord, setSightWord] = useState<string>(sightDeck()[0] || SIGHT_WORDS[0]);
+  const [sightDeckTick, setSightDeckTick] = useState<number>(0);
   const [sightAnim, setSightAnim] = useState<number>(0);
   const [sightToast, setSightToast] = useState<string>("");
   const [sightBanner, setSightBanner] = useState<string>("");
@@ -6026,6 +6142,39 @@ export default function App() {
   useEffect(() => {
     writeSave(save);
   }, [save]);
+
+  useEffect(() => {
+    applyCachedOrBaseSightWords();
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = window.setTimeout(() => {
+      if (controller) controller.abort();
+    }, SIGHT_FETCH_MS);
+    fetch(SIGHT_WORDS_URL, controller ? { signal: controller.signal } : {})
+      .then((res) => {
+        if (!res.ok) throw new Error("bad response");
+        return res.json();
+      })
+      .then((payload) => {
+        if (!isSightPayload(payload)) throw new Error("invalid json");
+        writeSightWordsCache(payload);
+        setActiveSightWords(mergeDynamicSightWords(SIGHT_WORDS, payload));
+        setSave((prev) => ({ ...prev, sight: normalizeSight(prev.sight) }));
+        setSightDeckTick((n) => n + 1);
+        setSightWord((current) => (sightDeck().indexOf(current) >= 0 ? current : sightDeck()[0] || SIGHT_WORDS[0]));
+      })
+      .catch(() => {
+        applyCachedOrBaseSightWords();
+        setSave((prev) => ({ ...prev, sight: normalizeSight(prev.sight) }));
+        setSightDeckTick((n) => n + 1);
+      })
+      .then(() => {
+        window.clearTimeout(timer);
+      });
+    return () => {
+      window.clearTimeout(timer);
+      if (controller) controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     setHop(true);
@@ -7174,7 +7323,7 @@ export default function App() {
               <div style={{ fontSize: 22, fontWeight: 700 }}>{SIGHT_META.emoji + "  " + SIGHT_META.title}</div>
               <div style={{ fontSize: 14, color: theme.text.secondary, marginTop: 6 }}>{SIGHT_META.blurb}</div>
               <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>
-                {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50  ·  ★ Mastered: " + save.sight.mastered.length + " / 50"}
+                {"🔓 Unlocked: " + save.sight.unlockedCount + " / " + sightDeck().length + "  ·  ★ Mastered: " + save.sight.mastered.length + " / " + sightDeck().length}
               </div>
               {save.sight.gotTotal === 0 ? <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{"🆕 New path!"}</div> : null}
             </button>
@@ -7261,7 +7410,7 @@ export default function App() {
             Grown-ups screen can set any path's level. Hold the Grown-ups button for the save code
             and the word list.
             {" Capy Trivia asks " + TRIVIA_ROUND + " short questions on one topic. A speaker button reads just that line, and only when it is tapped. " + TRIVIA_STAR_AT + " or more right earns one star. After " + TRIVIA_TOPICS.length + " starred rounds, trivia is mastered and later rounds are just for fun."}
-            {" Sight Words starts with 5 cards. Three Got it answers in a row master a word and unlock the next one, up to 50. Try again says the word and brings it back soon. A star comes every 3 Got it answers, plus a bonus star when a word is mastered."}
+            {" Sight Words starts with 5 cards. Three Got it answers in a row master a word and unlock the next one, up to " + sightDeck().length + ". Try again says the word and brings it back soon. A star comes every 3 Got it answers, plus a bonus star when a word is mastered."}
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -8160,9 +8309,9 @@ export default function App() {
       ) : null}
 
       {screen === "sight" ? (
-        <div data-sight="1" style={{ marginTop: 12 }}>
+        <div data-sight="1" data-sight-deck={sightDeckTick} style={{ marginTop: 12 }}>
           <div
-            aria-label={"Unlocked " + save.sight.unlockedCount + " of 50, mastered " + save.sight.mastered.length + " of 50"}
+            aria-label={"Unlocked " + save.sight.unlockedCount + " of " + sightDeck().length + ", mastered " + save.sight.mastered.length + " of " + sightDeck().length}
             style={{
               display: "inline-block",
               background: theme.bg.elevated,
@@ -8174,7 +8323,7 @@ export default function App() {
               marginBottom: 10,
             }}
           >
-            {"🔓 Unlocked: " + save.sight.unlockedCount + " / 50   ★ Mastered: " + save.sight.mastered.length + " / 50"}
+            {"🔓 Unlocked: " + save.sight.unlockedCount + " / " + sightDeck().length + "   ★ Mastered: " + save.sight.mastered.length + " / " + sightDeck().length}
           </div>
           {sightBanner ? (
             <div
