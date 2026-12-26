@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25
+
+- The reading platform can store a changing Capy Sight Words list and Wandering Panda word progress in D1, with public read APIs for sneezypenguin.com. See platform/CHANGELOG.md.
+- Capy's Learning Adventure Sight Words can load that list, keep a local copy for offline play, and keep stars and word mastery. See capy-math/CHANGELOG.md.
+
 ## 2026-12-22
 
 - Vroom Count Sight Words is now version 2: a new 50-word deck starting with 3 cards, word-only fronts, Peek / Hear Word hints, and 3-day mastery. See miles-count/CHANGELOG.md.

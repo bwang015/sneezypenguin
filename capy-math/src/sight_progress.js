@@ -15,10 +15,154 @@
   const SIGHT_MASTER_STREAK = 3;
   const SIGHT_STAR_EVERY_GOT = 3;
   const SIGHT_REVIEW_RATE = 0.2;
+  const SIGHT_CACHE_KEY = "capy_sight_words_cache_v1";
+  const SIGHT_WORDS_URL = "https://read.sneezypenguin.com/api/capy/sight-words";
+  const SIGHT_FETCH_MS = 3000;
+
+  let ACTIVE_SIGHT_WORDS = SIGHT_WORDS.slice();
+
+  function normalizeWord(value) {
+    return String(value == null ? "" : value).trim().toLowerCase();
+  }
+
+  function wordKey(value) {
+    return typeof value === "string" && value.trim() ? value.trim() : "";
+  }
+
+  function activeSightWords() {
+    return ACTIVE_SIGHT_WORDS;
+  }
+
+  function setActiveSightWords(words) {
+    const next = [];
+    const seen = {};
+    const list = Array.isArray(words) ? words : [];
+    for (let i = 0; i < list.length; i++) {
+      const w = normalizeWord(list[i]);
+      if (!w || seen[w]) continue;
+      seen[w] = true;
+      next.push(w);
+    }
+    ACTIVE_SIGHT_WORDS = next.length ? next : SIGHT_WORDS.slice();
+    return ACTIVE_SIGHT_WORDS;
+  }
+
+  function resetActiveSightWords() {
+    ACTIVE_SIGHT_WORDS = SIGHT_WORDS.slice();
+    return ACTIVE_SIGHT_WORDS;
+  }
+
+  function mergeDynamicSightWords(baseWords, payload) {
+    const base = Array.isArray(baseWords) && baseWords.length ? baseWords.slice() : SIGHT_WORDS.slice();
+    if (!payload || typeof payload !== "object") return base.slice();
+    const removed = {};
+    const removedList = Array.isArray(payload.removed) ? payload.removed : [];
+    for (let i = 0; i < removedList.length; i++) {
+      const w = normalizeWord(removedList[i]);
+      if (w) removed[w] = true;
+    }
+    const incoming = Array.isArray(payload.words) ? payload.words : [];
+    const active = [];
+    for (let i = 0; i < incoming.length; i++) {
+      const item = incoming[i];
+      const raw = item && typeof item === "object" ? item.word : item;
+      const w = normalizeWord(raw);
+      if (!w || removed[w]) continue;
+      const priority = item && typeof item === "object" && typeof item.priority === "number" && isFinite(item.priority)
+        ? item.priority
+        : 0;
+      active.push({ word: w, priority: priority, order: i });
+    }
+    active.sort(function (a, b) {
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      return a.order - b.order;
+    });
+    const out = [];
+    const seen = {};
+    function pushWord(word) {
+      const w = normalizeWord(word);
+      if (!w || removed[w] || seen[w]) return;
+      seen[w] = true;
+      out.push(w);
+    }
+    for (let i = 0; i < active.length; i++) {
+      if (active[i].priority > 0) pushWord(active[i].word);
+    }
+    for (let i = 0; i < base.length; i++) pushWord(base[i]);
+    for (let i = 0; i < active.length; i++) {
+      if (active[i].priority <= 0) pushWord(active[i].word);
+    }
+    return out.length ? out : base.slice();
+  }
+
+  function isSightPayload(payload) {
+    return Boolean(payload) && typeof payload === "object" && (Array.isArray(payload.words) || Array.isArray(payload.removed));
+  }
+
+  function readSightWordsCache(storage) {
+    try {
+      if (!storage || typeof storage.getItem !== "function") return null;
+      const raw = storage.getItem(SIGHT_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return isSightPayload(parsed) ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeSightWordsCache(storage, payload) {
+    try {
+      if (!storage || typeof storage.setItem !== "function" || !isSightPayload(payload)) return false;
+      storage.setItem(SIGHT_CACHE_KEY, JSON.stringify({
+        version: payload.version || "",
+        words: Array.isArray(payload.words) ? payload.words : [],
+        removed: Array.isArray(payload.removed) ? payload.removed : [],
+      }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function applyCachedOrBaseSightWords(storage) {
+    const cached = readSightWordsCache(storage);
+    if (cached) return setActiveSightWords(mergeDynamicSightWords(SIGHT_WORDS, cached));
+    return resetActiveSightWords();
+  }
+
+  function resolveSightWordsDeck(baseWords, cachedPayload, networkPayload, networkFailed) {
+    if (!networkFailed && isSightPayload(networkPayload)) {
+      return mergeDynamicSightWords(baseWords, networkPayload);
+    }
+    if (isSightPayload(cachedPayload)) {
+      return mergeDynamicSightWords(baseWords, cachedPayload);
+    }
+    return (Array.isArray(baseWords) && baseWords.length ? baseWords : SIGHT_WORDS).slice();
+  }
+
+  async function fetchSightWordsPayload(fetchImpl, timeoutMs) {
+    const fetcher = typeof fetchImpl === "function" ? fetchImpl : (typeof fetch === "function" ? fetch : null);
+    if (!fetcher) throw new Error("fetch unavailable");
+    const ms = typeof timeoutMs === "number" ? timeoutMs : SIGHT_FETCH_MS;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = setTimeout(function () {
+      if (controller) controller.abort();
+    }, ms);
+    try {
+      const res = await fetcher(SIGHT_WORDS_URL, controller ? { signal: controller.signal } : {});
+      if (!res || !res.ok) throw new Error("bad response");
+      const payload = await res.json();
+      if (!isSightPayload(payload)) throw new Error("invalid json");
+      return payload;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   function defaultSight() {
     return {
-      unlockedCount: SIGHT_START,
+      unlockedCount: Math.min(SIGHT_START, Math.max(1, activeSightWords().length)),
       streak: {},
       mastered: [],
       missed: [],
@@ -29,26 +173,33 @@
   }
 
   function clampUnlocked(n) {
+    const deck = activeSightWords();
+    const start = Math.min(SIGHT_START, Math.max(1, deck.length));
     const v = Math.floor(Number(n));
-    if (!isFinite(v) || v < SIGHT_START) return SIGHT_START;
-    if (v > SIGHT_WORDS.length) return SIGHT_WORDS.length;
+    if (!isFinite(v) || v < start) return start;
+    if (v > deck.length) return deck.length;
     return v;
   }
 
   function knownWord(word) {
-    return typeof word === "string" && SIGHT_WORDS.indexOf(word) >= 0;
+    return typeof word === "string" && activeSightWords().indexOf(word) >= 0;
+  }
+
+  function savedWord(word) {
+    return Boolean(wordKey(word));
   }
 
   function normalizeSight(raw) {
     const base = defaultSight();
     if (!raw || typeof raw !== "object") return base;
     base.unlockedCount = clampUnlocked(raw.unlockedCount);
-    const unlocked = SIGHT_WORDS.slice(0, base.unlockedCount);
+    const unlocked = activeSightWords().slice(0, base.unlockedCount);
     if (raw.streak && typeof raw.streak === "object") {
-      for (let i = 0; i < unlocked.length; i++) {
-        const w = unlocked[i];
+      const keys = Object.keys(raw.streak);
+      for (let i = 0; i < keys.length; i++) {
+        const w = keys[i];
         const n = raw.streak[w];
-        if (typeof n === "number" && isFinite(n) && n > 0) {
+        if (savedWord(w) && typeof n === "number" && isFinite(n) && n > 0) {
           base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
         }
       }
@@ -56,13 +207,13 @@
     if (Array.isArray(raw.mastered)) {
       for (let i = 0; i < raw.mastered.length; i++) {
         const w = raw.mastered[i];
-        if (knownWord(w) && unlocked.indexOf(w) >= 0 && base.mastered.indexOf(w) < 0) base.mastered.push(w);
+        if (savedWord(w) && base.mastered.indexOf(w) < 0) base.mastered.push(w);
       }
     }
     if (Array.isArray(raw.missed)) {
       for (let i = 0; i < raw.missed.length; i++) {
         const w = raw.missed[i];
-        if (knownWord(w) && unlocked.indexOf(w) >= 0 && base.missed.indexOf(w) < 0) base.missed.push(w);
+        if (savedWord(w) && base.missed.indexOf(w) < 0) base.missed.push(w);
       }
     }
     if (Array.isArray(raw.due)) {
@@ -82,7 +233,7 @@
   }
 
   function unlockedWords(sight) {
-    return SIGHT_WORDS.slice(0, clampUnlocked(sight.unlockedCount));
+    return activeSightWords().slice(0, clampUnlocked(sight.unlockedCount));
   }
 
   function isMastered(sight, word) {
@@ -152,15 +303,16 @@
     }
     let masteredNow = false;
     let newWord = "";
+    const deck = activeSightWords();
     if (streak >= SIGHT_MASTER_STREAK && next.mastered.indexOf(word) < 0) {
       next.mastered.push(word);
       masteredNow = true;
       stars += 1;
       note += " ★ Mastered " + word + "! ⭐ Bonus star!";
       speak += " Mastered! Bonus star!";
-      if (next.unlockedCount < SIGHT_WORDS.length) {
+      if (next.unlockedCount < deck.length) {
         next.unlockedCount += 1;
-        newWord = SIGHT_WORDS[next.unlockedCount - 1];
+        newWord = deck[next.unlockedCount - 1];
         note += " New word unlocked: " + newWord + "!";
         speak += " New word unlocked: " + newWord + "!";
       }
@@ -193,7 +345,7 @@
     return {
       unlocked: s.unlockedCount,
       mastered: s.mastered.length,
-      total: SIGHT_WORDS.length,
+      total: activeSightWords().length,
     };
   }
 
@@ -203,6 +355,9 @@
     SIGHT_MASTER_STREAK: SIGHT_MASTER_STREAK,
     SIGHT_STAR_EVERY_GOT: SIGHT_STAR_EVERY_GOT,
     SIGHT_REVIEW_RATE: SIGHT_REVIEW_RATE,
+    SIGHT_CACHE_KEY: SIGHT_CACHE_KEY,
+    SIGHT_WORDS_URL: SIGHT_WORDS_URL,
+    SIGHT_FETCH_MS: SIGHT_FETCH_MS,
     defaultSight: defaultSight,
     normalizeSight: normalizeSight,
     unlockedWords: unlockedWords,
@@ -211,5 +366,14 @@
     applyTryAgain: applyTryAgain,
     markShown: markShown,
     sightSummary: sightSummary,
+    mergeDynamicSightWords: mergeDynamicSightWords,
+    activeSightWords: activeSightWords,
+    setActiveSightWords: setActiveSightWords,
+    resetActiveSightWords: resetActiveSightWords,
+    readSightWordsCache: readSightWordsCache,
+    writeSightWordsCache: writeSightWordsCache,
+    applyCachedOrBaseSightWords: applyCachedOrBaseSightWords,
+    resolveSightWordsDeck: resolveSightWordsDeck,
+    fetchSightWordsPayload: fetchSightWordsPayload,
   };
 });

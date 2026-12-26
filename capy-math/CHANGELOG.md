@@ -1,3 +1,10 @@
+## 2026-12-25 — Dynamic Sight Words
+
+- Sight Words still starts from the same 50-word list. On load, the game reads a saved copy of the online list first, then asks `https://read.sneezypenguin.com/api/capy/sight-words` with a 3-second timeout.
+- High-priority online words move to the front. Hidden words, including built-in ones, leave the deck. Extra words with no priority are added at the end. If the online list cannot be loaded, the game uses the saved copy, then the built-in 50 words.
+- Stars and word mastery stay keyed by the word itself, so a list update does not wipe them. The Unlocked / Mastered counts use the current deck length. There is still no reset button.
+- Tests cover merging, hidden built-in words, priority order, cache fallback, and keeping mastery after the list changes.
+
 ## 2026-12-20 — Sight Words flashcards
 - New **Sight Words** tile on the Capy map, next to Word Pond. It uses the same cards, thick borders, and labels as the other paths.
 - 50 sight words in a fixed order. The deck starts with the first 5 words (`with, said, was, of, are`). Three **✓ Got it** answers in a row mark a word **★ Mastered** and unlock the next word, up to all 50. A **New word unlocked!** banner names the new word.

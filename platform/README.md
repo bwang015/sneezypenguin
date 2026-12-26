@@ -92,7 +92,7 @@ Remote database (production). This writes to the live D1 database:
 npx wrangler d1 migrations apply sneezypenguin-db --remote
 ```
 
-Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Phase 3 adds `migrations/0005_sight_word_track.sql` (Sight-Word Track seed and `sight_word_stars`). Migration `0006_expand_gap_types.sql` rebuilds `word_flags` so `gap_type` accepts `reminder`, `decoding`, `guessed`, `sight_word`, `vocab`, and `unknown`. Apply every pending migration before using the matching APIs.
+Phase 2 adds `migrations/0003_phase2_feedback.sql` (`mood_taps`, `voice_memos`, webhook idempotency columns, and `webhook_deliveries`). Phase 2b adds `migrations/0004_page_media.sql` (`image_key`, `image_content_type`, and `image_updated_at` on `book_pages`). Phase 3 adds `migrations/0005_sight_word_track.sql` (Sight-Word Track seed and `sight_word_stars`). Migration `0006_expand_gap_types.sql` rebuilds `word_flags` so `gap_type` accepts `reminder`, `decoding`, `guessed`, `sight_word`, `vocab`, and `unknown`. Migration `0007_capy_and_wandering_panda.sql` adds `capy_sight_words`, `wp_words`, and `wp_progress`. Apply every pending migration before using the matching APIs.
 
 Optional: seed private admin labels **outside git**, for example:
 
@@ -138,4 +138,6 @@ The Worker is named `sneezypenguin-reader` and is bound to custom domain `read.s
 - `/reader.js` and `/book-view.js` require a Reader or Admin session. `/admin.js` requires Admin.
 - `PUT`/`DELETE /api/admin/books/:bookId/pages/:pageNum/image` require Admin. Uploads accept WebP, PNG, or JPEG up to 5 MB.
 - `GET /api/books/:bookId/pages/:pageNum/image` requires a Reader or Admin session and streams the private R2 object.
+- `GET /api/capy/sight-words` and `GET /api/wp/deck` are public reads for `https://sneezypenguin.com`. `POST /api/wp/auth` returns a bearer token. `GET`/`POST /api/wp/progress` accept that token or a session cookie.
+- Admin Capy sight-word and Wandering Panda word writes stay on `/api/admin/...` and still need an Admin session plus the reading-platform Origin.
 - `GET /api/books/:id` returns the open reading session, its word flags, track metadata, sight-target marks, and Word Boom stars. `POST /api/books/:id/flags` lets Reader or Admin toggle a word mark on that open session. `POST /api/books/:id/boom` lets Reader or Admin pop a sight-word target.

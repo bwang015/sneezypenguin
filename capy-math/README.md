@@ -8,7 +8,7 @@ Play it here: https://sneezypenguin.com/capy-math/
 
 **Reading**
 - 🔤 **Word Pond**: Capy says a word out loud, and the player taps it from four written words. The words come from a beginning-reader list (sight words like *the, has, goes* and short words like *sun, top, bus*). The wrong answers are look-alike words (*has / hat / his / had*), so the player has to really look at the letters. Missed words come back sooner, and known words show up less often.
-- 🃏 **Sight Words**: 50 flashcards. The deck starts with 5 words. Tap the card or **Hear Word** to hear it, then **Got it** or **Try again**. Three Got it answers in a row master a word and unlock the next one. Try again brings a word back soon. Word list: `src/sight_words.json`. Progress rules: `src/sight_progress.js`. Tests: `node --test capy-math/tests/sight_progress.test.js`.
+- 🃏 **Sight Words**: flashcards that start from 50 built-in words. The deck starts with 5 words. Tap the card or **Hear Word** to hear it, then **Got it** or **Try again**. Three Got it answers in a row master a word and unlock the next one. Try again brings a word back soon. The game can also load an updated list from the reading platform, keep a local copy for offline play, and keep stars and mastery. Word list: `src/sight_words.json`. Progress rules: `src/sight_progress.js`. Tests: `node --test capy-math/tests/sight_progress.test.js`.
 
 **Math** (the first seven paths keep every number under 100)
 - ➕ **Pond Picnic**: adding, including "Split it" for two-digit sums (add the tens, then the ones, then put them together)
