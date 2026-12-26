@@ -18,6 +18,52 @@ import { applyMigrations } from "./helpers.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://sneezypenguin.com";
 
+function spyProgressWrites(env) {
+  const batchSizes = [];
+  let writeRunsOutsideBatch = 0;
+  let inBatch = false;
+  const originalBatch = env.DB.batch.bind(env.DB);
+  const originalPrepare = env.DB.prepare.bind(env.DB);
+
+  function wrapStmt(stmt, sql) {
+    return {
+      bind(...args) {
+        return wrapStmt(stmt.bind(...args), sql);
+      },
+      first() {
+        return stmt.first();
+      },
+      all() {
+        return stmt.all();
+      },
+      async run() {
+        if (!inBatch && /wp_progress/i.test(sql) && /^\s*(INSERT|UPDATE)/i.test(sql)) {
+          writeRunsOutsideBatch += 1;
+        }
+        return stmt.run();
+      }
+    };
+  }
+
+  env.DB.prepare = (sql) => wrapStmt(originalPrepare(sql), sql);
+  env.DB.batch = async (statements) => {
+    batchSizes.push(statements.length);
+    inBatch = true;
+    try {
+      return await originalBatch(statements);
+    } finally {
+      inBatch = false;
+    }
+  };
+
+  return {
+    batchSizes,
+    get writeRunsOutsideBatch() {
+      return writeRunsOutsideBatch;
+    }
+  };
+}
+
 async function corsApi(env, path, { method = "GET", body, origin = SITE, cookie, token, headers: extra = {} } = {}) {
   const headers = {
     "CF-Connecting-IP": "203.0.113.10",
@@ -242,6 +288,63 @@ describe("dynamic sight words and wandering panda APIs", () => {
     const anon = await corsApi(env, "/api/wp/progress");
     assert.equal(anon.status, 401);
     assert.equal(anon.headers.get("Access-Control-Allow-Origin"), SITE);
+  });
+
+  it("writes Wandering Panda progress with a single D1 batch for 50 or fewer items", async () => {
+    const auth = await corsApi(env, "/api/wp/auth", {
+      method: "POST",
+      body: { passphrase: READER_PASS }
+    });
+    const { token } = await auth.json();
+    const spy = spyProgressWrites(env);
+    const items = [];
+    for (let i = 0; i < 26; i++) {
+      items.push({
+        hanzi: "测" + i,
+        got_it_count: 1,
+        last_seen_at: "2026-12-26T10:00:00.000Z"
+      });
+    }
+    const res = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      body: { items }
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.merged, 26);
+    assert.equal(Object.keys(body.progress).length, 26);
+    assert.deepEqual(spy.batchSizes, [26]);
+    assert.equal(spy.writeRunsOutsideBatch, 0);
+  });
+
+  it("chunks Wandering Panda progress writes into D1 batches of 50", async () => {
+    const auth = await corsApi(env, "/api/wp/auth", {
+      method: "POST",
+      body: { passphrase: ADMIN_PASS }
+    });
+    const { token } = await auth.json();
+    const spy = spyProgressWrites(env);
+    const items = [];
+    for (let i = 0; i < 51; i++) {
+      items.push({
+        hanzi: "批" + i,
+        missed_count: 1,
+        last_rating: "missed"
+      });
+    }
+    const res = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      body: { items }
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.merged, 51);
+    assert.equal(Object.keys(body.progress).length, 51);
+    assert.deepEqual(spy.batchSizes, [50, 1]);
+    assert.equal(spy.writeRunsOutsideBatch, 0);
   });
 
   it("summarizes Wandering Panda mastery, weak words, and recent activity", async () => {
