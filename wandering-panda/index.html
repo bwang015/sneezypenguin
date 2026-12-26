@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Wandering Panda — practical mainland Mandarin: recognize, read, and listen across five China stops.">
+  <title>Wandering Panda</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23F4E6C8'/%3E%3Cellipse cx='16' cy='20' rx='9' ry='8' fill='%23F7F4EE'/%3E%3Ccircle cx='16' cy='13' r='8' fill='%23F7F4EE'/%3E%3Cellipse cx='9' cy='8' rx='3.2' ry='3.4' fill='%231A1A20'/%3E%3Cellipse cx='23' cy='8' rx='3.2' ry='3.4' fill='%231A1A20'/%3E%3Cellipse cx='12.2' cy='13' rx='2.4' ry='2.8' fill='%231A1A20'/%3E%3Cellipse cx='19.8' cy='13' rx='2.4' ry='2.8' fill='%231A1A20'/%3E%3Ccircle cx='12.4' cy='12.6' r='0.8' fill='%23fff'/%3E%3Ccircle cx='20' cy='12.6' r='0.8' fill='%23fff'/%3E%3Cellipse cx='16' cy='16.4' rx='1.6' ry='1.1' fill='%231A1A20'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --ink: #1B2A4A;
+      --ink-soft: #3A4A6A;
+      --paper: #FFFFFF;
+      --cream: #FFF6E8;
+      --peach: #FFE0B8;
+      --sand: #F4E6C8;
+      --land: #D7E8C8;
+      --land-line: #5E7A4A;
+      --water: #CDE9FA;
+      --card-line: #C5D6E8;
+      --focus: #1B2A4A;
+      --shadow: 0 10px 28px rgba(27, 42, 74, 0.12);
+      --radius: 1.25rem;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; overflow-x: hidden; }
+    body {
+      min-height: 100dvh;
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      font-size: 1.05rem;
+      line-height: 1.5;
+      background: linear-gradient(180deg, var(--water) 0%, var(--cream) 42%, var(--peach) 100%);
+      padding: calc(0.6rem + var(--safe-top)) 0 calc(1rem + var(--safe-bottom));
+    }
+    button, a, input { font: inherit; }
+    button { cursor: pointer; }
+    .wrap { width: min(980px, calc(100% - 1.2rem)); margin: 0 auto; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      margin-bottom: 0.8rem; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.55rem; min-width: 0; flex: 1 1 12rem; }
+    .brand h1 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.7rem); line-height: 1.15; }
+    .brand p { margin: 0; color: var(--ink-soft); font-size: 0.92rem; }
+    .home-link, .back-btn, .ghost, .primary, .rate, .tab, .sync-badge, .weak-bar, .icon-btn {
+      min-height: 44px; min-width: 44px;
+    }
+    .home-link, .back-btn, .ghost, .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+      padding: 0.45rem 0.8rem; border-radius: 999px; text-decoration: none; color: var(--ink);
+      background: var(--paper); border: 2px solid var(--ink); white-space: nowrap;
+    }
+    .sync-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.4rem 0.75rem; border-radius: 999px; background: var(--paper);
+      color: var(--ink); font-weight: 700; white-space: nowrap; flex: 0 0 auto;
+    }
+    .sync-badge[data-state="synced"] { border: 3px solid var(--ink); }
+    .sync-badge[data-state="offline"] { border: 3px dashed var(--ink); }
+    .sync-badge[data-state="signin"] { border: 3px dotted var(--ink); }
+    .panel {
+      background: var(--paper); border: 3px solid var(--card-line); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 0.9rem;
+    }
+    .map-panel { padding: 0.6rem 0.6rem 0.9rem; }
+    .map-wrap { position: relative; }
+    .map-wrap svg.china { width: 100%; height: auto; display: block; }
+    .stop-pin {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 3.7rem; height: 3.9rem;
+    }
+    .stop-btn {
+      position: relative; width: 3.3rem; height: 3.3rem; padding: 0; background: var(--paper);
+      display: grid; place-items: center; color: var(--ink); font-size: 1.25rem;
+    }
+    .stop-btn[data-shape="circle"] { border-radius: 50%; border: 3px solid var(--ink); }
+    .stop-btn[data-shape="square"] { border-radius: 0.45rem; border: 3px solid var(--ink); }
+    .stop-btn[data-shape="diamond"] { border-radius: 0.35rem; border: 3px dashed var(--ink); transform: rotate(45deg); }
+    .stop-btn[data-shape="diamond"] span { transform: rotate(-45deg); }
+    .stop-btn[data-shape="triangle"],
+    .stop-btn[data-shape="hex"] {
+      width: 3.5rem; height: 3.4rem; border: 0; background: transparent;
+    }
+    .stop-btn .pin-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stop-btn .pin-icon { position: relative; z-index: 1; }
+    .stop-btn.active { outline: 3px solid var(--ink); outline-offset: 3px; }
+    .stop-pin .badge {
+      position: absolute; right: -0.15rem; bottom: 0;
+      min-width: 1.7rem; padding: 0 0.25rem; border-radius: 999px;
+      background: var(--cream); border: 2px solid var(--ink); font-size: 0.68rem; font-weight: 700;
+      z-index: 2;
+    }
+    .panda {
+      position: absolute; width: 3.4rem; height: 3.4rem; pointer-events: none;
+      transform: translate(-50%, -120%); transition: left 0.35s ease, top 0.35s ease;
+    }
+    .legend, .stop-list { display: grid; gap: 0.55rem; margin-top: 0.75rem; }
+    .stop-card {
+      display: grid; grid-template-columns: auto 1fr auto; gap: 0.7rem; align-items: center;
+      width: 100%; text-align: left; padding: 0.7rem 0.8rem; background: var(--cream);
+      border: 2px solid var(--ink); border-radius: 1rem; color: inherit;
+    }
+    .stop-card .shape {
+      width: 2.4rem; height: 2.4rem; display: grid; place-items: center; background: var(--paper);
+    }
+    .stop-card[data-shape="circle"] .shape { border-radius: 50%; border: 3px solid var(--ink); }
+    .stop-card[data-shape="square"] .shape { border-radius: 0.35rem; border: 3px solid var(--ink); }
+    .stop-card[data-shape="diamond"] .shape { border: 3px dashed var(--ink); transform: rotate(45deg); }
+    .stop-card[data-shape="diamond"] .shape span { transform: rotate(-45deg); }
+    .stop-card[data-shape="triangle"] .shape,
+    .stop-card[data-shape="hex"] .shape { position: relative; border: 0; background: transparent; }
+    .stop-card .shape .pin-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stop-card .shape .pin-icon { position: relative; z-index: 1; }
+    .stop-card h2 { margin: 0; font-size: 1.1rem; }
+    .stop-card p { margin: 0; color: var(--ink-soft); font-size: 0.92rem; }
+    .count-pill {
+      border: 2px solid var(--ink); border-radius: 999px; padding: 0.15rem 0.5rem;
+      font-weight: 700; font-size: 0.85rem; background: var(--paper); white-space: nowrap;
+    }
+    .weak-bar {
+      width: 100%; margin: 0.8rem 0 0; display: flex; align-items: center; justify-content: space-between;
+      gap: 0.6rem; padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--paper);
+      border: 3px dashed var(--ink); color: var(--ink); font-weight: 700;
+    }
+    .weak-bar .count-pill { border-style: dashed; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; margin: 0.8rem 0; }
+    .tab {
+      border-radius: 0.9rem; background: var(--paper); color: var(--ink); font-weight: 700;
+      border: 2px dashed var(--ink); padding: 0.45rem;
+    }
+    .tab[aria-selected="true"] { border-style: solid; border-width: 3px; background: var(--sand); }
+    .hanzi-card {
+      min-height: 9.5rem; display: grid; place-items: center; text-align: center;
+      border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--cream);
+      padding: 1rem; margin-bottom: 0.7rem;
+    }
+    .hanzi-card .hanzi { font-size: clamp(2.4rem, 10vw, 3.6rem); font-weight: 700; letter-spacing: 0.04em; }
+    .peek-box {
+      border: 2px dashed var(--ink); border-radius: 1rem; padding: 0.75rem; margin-bottom: 0.7rem;
+      background: #fff;
+    }
+    .peek-box[hidden], .note[hidden], .drawer[hidden], .modal[hidden], .fallback[hidden] { display: none !important; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .primary, .rate {
+      border-radius: 0.9rem; padding: 0.55rem 0.85rem; font-weight: 700; color: var(--ink); background: var(--paper);
+    }
+    .primary { border: 3px solid var(--ink); background: var(--sand); }
+    .rate-got { border: 3px solid var(--ink); }
+    .rate-shaky { border: 3px dashed var(--ink); }
+    .rate-miss { border: 3px dotted var(--ink); }
+    .rates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; }
+    .mastery { margin: 0.45rem 0 0.7rem; font-weight: 700; letter-spacing: 0.04em; }
+    .note { margin: 0.4rem 0 0; color: var(--ink-soft); }
+    .snippet {
+      border: 2px solid var(--card-line); border-radius: 1rem; padding: 0.75rem; margin-bottom: 0.7rem;
+    }
+    .snippet h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+    .line { margin: 0.25rem 0; font-size: 1.2rem; line-height: 1.7; }
+    .token {
+      display: inline; padding: 0.05rem 0.12rem; margin: 0 0.02rem;
+      border: 0; border-bottom: 2px solid var(--ink); background: transparent; color: inherit;
+      min-height: 44px; border-radius: 0.2rem;
+    }
+    .token.punct { border: 0; min-height: 0; padding: 0; }
+    .gloss { display: block; color: var(--ink-soft); font-size: 0.92rem; }
+    .drawer {
+      position: sticky; top: 0.4rem; z-index: 5;
+      border: 3px solid var(--ink); border-radius: 1rem; padding: 0.8rem; margin: 0 0 0.7rem; background: var(--cream);
+    }
+    .clip {
+      border: 2px solid var(--ink); border-radius: 1rem; padding: 0.8rem; margin-bottom: 0.7rem;
+    }
+    .clip h3 { margin: 0 0 0.4rem; }
+    .choice {
+      display: block; width: 100%; text-align: left; margin: 0.35rem 0; padding: 0.6rem 0.75rem;
+      border-radius: 0.8rem; background: var(--paper); border: 2px dashed var(--ink); min-height: 44px;
+    }
+    .choice.picked { border-style: solid; border-width: 3px; }
+    .fallback {
+      border: 3px dashed var(--ink); border-radius: 0.9rem; padding: 0.7rem; margin: 0.5rem 0; background: var(--cream);
+    }
+    .modal {
+      position: fixed; inset: 0; background: rgba(27, 42, 74, 0.45);
+      display: grid; place-items: center; padding: 1rem; z-index: 20;
+    }
+    .modal-card {
+      width: min(420px, 100%); background: var(--paper); border: 3px solid var(--ink);
+      border-radius: 1.1rem; padding: 1rem;
+    }
+    .modal-card h2 { margin-top: 0; }
+    .modal-card input {
+      width: 100%; min-height: 44px; padding: 0.5rem 0.7rem; border: 2px solid var(--ink); border-radius: 0.7rem;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    @media (max-width: 520px) {
+      .sync-badge { width: 100%; justify-content: center; }
+    }
+    @media (min-width: 760px) {
+      .layout { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 0.9rem; align-items: start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .panda { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <a class="home-link" href="/" aria-label="Back to Sneezy Penguin home">⌂ Home</a>
+        <div>
+          <h1>Wandering Panda</h1>
+          <p>Mainland Mandarin · 认字 · 阅读 · 听力</p>
+        </div>
+      </div>
+      <button type="button" class="sync-badge" id="sync-badge" data-state="signin" aria-haspopup="dialog">
+        <span aria-hidden="true" id="sync-icon">☺</span>
+        <span id="sync-label">Sign in to sync</span>
+      </button>
+    </header>
+
+    <main id="app"></main>
+  </div>
+
+  <div class="modal" id="auth-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <h2 id="auth-title">Sign in to sync</h2>
+      <p>Progress stays on this device either way. Sign in to copy it across devices.</p>
+      <form id="auth-form">
+        <label for="passphrase">Passphrase</label>
+        <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
+        <p class="note" id="auth-error" hidden></p>
+        <div class="row" style="margin-top:0.8rem">
+          <button type="submit" class="primary">Sign in</button>
+          <button type="button" class="ghost" id="auth-cancel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <p class="sr-only" id="live" aria-live="polite"></p>
+  <script src="wp_core.js"></script>
+  <script>
+    (function () {
+      const WP = window.WanderingPanda;
+      const app = document.getElementById("app");
+      const live = document.getElementById("live");
+      const badge = document.getElementById("sync-badge");
+      const syncIcon = document.getElementById("sync-icon");
+      const syncLabel = document.getElementById("sync-label");
+      const modal = document.getElementById("auth-modal");
+      const authForm = document.getElementById("auth-form");
+      const passInput = document.getElementById("passphrase");
+      const authError = document.getElementById("auth-error");
+
+      let deck = WP.builtinDeck();
+      let progress = loadProgress();
+      let auth = loadAuth();
+      let syncState = auth && auth.token ? "offline" : "signin";
+      let view = { name: "map", cityId: "", tab: "recognize", weak: false };
+      let cardIndex = 0;
+      let peek = WP.freshPeekState();
+      let sessionQueue = [];
+      let requeue = [];
+      let note = "";
+      let snippetReveal = false;
+      let activeToken = null;
+      let listenIndex = 0;
+      let listenPlayed = false;
+      let listenReveal = false;
+      let listenChoice = "";
+      let listenRate = 1;
+      let currentUtterance = null;
+      let speechUnlocked = false;
+      let zhVoiceMissing = false;
+      let pushTimer = 0;
+      let lastSpeakAt = 0;
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function saveJSON(key, value) {
+        localStorage.setItem(key, JSON.stringify(value));
+      }
+      function loadProgress() {
+        return WP.normalizeProgress(loadJSON(WP.STORAGE_PROGRESS, WP.emptyProgress()));
+      }
+      function saveProgress() {
+        saveJSON(WP.STORAGE_PROGRESS, progress);
+      }
+      function loadAuth() {
+        const raw = loadJSON(WP.STORAGE_AUTH, null);
+        if (!raw || !raw.token) return null;
+        if (raw.expiresAt && Date.parse(raw.expiresAt) && Date.parse(raw.expiresAt) < Date.now()) return null;
+        return raw;
+      }
+      function saveAuth(next) {
+        auth = next;
+        if (next) saveJSON(WP.STORAGE_AUTH, next);
+        else localStorage.removeItem(WP.STORAGE_AUTH);
+      }
+
+      function setSync(state) {
+        syncState = state;
+        badge.setAttribute("data-state", state);
+        if (state === "synced") {
+          syncIcon.textContent = "✓";
+          syncLabel.textContent = "Synced";
+        } else if (state === "offline") {
+          syncIcon.textContent = "☁";
+          syncLabel.textContent = "Offline";
+        } else {
+          syncIcon.textContent = "☺";
+          syncLabel.textContent = "Sign in to sync";
+        }
+      }
+
+      function announce(text) {
+        live.textContent = text;
+      }
+
+      function esc(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fetchTimeout(url, options, ms) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, ms || 3000);
+        const opts = Object.assign({}, options || {}, { signal: ctrl.signal });
+        return fetch(url, opts).finally(function () { clearTimeout(timer); });
+      }
+
+      function authHeaders() {
+        const headers = { "Content-Type": "application/json" };
+        if (auth && auth.token) headers.Authorization = "Bearer " + auth.token;
+        return headers;
+      }
+
+      async function pullDeck() {
+        try {
+          const res = await fetchTimeout(WP.API_BASE + "/api/wp/deck", { method: "GET" }, 3000);
+          if (!res.ok) throw new Error("deck");
+          const data = await res.json();
+          saveJSON(WP.STORAGE_DECK, data);
+          deck = WP.mergeDeck(WP.builtinDeck(), data);
+        } catch (e) {
+          const cache = loadJSON(WP.STORAGE_DECK, null);
+          deck = WP.resolveDeck(WP.builtinDeck(), cache, null);
+        }
+      }
+
+      async function pullProgress() {
+        if (!auth || !auth.token) return;
+        try {
+          const res = await fetchTimeout(WP.API_BASE + "/api/wp/progress", {
+            method: "GET",
+            headers: authHeaders(),
+          }, 3000);
+          if (res.status === 401) {
+            saveAuth(null);
+            setSync("signin");
+            return;
+          }
+          if (!res.ok) throw new Error("progress");
+          const data = await res.json();
+          progress = WP.mergeProgress(progress, data);
+          saveProgress();
+          setSync("synced");
+        } catch (e) {
+          setSync(auth && auth.token ? "offline" : "signin");
+        }
+      }
+
+      function queuePush() {
+        saveProgress();
+        if (!auth || !auth.token) {
+          setSync("signin");
+          return;
+        }
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(pushProgress, 500);
+      }
+
+      async function pushProgress() {
+        if (!auth || !auth.token) return;
+        try {
+          const res = await fetchTimeout(WP.API_BASE + "/api/wp/progress", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({ items: WP.progressItemsArray(progress) }),
+          }, 4000);
+          if (res.status === 401) {
+            saveAuth(null);
+            setSync("signin");
+            return;
+          }
+          if (!res.ok) throw new Error("push");
+          setSync("synced");
+        } catch (e) {
+          setSync("offline");
+        }
+      }
+
+      function voicesHaveZh() {
+        if (!window.speechSynthesis) return false;
+        const voices = speechSynthesis.getVoices() || [];
+        if (!voices.length) return true;
+        return voices.some(function (v) { return /^zh\b/i.test(v.lang) || /chinese/i.test(v.name); });
+      }
+
+      function refreshVoiceFlag() {
+        zhVoiceMissing = !!(window.speechSynthesis && speechSynthesis.getVoices().length && !voicesHaveZh());
+      }
+
+      function speak(text, rate) {
+        if (!window.speechSynthesis || !text) return;
+        refreshVoiceFlag();
+        try { speechSynthesis.resume(); } catch (e) {}
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "zh-CN";
+        utter.rate = rate || 1;
+        currentUtterance = utter;
+        const go = function () {
+          lastSpeakAt = Date.now();
+          speechSynthesis.speak(utter);
+        };
+        if (speechSynthesis.speaking || speechSynthesis.pending) {
+          speechSynthesis.cancel();
+          setTimeout(go, 60);
+        } else {
+          go();
+        }
+      }
+
+      function unlockSpeech() {
+        if (speechUnlocked || !window.speechSynthesis) return;
+        speechUnlocked = true;
+        speak("你好", 1);
+      }
+
+      document.addEventListener("click", unlockSpeech, { once: true });
+      document.addEventListener("pointerup", unlockSpeech, { once: true });
+      document.addEventListener("touchend", unlockSpeech, { once: true });
+      if (window.speechSynthesis) {
+        speechSynthesis.addEventListener("voiceschanged", refreshVoiceFlag);
+        refreshVoiceFlag();
+      }
+
+      function cityWords(cityId) {
+        const local = WP.wordsFor(deck, cityId);
+        const extra = deck.words.filter(function (w) {
+          return w.city === "custom" || WP.CITY_IDS.indexOf(w.city) < 0;
+        });
+        return extra.concat(local);
+      }
+
+      function currentWords() {
+        if (view.weak) {
+          const weak = WP.weakWords(progress, WP.catalogWords(deck));
+          if (weak.length) return weak.map(function (x) { return x.word; });
+          return deck.words.slice();
+        }
+        return cityWords(view.cityId);
+      }
+
+      function startRecognize(cityId, weak) {
+        view = { name: "city", cityId: cityId || "", tab: "recognize", weak: !!weak };
+        const words = currentWords();
+        sessionQueue = words.map(function (_, i) { return i; });
+        requeue = [];
+        cardIndex = 0;
+        peek = WP.freshPeekState();
+        note = "";
+        render();
+      }
+
+      function currentCard() {
+        const words = currentWords();
+        if (!words.length) return null;
+        if (requeue.length) return words[requeue[0] % words.length] || words[0];
+        return words[cardIndex % words.length];
+      }
+
+      function advanceCard() {
+        const words = currentWords();
+        if (requeue.length) requeue.shift();
+        else cardIndex = (cardIndex + 1) % Math.max(words.length, 1);
+        peek = WP.freshPeekState();
+        note = "";
+        render();
+      }
+
+      function pandaSVG() {
+        return '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="40" rx="18" ry="16" fill="#F7F4EE" stroke="#1B2A4A" stroke-width="2"/><circle cx="32" cy="24" r="14" fill="#F7F4EE" stroke="#1B2A4A" stroke-width="2"/><ellipse cx="20" cy="14" rx="6" ry="6.5" fill="#1A1A20"/><ellipse cx="44" cy="14" rx="6" ry="6.5" fill="#1A1A20"/><ellipse cx="26" cy="24" rx="4.2" ry="5" fill="#1A1A20"/><ellipse cx="38" cy="24" rx="4.2" ry="5" fill="#1A1A20"/><circle cx="26.6" cy="23.2" r="1.3" fill="#fff"/><circle cx="38.6" cy="23.2" r="1.3" fill="#fff"/><ellipse cx="32" cy="30" rx="2.4" ry="1.6" fill="#1A1A20"/></svg>';
+      }
+
+      function chinaMap() {
+        return '' +
+          '<svg class="china" viewBox="0 0 460 340" role="img" aria-label="Stylized map of mainland China with five stops">' +
+          '<rect x="0" y="0" width="460" height="340" fill="#CDE9FA"/>' +
+          '<path d="M78 118 L108 78 L148 70 L176 48 L214 58 L248 36 L292 44 L328 28 L356 52 L342 78 L372 92 L398 124 L384 150 L408 176 L392 206 L404 232 L368 258 L338 246 L318 278 L278 296 L246 280 L214 300 L176 282 L148 250 L112 254 L86 226 L70 190 L82 156 L58 136 Z" fill="#D7E8C8" stroke="#5E7A4A" stroke-width="3"/>' +
+          '<ellipse cx="318" cy="292" rx="10" ry="7" fill="#D7E8C8" stroke="#5E7A4A" stroke-width="2"/>' +
+          '<path d="M168 168 C210 150 260 156 312 188" fill="none" stroke="#8AA36A" stroke-width="2" stroke-dasharray="5 5"/>' +
+          '<text x="18" y="28" fill="#1B2A4A" font-size="14" font-weight="700">China · 中国</text>' +
+          '</svg>';
+      }
+
+      function pinShape(shape) {
+        if (shape === "triangle") {
+          return '<svg class="pin-shape" viewBox="0 0 56 52" aria-hidden="true"><polygon points="28,3 53,49 3,49" fill="#FFFFFF" stroke="#1B2A4A" stroke-width="3"/></svg>';
+        }
+        if (shape === "hex") {
+          return '<svg class="pin-shape" viewBox="0 0 56 52" aria-hidden="true"><polygon points="16,3 40,3 53,26 40,49 16,49 3,26" fill="#FFFFFF" stroke="#1B2A4A" stroke-width="3"/></svg>';
+        }
+        return "";
+      }
+
+      function pinFace(city) {
+        return pinShape(city.shape) + '<span class="pin-icon">' + city.icon + "</span>";
+      }
+
+      function stopButtons(activeId) {
+        return WP.CITIES.map(function (city) {
+          const words = WP.wordsFor(deck, city.id);
+          const stats = WP.cityProgress(progress, words);
+          const left = (city.map.x / 460) * 100;
+          const top = (city.map.y / 340) * 100;
+          return '<div class="stop-pin" style="left:' + left + '%;top:' + top + '%">' +
+            '<button type="button" class="stop-btn' + (city.id === activeId ? " active" : "") + '" data-city="' + city.id + '" data-shape="' + city.shape + '" aria-label="' + city.english + " " + city.hanzi + ", " + stats.mastered + " of " + stats.total + ' mastered">' +
+            pinFace(city) +
+            "</button>" +
+            '<span class="badge">' + stats.mastered + "/" + stats.total + "</span>" +
+            "</div>";
+        }).join("");
+      }
+
+      function renderMap() {
+        const weak = WP.weakWords(progress, WP.catalogWords(deck));
+        const active = view.cityId || "beijing";
+        const city = WP.cityById(active) || WP.CITIES[0];
+        const pandaLeft = (city.map.x / 460) * 100;
+        const pandaTop = (city.map.y / 340) * 100;
+        app.innerHTML =
+          '<section class="panel map-panel">' +
+            '<div class="layout">' +
+              '<div class="map-wrap" id="map-wrap">' + chinaMap() + stopButtons(active) +
+                '<div class="panda" id="panda" style="left:' + pandaLeft + "%;top:" + pandaTop + '%">' + pandaSVG() + "</div>" +
+              "</div>" +
+              '<div>' +
+                '<p>Pick a stop. Each pin uses its own shape, icon, and mastered/total badge.</p>' +
+                '<div class="stop-list">' +
+                  WP.CITIES.map(function (c) {
+                    const stats = WP.cityProgress(progress, WP.wordsFor(deck, c.id));
+                    return '<button type="button" class="stop-card" data-city="' + c.id + '" data-shape="' + c.shape + '">' +
+                      '<span class="shape">' + pinFace(c) + "</span>" +
+                      "<span><h2>" + esc(c.hanzi) + " · " + esc(c.english) + "</h2><p>" + esc(c.theme) + "</p></span>" +
+                      '<span class="count-pill">' + stats.mastered + "/" + stats.total + " mastered</span>" +
+                      "</button>";
+                  }).join("") +
+                "</div>" +
+                '<button type="button" class="weak-bar" id="weak-launch">' +
+                  "<span>Weak Words · missed, shaky, and tapped while reading</span>" +
+                  '<span class="count-pill">' + weak.length + "</span>" +
+                "</button>" +
+              "</div>" +
+            "</div>" +
+          "</section>";
+        app.querySelectorAll("[data-city]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            view.cityId = btn.getAttribute("data-city");
+            startRecognize(view.cityId, false);
+          });
+        });
+        document.getElementById("weak-launch").addEventListener("click", function () {
+          startRecognize("", true);
+        });
+      }
+
+      function renderCityChrome(inner) {
+        const city = view.weak ? { hanzi: "弱词", english: "Weak Words", theme: "Missed, shaky, and tapped words first" } : WP.cityById(view.cityId);
+        app.innerHTML =
+          '<section class="panel">' +
+            '<div class="row" style="justify-content:space-between;align-items:center">' +
+              '<button type="button" class="back-btn" id="back-map">← Map</button>' +
+              "<div><strong>" + esc(city.hanzi) + " · " + esc(city.english) + "</strong><div class=\"note\">" + esc(city.theme) + "</div></div>" +
+            "</div>" +
+            (view.weak ? "" : '<div class="tabs" role="tablist">' +
+              '<button type="button" class="tab" role="tab" data-tab="recognize" aria-selected="' + (view.tab === "recognize") + '">认字 Recognize</button>' +
+              '<button type="button" class="tab" role="tab" data-tab="read" aria-selected="' + (view.tab === "read") + '">阅读 Read</button>' +
+              '<button type="button" class="tab" role="tab" data-tab="listen" aria-selected="' + (view.tab === "listen") + '">听力 Listen</button>' +
+            "</div>") +
+            inner +
+          "</section>";
+        document.getElementById("back-map").addEventListener("click", function () {
+          view = { name: "map", cityId: view.cityId, tab: "recognize", weak: false };
+          render();
+        });
+        app.querySelectorAll("[data-tab]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            view.tab = btn.getAttribute("data-tab");
+            peek = WP.freshPeekState();
+            note = "";
+            snippetReveal = false;
+            activeToken = null;
+            listenPlayed = false;
+            listenReveal = false;
+            listenChoice = "";
+            render();
+          });
+        });
+      }
+
+      function renderRecognize() {
+        const word = currentCard();
+        if (!word) {
+          renderCityChrome("<p>No words in this deck yet.</p>");
+          return;
+        }
+        const item = progress.items[word.hanzi] || WP.emptyItem(word.hanzi, word.city);
+        const peekHtml = peek.peeked
+          ? '<div class="peek-box"><p><strong>' + esc(word.pinyin) + "</strong> · " + esc(word.english) + "</p>" +
+            (word.breakdown ? "<p>Breakdown: " + esc(word.breakdown) + "</p>" : "") +
+            '<button type="button" class="primary" id="hear-btn">🔊 Hear</button></div>'
+          : "";
+        renderCityChrome(
+          '<div class="hanzi-card"><div class="hanzi">' + esc(word.hanzi) + "</div></div>" +
+          '<p class="mastery">' + WP.masteryLabel(item) + "</p>" +
+          '<div class="row">' +
+            '<button type="button" class="primary" id="peek-btn">Peek</button>' +
+            '<button type="button" class="ghost" id="next-btn">Next card</button>' +
+          "</div>" +
+          peekHtml +
+          '<div class="rates" style="margin-top:0.7rem">' +
+            '<button type="button" class="rate rate-got" data-rate="got_it">✓ Got it</button>' +
+            '<button type="button" class="rate rate-shaky" data-rate="shaky">~ Shaky</button>' +
+            '<button type="button" class="rate rate-miss" data-rate="missed">✗ Missed</button>' +
+          "</div>" +
+          '<p class="note" id="rate-note"' + (note ? "" : " hidden") + ">" + (note || "") + "</p>"
+        );
+        document.getElementById("peek-btn").addEventListener("click", function () {
+          peek.peeked = true;
+          render();
+        });
+        document.getElementById("next-btn").addEventListener("click", advanceCard);
+        const hear = document.getElementById("hear-btn");
+        if (hear) hear.addEventListener("click", function () { speak(word.hanzi, 1); });
+        app.querySelectorAll("[data-rate]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const result = WP.rateCard(progress, word, btn.getAttribute("data-rate"), peek.peeked);
+            progress = result.progress;
+            note = result.note;
+            if (result.requeue) {
+              const words = currentWords();
+              const idx = words.findIndex(function (w) { return w.hanzi === word.hanzi; });
+              if (idx >= 0) requeue.push(idx);
+            }
+            queuePush();
+            announce(note);
+            advanceCard();
+            note = result.note;
+            const noteEl = document.getElementById("rate-note");
+            if (noteEl) {
+              noteEl.hidden = false;
+              noteEl.textContent = note;
+            }
+          });
+        });
+      }
+
+      function renderRead() {
+        const snippets = WP.snippetsFor(view.cityId);
+        renderCityChrome(
+          '<div class="row" style="margin-bottom:0.6rem">' +
+            '<button type="button" class="primary" id="toggle-gloss">' + (snippetReveal ? "Raw Simplified" : "Show all Pinyin & English") + "</button>" +
+          "</div>" +
+          '<div class="drawer" id="token-drawer" hidden></div>' +
+          snippets.map(function (sn) {
+            return '<article class="snippet"><h3>' + sn.title + " · " + sn.titleEn + "</h3>" +
+              sn.lines.map(function (line) {
+                return '<p class="line">' + line.map(function (t, i) {
+                  if (t.punct) return '<span class="token punct">' + esc(t.hanzi) + "</span>";
+                  const gloss = snippetReveal ? '<span class="gloss">' + esc(t.pinyin) + " · " + esc(t.english) + "</span>" : "";
+                  return '<button type="button" class="token" data-sid="' + sn.id + '" data-line="' + sn.lines.indexOf(line) + '" data-tok="' + i + '">' + esc(t.hanzi) + gloss + "</button>";
+                }).join("") + "</p>";
+              }).join("") +
+            "</article>";
+          }).join("")
+        );
+        document.getElementById("toggle-gloss").addEventListener("click", function () {
+          snippetReveal = !snippetReveal;
+          render();
+        });
+        app.querySelectorAll(".token[data-sid]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const sn = snippets.filter(function (s) { return s.id === btn.getAttribute("data-sid"); })[0];
+            const token = sn.lines[Number(btn.getAttribute("data-line"))][Number(btn.getAttribute("data-tok"))];
+            activeToken = token;
+            const drawer = document.getElementById("token-drawer");
+            drawer.hidden = false;
+            drawer.innerHTML =
+              "<p><strong>" + esc(token.hanzi) + "</strong></p>" +
+              "<p>" + esc(token.pinyin) + " · " + esc(token.english) + "</p>" +
+              (token.breakdown ? "<p>Breakdown: " + esc(token.breakdown) + "</p>" : "") +
+              '<div class="row">' +
+                '<button type="button" class="primary" id="token-hear">🔊 Hear</button>' +
+                '<button type="button" class="ghost" id="token-weak">+ Weak Words</button>' +
+              "</div>";
+            document.getElementById("token-hear").addEventListener("click", function () { speak(token.hanzi, 1); });
+            document.getElementById("token-weak").addEventListener("click", function () {
+              const result = WP.addWeakFromRead(progress, { hanzi: token.hanzi, city: view.cityId });
+              progress = result.progress;
+              queuePush();
+              announce("Added to Weak Words");
+              const confirm = document.createElement("p");
+              confirm.className = "note";
+              confirm.textContent = "Added to Weak Words · " + token.hanzi;
+              drawer.appendChild(confirm);
+            });
+          });
+        });
+      }
+
+      function renderListen() {
+        const clips = WP.clipsFor(view.cityId);
+        const clip = clips[listenIndex % clips.length];
+        refreshVoiceFlag();
+        const fallback = zhVoiceMissing
+          ? '<div class="fallback">This browser has no Chinese (zh-CN) speech voice. You can still read the transcript after you try the clip. On iPhone, check that a Chinese voice is installed and silent mode is off.</div>'
+          : "";
+        let body = fallback +
+          '<article class="clip"><h3>' + clip.situation + "</h3>" +
+          '<p>Listen first. Text stays hidden until you reveal it.</p>' +
+          '<div class="row">' +
+            '<button type="button" class="primary" id="play-clip">▶ Play 1.0×</button>' +
+            '<button type="button" class="ghost" id="play-slow">▶ Play 0.8×</button>' +
+            '<button type="button" class="ghost" id="replay-clip">↻ Replay</button>' +
+          "</div>";
+        if (listenPlayed) {
+          if (clip.choices) {
+            body += "<p>" + clip.question + "</p>" + clip.choices.map(function (c, i) {
+              return '<button type="button" class="choice' + (listenChoice === String(i) ? " picked" : "") + '" data-choice="' + i + '">' +
+                (listenChoice === String(i) ? "● " : "○ ") + esc(c.text) + "</button>";
+            }).join("");
+          } else {
+            body += '<div class="row"><button type="button" class="primary" id="got-gist">✓ Got the gist</button>' +
+              '<button type="button" class="ghost" id="need-text">Need transcript</button></div>';
+          }
+          body += '<div class="row" style="margin-top:0.6rem"><button type="button" class="primary" id="reveal-tr">Reveal Transcript</button>' +
+            '<button type="button" class="ghost" id="next-clip">Next clip</button></div>';
+        }
+        if (listenReveal) {
+          body += '<div class="peek-box"><p>' + esc(clip.transcript.hanzi) + "</p><p>" + esc(clip.transcript.pinyin) + "</p><p>" +
+            esc(clip.transcript.english) + "</p><p>Key phrase: " + esc(clip.transcript.breakdown) + "</p></div>";
+        }
+        body += "</article>";
+        renderCityChrome(body);
+        function play(rate, replay) {
+          listenRate = rate;
+          listenPlayed = true;
+          speak(clip.spoken, rate);
+          if (replay) {
+            const result = WP.addListenReplay(progress, { hanzi: clip.keyHanzi, city: clip.city });
+            progress = result.progress;
+            queuePush();
+          }
+          render();
+        }
+        document.getElementById("play-clip").addEventListener("click", function () { play(1, false); });
+        document.getElementById("play-slow").addEventListener("click", function () { play(0.8, false); });
+        const replay = document.getElementById("replay-clip");
+        replay.addEventListener("click", function () { play(listenRate, true); });
+        app.querySelectorAll("[data-choice]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            listenChoice = btn.getAttribute("data-choice");
+            render();
+          });
+        });
+        const gist = document.getElementById("got-gist");
+        if (gist) gist.addEventListener("click", function () { listenReveal = true; render(); });
+        const need = document.getElementById("need-text");
+        if (need) need.addEventListener("click", function () { listenReveal = true; render(); });
+        const rev = document.getElementById("reveal-tr");
+        if (rev) rev.addEventListener("click", function () { listenReveal = true; render(); });
+        const next = document.getElementById("next-clip");
+        if (next) next.addEventListener("click", function () {
+          listenIndex = (listenIndex + 1) % clips.length;
+          listenPlayed = false;
+          listenReveal = false;
+          listenChoice = "";
+          render();
+        });
+      }
+
+      function render() {
+        setSync(syncState);
+        if (view.name === "map") renderMap();
+        else if (view.tab === "read" && !view.weak) renderRead();
+        else if (view.tab === "listen" && !view.weak) renderListen();
+        else renderRecognize();
+      }
+
+      badge.addEventListener("click", function () {
+        modal.hidden = false;
+        passInput.value = "";
+        authError.hidden = true;
+        passInput.focus();
+      });
+      document.getElementById("auth-cancel").addEventListener("click", function () {
+        modal.hidden = true;
+        passInput.value = "";
+      });
+      authForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const passphrase = passInput.value;
+        passInput.value = "";
+        authError.hidden = true;
+        try {
+          const res = await fetchTimeout(WP.API_BASE + "/api/wp/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ passphrase: passphrase }),
+          }, 5000);
+          if (!res.ok) throw new Error("auth");
+          const data = await res.json();
+          if (!data.token) throw new Error("auth");
+          saveAuth({ token: data.token, role: data.role || "", expiresAt: data.expiresAt || "" });
+          modal.hidden = true;
+          await pullProgress();
+          await pushProgress();
+          render();
+        } catch (e) {
+          authError.hidden = false;
+          authError.textContent = "Could not sign in. Check the passphrase and try again.";
+          setSync(auth && auth.token ? syncState : "signin");
+        }
+      });
+
+      async function boot() {
+        setSync(auth && auth.token ? "offline" : "signin");
+        deck = WP.resolveDeck(WP.builtinDeck(), loadJSON(WP.STORAGE_DECK, null), null);
+        render();
+        await pullDeck();
+        if (auth && auth.token) await pullProgress();
+        else setSync("signin");
+        render();
+      }
+
+      boot();
+    })();
+  </script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "129a6f3ca7f748bf9589964afd510221"}'></script><!-- End Cloudflare Web Analytics --></body>
+</html>
