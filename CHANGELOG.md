@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- Wandering Panda progress sync no longer marks a signed-in session Offline after a normal card rating. Incremental saves send only changed words, and the reading platform writes those rows in D1 batches. See wandering-panda/CHANGELOG.md and platform/CHANGELOG.md.
 - Added a Wandering Panda card on the home page that opens `/wandering-panda/`. The card uses the same look as the other tiles and has no personal names. Wide screens now show three cards per row so the fifth card is not left alone. See wandering-panda/CHANGELOG.md.
 
 ## 2026-12-25

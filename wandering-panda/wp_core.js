@@ -1199,6 +1199,82 @@
     return Object.keys(p.items).map(function (k) { return p.items[k]; });
   }
 
+  function cloneProgressItem(item) {
+    const src = item || {};
+    return {
+      hanzi: src.hanzi,
+      city: src.city || "",
+      correct_days: Array.isArray(src.correct_days) ? src.correct_days.slice() : [],
+      got_it_count: src.got_it_count || 0,
+      shaky_count: src.shaky_count || 0,
+      missed_count: src.missed_count || 0,
+      read_taps: src.read_taps || 0,
+      listen_replays: src.listen_replays || 0,
+      last_rating: src.last_rating || null,
+      last_seen_at: src.last_seen_at || "",
+    };
+  }
+
+  function createDirtySync() {
+    const versions = {};
+    const dirty = {};
+
+    function mark(hanzi) {
+      const key = String(hanzi || "");
+      if (!key) return;
+      versions[key] = (versions[key] || 0) + 1;
+      dirty[key] = versions[key];
+    }
+
+    function markAll(progress) {
+      const p = normalizeProgress(progress);
+      Object.keys(p.items).forEach(mark);
+    }
+
+    function snapshot(progress, full) {
+      const p = normalizeProgress(progress);
+      const keys = full ? Object.keys(p.items) : Object.keys(dirty);
+      const sentVersions = {};
+      const items = [];
+      const sentKeys = [];
+      for (let i = 0; i < keys.length; i++) {
+        const hanzi = keys[i];
+        if (!p.items[hanzi]) continue;
+        sentKeys.push(hanzi);
+        sentVersions[hanzi] = versions[hanzi] || 0;
+        items.push(cloneProgressItem(p.items[hanzi]));
+      }
+      return { keys: sentKeys, items: items, versions: sentVersions, full: !!full };
+    }
+
+    function ack(snap) {
+      if (!snap || !snap.keys) return;
+      for (let i = 0; i < snap.keys.length; i++) {
+        const hanzi = snap.keys[i];
+        const current = versions[hanzi] || 0;
+        const sent = snap.versions && snap.versions[hanzi] != null ? snap.versions[hanzi] : 0;
+        if (current === sent) delete dirty[hanzi];
+      }
+    }
+
+    function dirtyKeys() {
+      return Object.keys(dirty);
+    }
+
+    function isDirty(hanzi) {
+      return Object.prototype.hasOwnProperty.call(dirty, String(hanzi || ""));
+    }
+
+    return {
+      mark: mark,
+      markAll: markAll,
+      snapshot: snapshot,
+      ack: ack,
+      dirtyKeys: dirtyKeys,
+      isDirty: isDirty,
+    };
+  }
+
   function resolveDeck(builtin, cache, fetched) {
     if (fetched) return mergeDeck(builtin || builtinDeck(), fetched);
     if (cache) return mergeDeck(builtin || builtinDeck(), cache);
@@ -1255,6 +1331,7 @@
     mergeDeck: mergeDeck,
     mergeProgress: mergeProgress,
     progressItemsArray: progressItemsArray,
+    createDirtySync: createDirtySync,
     resolveDeck: resolveDeck,
     extractRemoteWords: extractRemoteWords,
     freshPeekState: freshPeekState,

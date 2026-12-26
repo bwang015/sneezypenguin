@@ -446,13 +446,10 @@ function collectProgressItems(body) {
   return [];
 }
 
-async function mergeProgressItem(env, item) {
-  const hanzi = String(item && item.hanzi != null ? item.hanzi : "").trim();
-  if (!hanzi) return { error: "hanzi is required" };
-  const existingRow = await env.DB.prepare(
-    "SELECT hanzi, correct_days, got_it_count, shaky_count, missed_count, read_taps, listen_replays, last_rating, last_seen_at, updated_at FROM wp_progress WHERE hanzi = ?"
-  ).bind(hanzi).first();
-  const existing = existingRow ? progressFromRow(existingRow) : emptyProgress(hanzi);
+const WP_PROGRESS_BATCH = 50;
+
+function mergeProgressValues(existing, item) {
+  const hanzi = existing.hanzi;
   const incomingDays = parseDays(item.correct_days);
   const days = existing.correct_days.slice();
   for (const day of incomingDays) {
@@ -474,9 +471,12 @@ async function mergeProgressItem(env, item) {
   if (item.last_seen_at) {
     next.last_seen_at = newerStamp(existing.last_seen_at, String(item.last_seen_at));
   }
-  const stamp = nowIso();
-  if (existingRow) {
-    await env.DB.prepare(
+  return next;
+}
+
+function progressWriteStatement(env, next, existed, stamp) {
+  if (existed) {
+    return env.DB.prepare(
       `UPDATE wp_progress SET correct_days = ?, got_it_count = ?, shaky_count = ?, missed_count = ?, read_taps = ?, listen_replays = ?, last_rating = ?, last_seen_at = ?, updated_at = ? WHERE hanzi = ?`
     ).bind(
       JSON.stringify(next.correct_days),
@@ -488,26 +488,31 @@ async function mergeProgressItem(env, item) {
       next.last_rating,
       next.last_seen_at,
       stamp,
-      hanzi
-    ).run();
-  } else {
-    await env.DB.prepare(
-      `INSERT INTO wp_progress (hanzi, correct_days, got_it_count, shaky_count, missed_count, read_taps, listen_replays, last_rating, last_seen_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(
-      hanzi,
-      JSON.stringify(next.correct_days),
-      next.got_it_count,
-      next.shaky_count,
-      next.missed_count,
-      next.read_taps,
-      next.listen_replays,
-      next.last_rating,
-      next.last_seen_at,
-      stamp
-    ).run();
+      next.hanzi
+    );
   }
-  return { ok: true };
+  return env.DB.prepare(
+    `INSERT INTO wp_progress (hanzi, correct_days, got_it_count, shaky_count, missed_count, read_taps, listen_replays, last_rating, last_seen_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    next.hanzi,
+    JSON.stringify(next.correct_days),
+    next.got_it_count,
+    next.shaky_count,
+    next.missed_count,
+    next.read_taps,
+    next.listen_replays,
+    next.last_rating,
+    next.last_seen_at,
+    stamp
+  );
+}
+
+async function runProgressBatches(env, statements) {
+  if (!statements.length) return;
+  for (let i = 0; i < statements.length; i += WP_PROGRESS_BATCH) {
+    await env.DB.batch(statements.slice(i, i + WP_PROGRESS_BATCH));
+  }
 }
 
 export async function postWpProgress(request, env) {
@@ -524,16 +529,42 @@ export async function postWpProgress(request, env) {
   }
   const items = collectProgressItems(body);
   if (!items.length) return corsJson(request, env, { error: "No progress items" }, 400);
-  let merged = 0;
   for (const item of items) {
     if (!item || typeof item !== "object") {
       return corsJson(request, env, { error: "Each item must be an object" }, 400);
     }
-    const result = await mergeProgressItem(env, item);
-    if (result.error) return corsJson(request, env, { error: result.error }, 400);
-    merged += 1;
+    const hanzi = String(item.hanzi != null ? item.hanzi : "").trim();
+    if (!hanzi) return corsJson(request, env, { error: "hanzi is required" }, 400);
   }
-  return corsJson(request, env, { ok: true, merged, progress: await loadProgressMap(env) });
+
+  const existingMap = await loadProgressMap(env);
+  const existed = new Set(Object.keys(existingMap));
+  const mergedState = {};
+  for (const hanzi of existed) {
+    const row = existingMap[hanzi];
+    mergedState[hanzi] = {
+      ...row,
+      correct_days: (row.correct_days || []).slice()
+    };
+  }
+  const touched = [];
+  const touchedSet = new Set();
+  for (const item of items) {
+    const hanzi = String(item.hanzi).trim();
+    const existing = mergedState[hanzi] || emptyProgress(hanzi);
+    mergedState[hanzi] = mergeProgressValues(existing, item);
+    if (!touchedSet.has(hanzi)) {
+      touchedSet.add(hanzi);
+      touched.push(hanzi);
+    }
+  }
+
+  const stamp = nowIso();
+  const statements = touched.map((hanzi) =>
+    progressWriteStatement(env, mergedState[hanzi], existed.has(hanzi), stamp)
+  );
+  await runProgressBatches(env, statements);
+  return corsJson(request, env, { ok: true, merged: items.length, progress: await loadProgressMap(env) });
 }
 
 export async function handleCorsApi(request, env, path) {

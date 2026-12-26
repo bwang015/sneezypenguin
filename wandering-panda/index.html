@@ -262,6 +262,8 @@
 
       let deck = WP.builtinDeck();
       let progress = loadProgress();
+      const dirtySync = WP.createDirtySync();
+      dirtySync.markAll(progress);
       let auth = loadAuth();
       let syncState = auth && auth.token ? "offline" : "signin";
       let view = { name: "map", cityId: "", tab: "recognize", weak: false };
@@ -387,6 +389,11 @@
         }
       }
 
+      function noteProgressChange(hanzi) {
+        dirtySync.mark(hanzi);
+        queuePush();
+      }
+
       function queuePush() {
         saveProgress();
         if (!auth || !auth.token) {
@@ -394,23 +401,30 @@
           return;
         }
         clearTimeout(pushTimer);
-        pushTimer = setTimeout(pushProgress, 500);
+        pushTimer = setTimeout(function () { pushProgress(false); }, 500);
       }
 
-      async function pushProgress() {
+      async function pushProgress(full) {
         if (!auth || !auth.token) return;
+        const snap = dirtySync.snapshot(progress, !!full);
+        if (!snap.items.length) {
+          setSync("synced");
+          return;
+        }
+        const payload = JSON.stringify({ items: snap.items });
         try {
           const res = await fetchTimeout(WP.API_BASE + "/api/wp/progress", {
             method: "POST",
             headers: authHeaders(),
-            body: JSON.stringify({ items: WP.progressItemsArray(progress) }),
-          }, 4000);
+            body: payload,
+          }, 10000);
           if (res.status === 401) {
             saveAuth(null);
             setSync("signin");
             return;
           }
           if (!res.ok) throw new Error("push");
+          dirtySync.ack(snap);
           setSync("synced");
         } catch (e) {
           setSync("offline");
@@ -670,7 +684,7 @@
               const idx = words.findIndex(function (w) { return w.hanzi === word.hanzi; });
               if (idx >= 0) requeue.push(idx);
             }
-            queuePush();
+            noteProgressChange(word.hanzi);
             announce(note);
             advanceCard();
             note = result.note;
@@ -725,7 +739,7 @@
             document.getElementById("token-weak").addEventListener("click", function () {
               const result = WP.addWeakFromRead(progress, { hanzi: token.hanzi, city: view.cityId });
               progress = result.progress;
-              queuePush();
+              noteProgressChange(token.hanzi);
               announce("Added to Weak Words");
               const confirm = document.createElement("p");
               confirm.className = "note";
@@ -777,7 +791,7 @@
           if (replay) {
             const result = WP.addListenReplay(progress, { hanzi: clip.keyHanzi, city: clip.city });
             progress = result.progress;
-            queuePush();
+            noteProgressChange(clip.keyHanzi);
           }
           render();
         }
@@ -842,7 +856,7 @@
           saveAuth({ token: data.token, role: data.role || "", expiresAt: data.expiresAt || "" });
           modal.hidden = true;
           await pullProgress();
-          await pushProgress();
+          await pushProgress(true);
           render();
         } catch (e) {
           authError.hidden = false;

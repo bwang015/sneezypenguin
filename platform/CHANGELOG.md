@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26
+
+- `POST /api/wp/progress` now merges each incoming word in memory, then writes the upserts with `DB.batch`, in chunks of 50 statements. Auth, CORS, validation, and the `{ ok, merged, progress }` response are unchanged. A typical save finishes in one D1 round trip instead of one write per word.
+
 ## 2026-12-25
 
 - Added D1 migration `0007_capy_and_wandering_panda.sql` with `capy_sight_words`, `wp_words`, and `wp_progress`. The migration is safe to apply more than once.

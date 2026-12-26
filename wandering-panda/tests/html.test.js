@@ -37,6 +37,13 @@ describe("HTML guardrails", () => {
     assert.equal(/school name/i.test(publicText), false);
   });
 
+  it("pushes progress with dirty-key snapshots and a 10 second timeout", () => {
+    assert.match(GAME, /WP\.createDirtySync\(\)/);
+    assert.match(GAME, /dirtySync\.markAll\(progress\)/);
+    assert.match(GAME, /\}, 10000\)/);
+    assert.match(CORE, /function createDirtySync/);
+  });
+
   it("pairs rating and sync states with icons, labels, and distinct borders", () => {
     assert.match(GAME, /✓ Got it/);
     assert.match(GAME, /~ Shaky/);

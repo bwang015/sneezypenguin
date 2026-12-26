@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- Progress sync now sends only words changed since the last successful save, waits up to 10 seconds for the reading-platform reply, and skips an empty upload so a signed-in session stays Synced. Sign-in still uploads the full local progress. A word changed while a save is in flight stays queued for the next save.
 - Added Wandering Panda v1: a map of five mainland China stops with Recognize, Read, and Listen practice in Simplified Chinese.
 - Recognize cards show characters only until Peek. A cold Got it counts once per local calendar day; three separate days master a word. Shaky and Missed feed the Weak Words list.
 - Read snippets are tappable. Listen clips play before the transcript, with 1.0× / 0.8× speed and a replay counter.
