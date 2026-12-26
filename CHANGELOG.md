@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26
+
+- Added a Wandering Panda card on the home page that opens `/wandering-panda/`. The card uses the same look as the other tiles and has no personal names. Wide screens now show three cards per row so the fifth card is not left alone. See wandering-panda/CHANGELOG.md.
+
 ## 2026-12-25
 
 - The reading platform can store a changing Capy Sight Words list and Wandering Panda word progress in D1, with public read APIs for sneezypenguin.com. See platform/CHANGELOG.md.
