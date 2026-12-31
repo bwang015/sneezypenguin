@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- `POST /api/capy/progress` and `POST /api/wp/progress` now reject bodies over 256 KB (262144 bytes) with HTTP 413 and a JSON error, before JSON parsing. The limit is checked from `Content-Length` when that header is present, and again while the body is read so a missing or incorrect length cannot skip the cap. The 413 response still includes CORS headers.
+- Repeated Capy and Wandering Panda progress syncs no longer insert demotion log rows that are already stored, and unchanged progress rows are left as they are. A stale device still cannot undo a demotion, and counters still merge.
 - Added D1 migration `0008_capy_progress.sql` with `capy_progress`, `capy_state`, `capy_demotions`, and `wp_demotions`. Existing `wp_progress` columns are unchanged. The migration is safe to apply more than once.
 - Capy can sign in with a Reader or Admin passphrase at `POST /api/capy/auth` and receive a bearer token that lasts 30 days, the same max-age as `/api/wp/auth` and the session cookie. `GET`/`POST /api/capy/progress` merge word rows so two devices do not clobber each other. Box is replayed from correct days, resets, and demotions so a stale device cannot undo a demotion.
 - Wandering Panda progress merge now honors demotion records. A removed correct day stays removed unless a later correct day is added. Admin summaries for Capy and Wandering Panda include a `slipped` list.

@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Progress sync for Capy and Wandering Panda now sends at most 200 words per request, and the reading platform rejects oversized progress uploads and skips rewriting demotion rows that are already stored. See capy-math/CHANGELOG.md, wandering-panda/CHANGELOG.md, and platform/CHANGELOG.md.
 - Capy Sight Words is now version 3: 3-day mastery, a Needs review drop for a missed mastered word, and optional progress sync. See capy-math/CHANGELOG.md and platform/CHANGELOG.md.
 - Wandering Panda mastered words can slip one level after Missed, and that demotion syncs across devices. See wandering-panda/CHANGELOG.md.
 

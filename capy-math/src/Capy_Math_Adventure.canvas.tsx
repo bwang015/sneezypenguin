@@ -310,6 +310,7 @@ const SIGHT_AUTH_KEY = "capy_auth_token_v1";
 const SIGHT_PROMPT_KEY = "capy_sight_signin_prompt_v1";
 const SIGHT_API_BASE = "https://read.sneezypenguin.com";
 const SIGHT_SYNC_PUSH_MS = 10000;
+const SIGHT_SYNC_CHUNK = 200;
 const SIGHT_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 let ACTIVE_SIGHT_WORDS: string[] = SIGHT_WORDS.slice();
 
@@ -7236,11 +7237,13 @@ export default function App() {
     const sight = normalizeSight(current.sight);
     const keys = full ? Object.keys(sight.words) : Object.keys(sightDirtyRef.dirty);
     const items = [];
+    const sentKeys: string[] = [];
     const sentVersions: { [w: string]: number } = {};
     for (let i = 0; i < keys.length; i++) {
       const word = keys[i];
       if (!sight.words[word]) continue;
       const rec = sightWordRec(sight, word);
+      sentKeys.push(word);
       sentVersions[word] = sightDirtyRef.versions[word] || 0;
       items.push({
         word,
@@ -7263,21 +7266,39 @@ export default function App() {
       setSightSyncState("synced");
       return;
     }
+    const statePayload = { unlocked_count: sight.unlockedCount, stars: current.stars };
     try {
-      const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/progress", {
-        method: "POST",
-        headers: capyAuthHeaders(),
-        body: JSON.stringify({ items, state: { unlocked_count: sight.unlockedCount, stars: current.stars } }),
-      }, 10000);
-      if (res.status === 401) {
-        handleCapyAuthFailure();
+      if (!items.length) {
+        const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/progress", {
+          method: "POST",
+          headers: capyAuthHeaders(),
+          body: JSON.stringify({ items, state: statePayload }),
+        }, 10000);
+        if (res.status === 401) {
+          handleCapyAuthFailure();
+          return;
+        }
+        if (!res.ok) throw new Error("push");
+        setSightSyncState("synced");
         return;
       }
-      if (!res.ok) throw new Error("push");
-      const sentKeys = Object.keys(sentVersions);
-      for (let i = 0; i < sentKeys.length; i++) {
-        const word = sentKeys[i];
-        if ((sightDirtyRef.versions[word] || 0) === sentVersions[word]) delete sightDirtyRef.dirty[word];
+      for (let start = 0; start < items.length; start += SIGHT_SYNC_CHUNK) {
+        const chunkItems = items.slice(start, start + SIGHT_SYNC_CHUNK);
+        const chunkKeys = sentKeys.slice(start, start + SIGHT_SYNC_CHUNK);
+        const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/progress", {
+          method: "POST",
+          headers: capyAuthHeaders(),
+          body: JSON.stringify({ items: chunkItems, state: statePayload }),
+        }, 10000);
+        if (res.status === 401) {
+          handleCapyAuthFailure();
+          return;
+        }
+        if (!res.ok) throw new Error("push");
+        for (let i = 0; i < chunkKeys.length; i++) {
+          const word = chunkKeys[i];
+          if ((sightDirtyRef.versions[word] || 0) === sentVersions[word]) delete sightDirtyRef.dirty[word];
+        }
       }
       setSightSyncState("synced");
     } catch (e) {

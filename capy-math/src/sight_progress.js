@@ -25,6 +25,8 @@
   const SIGHT_PROMPT_KEY = "capy_sight_signin_prompt_v1";
   const SIGHT_API_BASE = "https://read.sneezypenguin.com";
   const SIGHT_SYNC_PUSH_MS = 10000;
+  /* Stay at or below the reading-platform Capy progress item limit (200). */
+  const SIGHT_SYNC_CHUNK = 200;
   /* Token lifetime matches SESSION_MAX_AGE (2592000s / 30 days), the same max-age
      used by /api/wp/auth and the reading-platform session cookie. */
   const SIGHT_TOKEN_MAX_AGE = 2592000;
@@ -923,6 +925,53 @@
     };
   }
 
+  function chunkSnapshot(snap, size) {
+    const limit = Math.max(1, Number(size) || SIGHT_SYNC_CHUNK);
+    const items = snap && Array.isArray(snap.items) ? snap.items : [];
+    const keys = snap && Array.isArray(snap.keys) ? snap.keys : [];
+    const chunks = [];
+    for (let i = 0; i < items.length; i += limit) {
+      const chunkKeys = keys.slice(i, i + limit);
+      const versions = {};
+      for (let k = 0; k < chunkKeys.length; k++) {
+        const key = chunkKeys[k];
+        versions[key] = snap.versions && snap.versions[key] != null ? snap.versions[key] : 0;
+      }
+      chunks.push({
+        keys: chunkKeys,
+        items: items.slice(i, i + limit),
+        versions: versions,
+        full: !!(snap && snap.full),
+      });
+    }
+    return chunks;
+  }
+
+  async function pushDirtyChunks(dirty, snap, sendChunk) {
+    const chunks = chunkSnapshot(snap, SIGHT_SYNC_CHUNK);
+    if (!chunks.length) return { ok: true, chunks: 0, acked: 0 };
+    let acked = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      let result;
+      try {
+        result = await sendChunk(chunks[i], i, chunks.length);
+      } catch (err) {
+        return { ok: false, chunks: chunks.length, acked: acked, error: err };
+      }
+      if (!result || result.ok !== true) {
+        return {
+          ok: false,
+          chunks: chunks.length,
+          acked: acked,
+          status: result && result.status,
+        };
+      }
+      if (dirty && typeof dirty.ack === "function") dirty.ack(chunks[i]);
+      acked += 1;
+    }
+    return { ok: true, chunks: chunks.length, acked: acked };
+  }
+
   function readAuth(storage) {
     try {
       if (!storage || typeof storage.getItem !== "function") return null;
@@ -1008,6 +1057,7 @@
     SIGHT_PROMPT_KEY: SIGHT_PROMPT_KEY,
     SIGHT_API_BASE: SIGHT_API_BASE,
     SIGHT_SYNC_PUSH_MS: SIGHT_SYNC_PUSH_MS,
+    SIGHT_SYNC_CHUNK: SIGHT_SYNC_CHUNK,
     SIGHT_TOKEN_MAX_AGE: SIGHT_TOKEN_MAX_AGE,
     setClock: setClock,
     resetClock: resetClock,
@@ -1043,6 +1093,8 @@
     mergeSightProgress: mergeSightProgress,
     progressItemsArray: progressItemsArray,
     createDirtySync: createDirtySync,
+    chunkSnapshot: chunkSnapshot,
+    pushDirtyChunks: pushDirtyChunks,
     readAuth: readAuth,
     writeAuth: writeAuth,
     promptDismissed: promptDismissed,

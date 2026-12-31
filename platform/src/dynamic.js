@@ -8,7 +8,8 @@ import {
   jsonResponse,
   nowIso,
   parseCookies,
-  readJson
+  readJson,
+  readJsonLimited
 } from "./http.js";
 
 export const PUBLIC_SITE_ORIGIN = "https://sneezypenguin.com";
@@ -88,6 +89,27 @@ export function corsOriginAllowed(request, env) {
 
 function corsJson(request, env, data, status = 200, extraHeaders = {}) {
   return jsonResponse(data, status, corsHeaders(request, env, extraHeaders));
+}
+
+async function readProgressJson(request, env) {
+  try {
+    return { body: await readJsonLimited(request) };
+  } catch (err) {
+    if (err && err.status === 413) {
+      return { error: corsJson(request, env, { error: "Payload too large" }, 413) };
+    }
+    return { error: corsJson(request, env, { error: "Invalid JSON" }, 400) };
+  }
+}
+
+function sameList(a, b) {
+  const left = Array.isArray(a) ? a : [];
+  const right = Array.isArray(b) ? b : [];
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
 }
 
 export function normalizeSightWord(value) {
@@ -526,6 +548,18 @@ function mergeProgressValues(existing, item) {
   return next;
 }
 
+function wpProgressUnchanged(existing, next) {
+  if (!existing || !next) return false;
+  return sameList(existing.correct_days, next.correct_days)
+    && (Number(existing.got_it_count) || 0) === (Number(next.got_it_count) || 0)
+    && (Number(existing.shaky_count) || 0) === (Number(next.shaky_count) || 0)
+    && (Number(existing.missed_count) || 0) === (Number(next.missed_count) || 0)
+    && (Number(existing.read_taps) || 0) === (Number(next.read_taps) || 0)
+    && (Number(existing.listen_replays) || 0) === (Number(next.listen_replays) || 0)
+    && (existing.last_rating || null) === (next.last_rating || null)
+    && (existing.last_seen_at || null) === (next.last_seen_at || null);
+}
+
 function progressWriteStatement(env, next, existed, stamp) {
   if (existed) {
     return env.DB.prepare(
@@ -573,12 +607,9 @@ export async function postWpProgress(request, env) {
   }
   const session = await readWpSession(request, env);
   if (!session) return corsJson(request, env, { error: "Unauthorized" }, 401);
-  let body;
-  try {
-    body = await readJson(request);
-  } catch {
-    return corsJson(request, env, { error: "Invalid JSON" }, 400);
-  }
+  const parsed = await readProgressJson(request, env);
+  if (parsed.error) return parsed.error;
+  const body = parsed.body;
   const items = collectProgressItems(body);
   if (!items.length) return corsJson(request, env, { error: "No progress items" }, 400);
   for (const item of items) {
@@ -612,15 +643,24 @@ export async function postWpProgress(request, env) {
   }
 
   const stamp = nowIso();
-  const statements = touched.map((hanzi) =>
-    progressWriteStatement(env, mergedState[hanzi], existed.has(hanzi), stamp)
-  );
+  const statements = [];
+  for (const hanzi of touched) {
+    const next = mergedState[hanzi];
+    const prev = existingMap[hanzi];
+    if (existed.has(hanzi) && wpProgressUnchanged(prev, next)) continue;
+    statements.push(progressWriteStatement(env, next, existed.has(hanzi), stamp));
+  }
+  const storedDemotions = await loadWpDemotionMap(env);
   for (const hanzi of touched) {
     const next = mergedState[hanzi];
     const demoteDays = next.demoted_on || [];
     const removedDays = next.removed_days || [];
+    const already = storedDemotions[hanzi] && Array.isArray(storedDemotions[hanzi].demoted_on)
+      ? storedDemotions[hanzi].demoted_on
+      : [];
     for (let i = 0; i < demoteDays.length; i++) {
       const day = demoteDays[i];
+      if (already.indexOf(day) >= 0) continue;
       const removed = removedDays[i] || removedDays[removedDays.length - 1] || null;
       statements.push(
         env.DB.prepare(
@@ -781,9 +821,42 @@ async function loadCapyState(env) {
   };
 }
 
-async function recordCapyDemotions(env, word, days, previousLevel, newLevel, stamp) {
+async function loadCapyDemotionDays(env) {
+  const map = {};
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT word, demoted_on FROM capy_demotions"
+    ).all();
+    for (const row of results || []) {
+      if (!map[row.word]) map[row.word] = [];
+      if (row.demoted_on && map[row.word].indexOf(row.demoted_on) < 0) {
+        map[row.word].push(row.demoted_on);
+      }
+    }
+  } catch {
+    return {};
+  }
+  return map;
+}
+
+function capyProgressUnchanged(existing, next) {
+  if (!existing || !next) return false;
+  return (Number(existing.box) || 0) === (Number(next.box) || 0)
+    && sameList(existing.correct_days, next.correct_days)
+    && sameList(existing.reset_days, next.reset_days)
+    && sameList(existing.demoted_on, next.demoted_on)
+    && sameList(existing.removed_days, next.removed_days)
+    && (Number(existing.got_it_count) || 0) === (Number(next.got_it_count) || 0)
+    && (Number(existing.try_again_count) || 0) === (Number(next.try_again_count) || 0)
+    && (Number(existing.hint_count) || 0) === (Number(next.hint_count) || 0)
+    && (existing.last_seen_at || null) === (next.last_seen_at || null);
+}
+
+function recordCapyDemotions(env, word, days, previousLevel, newLevel, stamp, already) {
   const statements = [];
+  const stored = Array.isArray(already) ? already : [];
   for (const day of days) {
+    if (stored.indexOf(day) >= 0) continue;
     statements.push(
       env.DB.prepare(
         `INSERT OR IGNORE INTO capy_demotions (word, demoted_on, previous_level, new_level, game, created_at)
@@ -837,12 +910,9 @@ export async function postCapyProgress(request, env) {
   }
   const session = await readWpSession(request, env);
   if (!session) return corsJson(request, env, { error: "Unauthorized" }, 401);
-  let body;
-  try {
-    body = await readJson(request);
-  } catch {
-    return corsJson(request, env, { error: "Invalid JSON" }, 400);
-  }
+  const parsed = await readProgressJson(request, env);
+  if (parsed.error) return parsed.error;
+  const body = parsed.body;
   if (!body || typeof body !== "object") {
     return corsJson(request, env, { error: "JSON body must be an object" }, 400);
   }
@@ -871,6 +941,7 @@ export async function postCapyProgress(request, env) {
   const touchedSet = new Set();
   const demotionWrites = [];
   const stamp = nowIso();
+  const storedDemotions = await loadCapyDemotionDays(env);
   for (const item of items) {
     const word = capyWord(item.word);
     const existing = mergedState[word] || emptyCapyProgress(word);
@@ -884,7 +955,7 @@ export async function postCapyProgress(request, env) {
       removed_days: capyDays(item.removed_days) || []
     });
     if (incomingDays.length) {
-      const writes = await recordCapyDemotions(env, word, incomingDays, 3, 2, stamp);
+      const writes = recordCapyDemotions(env, word, incomingDays, 3, 2, stamp, storedDemotions[word]);
       for (const stmt of writes) demotionWrites.push(stmt);
     }
     if (!touchedSet.has(word)) {
@@ -893,42 +964,49 @@ export async function postCapyProgress(request, env) {
     }
   }
 
-  const statements = touched.map((word) => {
+  const statements = [];
+  for (const word of touched) {
     const next = mergedState[word];
+    if (existed.has(word) && capyProgressUnchanged(existingMap[word], next)) continue;
     if (existed.has(word)) {
-      return env.DB.prepare(
-        `UPDATE capy_progress SET box = ?, correct_days = ?, reset_days = ?, demoted_on = ?, removed_days = ?, got_it_count = ?, try_again_count = ?, hint_count = ?, last_seen_at = ?, updated_at = ? WHERE word = ?`
-      ).bind(
-        next.box,
-        JSON.stringify(next.correct_days),
-        JSON.stringify(next.reset_days),
-        JSON.stringify(next.demoted_on),
-        JSON.stringify(next.removed_days),
-        next.got_it_count,
-        next.try_again_count,
-        next.hint_count,
-        next.last_seen_at,
-        stamp,
-        word
+      statements.push(
+        env.DB.prepare(
+          `UPDATE capy_progress SET box = ?, correct_days = ?, reset_days = ?, demoted_on = ?, removed_days = ?, got_it_count = ?, try_again_count = ?, hint_count = ?, last_seen_at = ?, updated_at = ? WHERE word = ?`
+        ).bind(
+          next.box,
+          JSON.stringify(next.correct_days),
+          JSON.stringify(next.reset_days),
+          JSON.stringify(next.demoted_on),
+          JSON.stringify(next.removed_days),
+          next.got_it_count,
+          next.try_again_count,
+          next.hint_count,
+          next.last_seen_at,
+          stamp,
+          word
+        )
+      );
+    } else {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO capy_progress (word, box, correct_days, reset_days, demoted_on, removed_days, got_it_count, try_again_count, hint_count, last_seen_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          word,
+          next.box,
+          JSON.stringify(next.correct_days),
+          JSON.stringify(next.reset_days),
+          JSON.stringify(next.demoted_on),
+          JSON.stringify(next.removed_days),
+          next.got_it_count,
+          next.try_again_count,
+          next.hint_count,
+          next.last_seen_at,
+          stamp
+        )
       );
     }
-    return env.DB.prepare(
-      `INSERT INTO capy_progress (word, box, correct_days, reset_days, demoted_on, removed_days, got_it_count, try_again_count, hint_count, last_seen_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(
-      word,
-      next.box,
-      JSON.stringify(next.correct_days),
-      JSON.stringify(next.reset_days),
-      JSON.stringify(next.demoted_on),
-      JSON.stringify(next.removed_days),
-      next.got_it_count,
-      next.try_again_count,
-      next.hint_count,
-      next.last_seen_at,
-      stamp
-    );
-  });
+  }
 
   const currentState = await loadCapyState(env);
   let nextState = currentState;
@@ -938,18 +1016,23 @@ export async function postCapyProgress(request, env) {
       stars: Math.max(currentState.stars, capyCounter(stateIn.stars) || 0),
       updated_at: stamp
     };
-    if (currentState.updated_at) {
-      statements.push(
-        env.DB.prepare(
-          "UPDATE capy_state SET unlocked_count = ?, stars = ?, updated_at = ? WHERE id = 1"
-        ).bind(nextState.unlocked_count, nextState.stars, stamp)
-      );
-    } else {
-      statements.push(
-        env.DB.prepare(
-          "INSERT INTO capy_state (id, unlocked_count, stars, updated_at) VALUES (1, ?, ?, ?)"
-        ).bind(nextState.unlocked_count, nextState.stars, stamp)
-      );
+    const stateUnchanged = currentState.updated_at
+      && nextState.unlocked_count === currentState.unlocked_count
+      && nextState.stars === currentState.stars;
+    if (!stateUnchanged) {
+      if (currentState.updated_at) {
+        statements.push(
+          env.DB.prepare(
+            "UPDATE capy_state SET unlocked_count = ?, stars = ?, updated_at = ? WHERE id = 1"
+          ).bind(nextState.unlocked_count, nextState.stars, stamp)
+        );
+      } else {
+        statements.push(
+          env.DB.prepare(
+            "INSERT INTO capy_state (id, unlocked_count, stars, updated_at) VALUES (1, ?, ?, ?)"
+          ).bind(nextState.unlocked_count, nextState.stars, stamp)
+        );
+      }
     }
   }
 

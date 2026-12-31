@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Progress sync now uploads in chunks of at most 200 words, for both the full sign-in push and later dirty-word pushes. Chunks go one after another, each with the same 10-second timeout. A word leaves the retry list only after its chunk succeeds and only if it was not changed again during the upload. If a chunk fails, the rest stay queued. The badge says Synced only after every chunk succeeds.
 - A **Missed** rating on a mastered word removes its most recent correct day and shows `■ ■ □  2/3 days · Needs review`. **Shaky** never demotes. A word can drop at most once per local day, and it re-masters only on a later date. Sync stores the demotion so a second device cannot put the removed day back. There is still no reset button.
 
 ## 2026-12-26

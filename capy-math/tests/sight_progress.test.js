@@ -276,6 +276,83 @@ describe("two-device merge and dirty sync", () => {
     dirty.markAll(s);
     assert.ok(dirty.snapshot(s, true).items.length >= 1);
   });
+
+  it("splits more than 200 items into sequential chunks of at most 200", async () => {
+    const dirty = Sight.createDirtySync();
+    const keys = [];
+    const items = [];
+    const versions = {};
+    for (let i = 0; i < 201; i++) {
+      const word = "chunk" + i;
+      keys.push(word);
+      versions[word] = 1;
+      items.push({ word: word, box: 1 });
+      dirty.mark(word);
+    }
+    const snap = { keys: keys, items: items, versions: versions, full: true };
+    const chunks = Sight.chunkSnapshot(snap);
+    assert.equal(Sight.SIGHT_SYNC_CHUNK, 200);
+    assert.equal(chunks.length, 2);
+    assert.equal(chunks[0].items.length, 200);
+    assert.equal(chunks[1].items.length, 1);
+    const sent = [];
+    const result = await Sight.pushDirtyChunks(dirty, snap, async (chunk) => {
+      sent.push(chunk.items.length);
+      return { ok: true, status: 200 };
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(sent, [200, 1]);
+    assert.equal(dirty.dirtyKeys().length, 0);
+  });
+
+  it("keeps remaining keys dirty when a later chunk fails", async () => {
+    const dirty = Sight.createDirtySync();
+    const keys = [];
+    const items = [];
+    const versions = {};
+    for (let i = 0; i < 201; i++) {
+      const word = "fail" + i;
+      keys.push(word);
+      versions[word] = 1;
+      items.push({ word: word, box: 1 });
+      dirty.mark(word);
+    }
+    const snap = { keys: keys, items: items, versions: versions, full: true };
+    let calls = 0;
+    const result = await Sight.pushDirtyChunks(dirty, snap, async () => {
+      calls += 1;
+      if (calls === 1) return { ok: true, status: 200 };
+      return { ok: false, status: 500 };
+    });
+    assert.equal(result.ok, false);
+    assert.equal(calls, 2);
+    assert.equal(dirty.isDirty("fail0"), false);
+    assert.equal(dirty.isDirty("fail200"), true);
+    assert.equal(dirty.dirtyKeys().length, 1);
+  });
+
+  it("does not clear a chunk key that was mutated while that chunk was in flight", async () => {
+    const dirty = Sight.createDirtySync();
+    const keys = [];
+    const items = [];
+    const versions = {};
+    for (let i = 0; i < 201; i++) {
+      const word = "race" + i;
+      keys.push(word);
+      versions[word] = 1;
+      items.push({ word: word, box: 1 });
+      dirty.mark(word);
+    }
+    const snap = { keys: keys, items: items, versions: versions, full: false };
+    const result = await Sight.pushDirtyChunks(dirty, snap, async (chunk, index) => {
+      if (index === 0) dirty.mark("race0");
+      return { ok: true, status: 200 };
+    });
+    assert.equal(result.ok, true);
+    assert.equal(dirty.isDirty("race0"), true);
+    assert.equal(dirty.isDirty("race1"), false);
+    assert.equal(dirty.isDirty("race200"), false);
+  });
 });
 
 describe("sign-in prompt, token storage, and 401 fallback", () => {
@@ -352,7 +429,11 @@ describe("page safety and wiring", () => {
     assert.ok(CANVAS.indexOf("}, 10000)") >= 0);
     assert.ok(CANVAS.indexOf("pushCapyProgress(true)") >= 0);
     assert.ok(CANVAS.indexOf("pushCapyProgress(false)") >= 0);
+    assert.ok(CANVAS.indexOf("SIGHT_SYNC_CHUNK = 200") >= 0);
+    assert.ok(CANVAS.indexOf("start += SIGHT_SYNC_CHUNK") >= 0);
+    assert.ok(INDEX.indexOf("Ce+=200") >= 0);
     assert.equal(Sight.SIGHT_SYNC_PUSH_MS, 10000);
+    assert.equal(Sight.SIGHT_SYNC_CHUNK, 200);
     assert.equal(Sight.SIGHT_TOKEN_MAX_AGE, 2592000);
   });
 });
