@@ -17,21 +17,48 @@ import { handleRequest } from "../src/index.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://sneezypenguin.com";
 
-async function corsApi(env, path, { method = "GET", body, origin = SITE, cookie, token } = {}) {
+async function corsApi(env, path, { method = "GET", body, origin = SITE, cookie, token, rawBody, extraHeaders = {}, duplex } = {}) {
   const headers = {
     "CF-Connecting-IP": "203.0.113.10",
-    Origin: origin
+    Origin: origin,
+    ...extraHeaders
   };
   if (cookie) headers.Cookie = `__Host-sp_session=${cookie}`;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     headers["Content-Type"] = "application/json";
   }
-  return handleRequest(new Request(`https://read.sneezypenguin.com${path}`, {
+  const init = {
     method,
     headers,
-    body: body != null ? JSON.stringify(body) : undefined
-  }), env);
+    body: rawBody != null ? rawBody : (body != null ? JSON.stringify(body) : undefined)
+  };
+  if (duplex) init.duplex = duplex;
+  return handleRequest(new Request(`https://read.sneezypenguin.com${path}`, init), env);
+}
+
+function streamBody(text) {
+  const bytes = new TextEncoder().encode(text);
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    }
+  });
+}
+
+function spySql(env) {
+  const sqls = [];
+  const original = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = (sql) => {
+    sqls.push(String(sql));
+    return original(sql);
+  };
+  return sqls;
+}
+
+function countSql(sqls, pattern) {
+  return sqls.filter((sql) => pattern.test(sql)).length;
 }
 
 function spyCapyWrites(env) {
@@ -267,5 +294,154 @@ describe("capy progress APIs", () => {
     const admin = await login(env, "admin", ADMIN_PASS);
     const summary = await (await api(env, "/api/admin/wp/summary", { cookie: admin.cookie })).json();
     assert.ok(summary.slipped.some((row) => row.hanzi === "护照" && row.date === "2026-12-27"));
+  });
+
+  it("rejects oversized Capy and Wandering Panda progress bodies with 413 and CORS", async () => {
+    const auth = await corsApi(env, "/api/capy/auth", { method: "POST", body: { passphrase: READER_PASS } });
+    const { token } = await auth.json();
+    const oversized = JSON.stringify({ items: [{ word: "with", box: 1 }], pad: "x".repeat(262144) });
+    assert.ok(oversized.length > 262144);
+
+    const withLength = await corsApi(env, "/api/capy/progress", {
+      method: "POST",
+      token,
+      rawBody: oversized,
+      extraHeaders: { "Content-Length": String(oversized.length) }
+    });
+    assert.equal(withLength.status, 413);
+    assert.equal(withLength.headers.get("Access-Control-Allow-Origin"), SITE);
+    assert.deepEqual(await withLength.json(), { error: "Payload too large" });
+
+    const noLength = await corsApi(env, "/api/capy/progress", {
+      method: "POST",
+      token,
+      rawBody: streamBody(oversized),
+      duplex: "half"
+    });
+    assert.equal(noLength.status, 413);
+    assert.equal(noLength.headers.get("Access-Control-Allow-Origin"), SITE);
+    assert.deepEqual(await noLength.json(), { error: "Payload too large" });
+
+    const lying = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      rawBody: JSON.stringify({ items: [{ hanzi: "山", got_it_count: 1 }], pad: "y".repeat(262144) }),
+      extraHeaders: { "Content-Length": "32" }
+    });
+    assert.equal(lying.status, 413);
+    assert.equal(lying.headers.get("Access-Control-Allow-Origin"), SITE);
+
+    const wpNoLength = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      rawBody: streamBody(JSON.stringify({ items: [{ hanzi: "山" }], pad: "z".repeat(262144) })),
+      duplex: "half"
+    });
+    assert.equal(wpNoLength.status, 413);
+
+    const wpWithLength = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      rawBody: oversized,
+      extraHeaders: { "Content-Length": String(oversized.length) }
+    });
+    assert.equal(wpWithLength.status, 413);
+
+    const normalCapy = await corsApi(env, "/api/capy/progress", {
+      method: "POST",
+      token,
+      body: { items: [{ word: "with", box: 1, got_it_count: 1 }], state: { unlocked_count: 5, stars: 1 } }
+    });
+    assert.equal(normalCapy.status, 200);
+    const normalWp = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      body: { items: [{ hanzi: "山", got_it_count: 1 }] }
+    });
+    assert.equal(normalWp.status, 200);
+  });
+
+  it("does not rewrite stored Capy demotion rows on a repeated sync", async () => {
+    const auth = await corsApi(env, "/api/capy/auth", { method: "POST", body: { passphrase: READER_PASS } });
+    const { token } = await auth.json();
+    const payload = {
+      items: [{
+        word: "said",
+        box: 2,
+        correct_days: ["2026-12-28", "2026-12-29"],
+        demoted_on: ["2026-12-30"],
+        try_again_count: 1,
+        last_seen_at: "2026-12-30T10:00:00.000Z"
+      }],
+      state: { unlocked_count: 6, stars: 3 }
+    };
+    const first = await corsApi(env, "/api/capy/progress", { method: "POST", token, body: payload });
+    assert.equal(first.status, 200);
+    const sqls = spySql(env);
+    const second = await corsApi(env, "/api/capy/progress", { method: "POST", token, body: payload });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json();
+    assert.equal(secondBody.progress.said.box, 2);
+    assert.deepEqual(secondBody.progress.said.demoted_on, ["2026-12-30"]);
+    assert.equal(countSql(sqls, /INSERT(?: OR IGNORE)? INTO capy_demotions/i), 0);
+    assert.equal(countSql(sqls, /UPDATE capy_progress/i), 0);
+    const stale = await corsApi(env, "/api/capy/progress", {
+      method: "POST",
+      token,
+      body: {
+        items: [{
+          word: "said",
+          box: 3,
+          correct_days: ["2026-12-28", "2026-12-29"],
+          got_it_count: 3
+        }]
+      }
+    });
+    const staleBody = await stale.json();
+    assert.equal(staleBody.progress.said.box, 2);
+    const admin = await login(env, "admin", ADMIN_PASS);
+    const summary = await (await api(env, "/api/admin/capy/summary", { cookie: admin.cookie })).json();
+    assert.equal(summary.slipped.filter((row) => row.word === "said" && row.date === "2026-12-30").length, 1);
+  });
+
+  it("does not rewrite stored Wandering Panda demotion rows on a repeated sync", async () => {
+    const auth = await corsApi(env, "/api/wp/auth", { method: "POST", body: { passphrase: READER_PASS } });
+    const { token } = await auth.json();
+    const payload = {
+      items: [{
+        hanzi: "护照",
+        correct_days: ["2026-12-24", "2026-12-25"],
+        removed_days: ["2026-12-26"],
+        demoted_on: ["2026-12-27"],
+        missed_count: 1,
+        last_rating: "missed",
+        last_seen_at: "2026-12-27T10:00:00.000Z"
+      }]
+    };
+    await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      body: { items: [{ hanzi: "护照", correct_days: ["2026-12-24", "2026-12-25", "2026-12-26"], got_it_count: 3 }] }
+    });
+    const first = await corsApi(env, "/api/wp/progress", { method: "POST", token, body: payload });
+    assert.equal(first.status, 200);
+    const sqls = spySql(env);
+    const second = await corsApi(env, "/api/wp/progress", { method: "POST", token, body: payload });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json();
+    assert.deepEqual(secondBody.progress["护照"].correct_days, ["2026-12-24", "2026-12-25"]);
+    assert.equal(secondBody.progress["护照"].missed_count, 1);
+    assert.equal(countSql(sqls, /INSERT(?: OR IGNORE)? INTO wp_demotions/i), 0);
+    assert.equal(countSql(sqls, /UPDATE wp_progress/i), 0);
+    const stale = await corsApi(env, "/api/wp/progress", {
+      method: "POST",
+      token,
+      body: { items: [{ hanzi: "护照", correct_days: ["2026-12-24", "2026-12-25", "2026-12-26"], got_it_count: 3 }] }
+    });
+    const staleBody = await stale.json();
+    assert.deepEqual(staleBody.progress["护照"].correct_days, ["2026-12-24", "2026-12-25"]);
+    const admin = await login(env, "admin", ADMIN_PASS);
+    const summary = await (await api(env, "/api/admin/wp/summary", { cookie: admin.cookie })).json();
+    assert.equal(summary.slipped.filter((row) => row.hanzi === "护照" && row.date === "2026-12-27").length, 1);
   });
 });

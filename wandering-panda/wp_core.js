@@ -10,6 +10,9 @@
   const STORAGE_AUTH = "wp_auth_token_v1";
   const API_BASE = "https://read.sneezypenguin.com";
   const MASTER_DAYS = 3;
+  /* Stay at or below 200 items per progress POST. The Capy route caps at 200;
+     the Wandering Panda route has no smaller published cap. */
+  const SYNC_CHUNK = 200;
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const CITY_IDS = ["beijing", "shanghai", "chengdu", "xian", "rail-family"];
 
@@ -1328,6 +1331,53 @@
     };
   }
 
+  function chunkSnapshot(snap, size) {
+    const limit = Math.max(1, Number(size) || SYNC_CHUNK);
+    const items = snap && Array.isArray(snap.items) ? snap.items : [];
+    const keys = snap && Array.isArray(snap.keys) ? snap.keys : [];
+    const chunks = [];
+    for (let i = 0; i < items.length; i += limit) {
+      const chunkKeys = keys.slice(i, i + limit);
+      const versions = {};
+      for (let k = 0; k < chunkKeys.length; k++) {
+        const key = chunkKeys[k];
+        versions[key] = snap.versions && snap.versions[key] != null ? snap.versions[key] : 0;
+      }
+      chunks.push({
+        keys: chunkKeys,
+        items: items.slice(i, i + limit),
+        versions: versions,
+        full: !!(snap && snap.full),
+      });
+    }
+    return chunks;
+  }
+
+  async function pushDirtyChunks(dirty, snap, sendChunk) {
+    const chunks = chunkSnapshot(snap, SYNC_CHUNK);
+    if (!chunks.length) return { ok: true, chunks: 0, acked: 0 };
+    let acked = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      let result;
+      try {
+        result = await sendChunk(chunks[i], i, chunks.length);
+      } catch (err) {
+        return { ok: false, chunks: chunks.length, acked: acked, error: err };
+      }
+      if (!result || result.ok !== true) {
+        return {
+          ok: false,
+          chunks: chunks.length,
+          acked: acked,
+          status: result && result.status,
+        };
+      }
+      if (dirty && typeof dirty.ack === "function") dirty.ack(chunks[i]);
+      acked += 1;
+    }
+    return { ok: true, chunks: chunks.length, acked: acked };
+  }
+
   function resolveDeck(builtin, cache, fetched) {
     if (fetched) return mergeDeck(builtin || builtinDeck(), fetched);
     if (cache) return mergeDeck(builtin || builtinDeck(), cache);
@@ -1357,6 +1407,7 @@
     STORAGE_AUTH: STORAGE_AUTH,
     API_BASE: API_BASE,
     MASTER_DAYS: MASTER_DAYS,
+    SYNC_CHUNK: SYNC_CHUNK,
     CITY_IDS: CITY_IDS,
     CITIES: CITIES,
     BUILTIN_WORDS: BUILTIN_WORDS,
@@ -1386,6 +1437,8 @@
     mergeProgress: mergeProgress,
     progressItemsArray: progressItemsArray,
     createDirtySync: createDirtySync,
+    chunkSnapshot: chunkSnapshot,
+    pushDirtyChunks: pushDirtyChunks,
     resolveDeck: resolveDeck,
     extractRemoteWords: extractRemoteWords,
     freshPeekState: freshPeekState,

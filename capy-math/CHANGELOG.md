@@ -1,5 +1,6 @@
 ## 2026-12-30 — Sight Words v3
 
+- Sight Words sync now uploads progress in chunks of at most 200 words, including the full sign-in push and later dirty-word pushes. Chunks go one after another, each with the same 10-second timeout. Unlocked count and stars ride with every chunk. A word is cleared from the retry list only after that chunk succeeds and only if it was not changed again during the upload. If a chunk fails, later words stay queued. The sync pill says Synced only after every chunk succeeds.
 - Sight Words now uses a 3-day Leitner rule. The card front is the word only. **Peek** and **Hear Word** are hints. A cold **Got it** counts once per local calendar day. Three separate days master a word and unlock the next one. Day progress is shown with shapes and text, such as `■ □ □  1/3 days`.
 - A cold **Try again** on a mastered word drops it to 2/3 days and shows **Needs review**. The demotion day cannot also re-master the word. Unlocked count never goes down. Try again still says the word and brings it back 1 or 2 cards later.
 - Older Sight Words saves migrate in place: mastered words stay mastered, and Got it totals, stars, unlocked count, and the missed list are kept. There is still no reset button.

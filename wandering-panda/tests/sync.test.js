@@ -97,6 +97,73 @@ describe("dirty-key progress sync", () => {
     assert.deepEqual(dirty.snapshot(progress, false).items, []);
     assert.equal(dirty.snapshot(progress, true).items.length, 1);
   });
+
+  it("splits more than 200 items into sequential chunks of at most 200", async () => {
+    const dirty = WP.createDirtySync();
+    const progress = WP.emptyProgress();
+    for (let i = 0; i < 201; i++) {
+      const hanzi = "字" + i;
+      progress.items[hanzi] = WP.emptyItem(hanzi, "beijing");
+      dirty.mark(hanzi);
+    }
+    const snap = dirty.snapshot(progress, true);
+    assert.equal(WP.SYNC_CHUNK, 200);
+    assert.equal(snap.items.length, 201);
+    const chunks = WP.chunkSnapshot(snap);
+    assert.equal(chunks.length, 2);
+    assert.equal(chunks[0].items.length, 200);
+    assert.equal(chunks[1].items.length, 1);
+    const sent = [];
+    const result = await WP.pushDirtyChunks(dirty, snap, async (chunk) => {
+      sent.push(chunk.items.length);
+      return { ok: true, status: 200 };
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(sent, [200, 1]);
+    assert.equal(dirty.dirtyKeys().length, 0);
+  });
+
+  it("keeps remaining keys dirty when a later chunk fails", async () => {
+    const dirty = WP.createDirtySync();
+    const progress = WP.emptyProgress();
+    for (let i = 0; i < 201; i++) {
+      const hanzi = "词" + i;
+      progress.items[hanzi] = WP.emptyItem(hanzi, "shanghai");
+      dirty.mark(hanzi);
+    }
+    const snap = dirty.snapshot(progress, false);
+    let calls = 0;
+    const result = await WP.pushDirtyChunks(dirty, snap, async () => {
+      calls += 1;
+      if (calls === 1) return { ok: true, status: 200 };
+      return { ok: false, status: 503 };
+    });
+    assert.equal(result.ok, false);
+    assert.equal(calls, 2);
+    assert.equal(dirty.dirtyKeys().length, 1);
+    assert.equal(dirty.isDirty(snap.keys[200]), true);
+    assert.equal(dirty.isDirty(snap.keys[0]), false);
+  });
+
+  it("does not clear a chunk key that was mutated while that chunk was in flight", async () => {
+    const dirty = WP.createDirtySync();
+    const progress = WP.emptyProgress();
+    for (let i = 0; i < 201; i++) {
+      const hanzi = "变" + i;
+      progress.items[hanzi] = WP.emptyItem(hanzi, "chengdu");
+      dirty.mark(hanzi);
+    }
+    const snap = dirty.snapshot(progress, true);
+    const firstKey = snap.keys[0];
+    const result = await WP.pushDirtyChunks(dirty, snap, async (chunk, index) => {
+      if (index === 0) dirty.mark(firstKey);
+      return { ok: true, status: 200 };
+    });
+    assert.equal(result.ok, true);
+    assert.equal(dirty.isDirty(firstKey), true);
+    assert.equal(dirty.isDirty(snap.keys[1]), false);
+    assert.equal(dirty.isDirty(snap.keys[200]), false);
+  });
 });
 
 describe("sync wiring in the game page", () => {
@@ -107,7 +174,9 @@ describe("sync wiring in the game page", () => {
     assert.match(GAME, /setSync\("synced"\)/);
     assert.match(GAME, /pushProgress\(true\)/);
     assert.match(GAME, /pushProgress\(false\)/);
-    assert.match(GAME, /dirtySync\.ack\(snap\)/);
+    assert.match(GAME, /WP\.pushDirtyChunks\(dirtySync, snap/);
+    assert.match(GAME, /JSON\.stringify\(\{ items: chunk\.items \}\)/);
+    assert.equal(WP.SYNC_CHUNK, 200);
     assert.match(GAME, /noteProgressChange\(word\.hanzi\)/);
     assert.match(GAME, /noteProgressChange\(token\.hanzi\)/);
     assert.match(GAME, /noteProgressChange\(clip\.keyHanzi\)/);

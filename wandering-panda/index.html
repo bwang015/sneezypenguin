@@ -411,20 +411,22 @@
           setSync("synced");
           return;
         }
-        const payload = JSON.stringify({ items: snap.items });
         try {
-          const res = await fetchTimeout(WP.API_BASE + "/api/wp/progress", {
-            method: "POST",
-            headers: authHeaders(),
-            body: payload,
-          }, 10000);
-          if (res.status === 401) {
-            saveAuth(null);
-            setSync("signin");
-            return;
-          }
-          if (!res.ok) throw new Error("push");
-          dirtySync.ack(snap);
+          const result = await WP.pushDirtyChunks(dirtySync, snap, async function (chunk) {
+            const res = await fetchTimeout(WP.API_BASE + "/api/wp/progress", {
+              method: "POST",
+              headers: authHeaders(),
+              body: JSON.stringify({ items: chunk.items }),
+            }, 10000);
+            if (res.status === 401) {
+              saveAuth(null);
+              setSync("signin");
+              return { ok: false, status: 401 };
+            }
+            return { ok: res.ok, status: res.status };
+          });
+          if (result && result.status === 401) return;
+          if (!result || !result.ok) throw new Error("push");
           setSync("synced");
         } catch (e) {
           setSync("offline");

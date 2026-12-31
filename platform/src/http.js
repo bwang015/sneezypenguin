@@ -95,8 +95,82 @@ export function originAllowed(request, env) {
   return false;
 }
 
+export const PROGRESS_MAX_BYTES = 262144;
+
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super("Payload too large");
+    this.name = "PayloadTooLargeError";
+    this.status = 413;
+  }
+}
+
 export async function readJson(request) {
   const text = await request.text();
+  if (!text) return {};
+  return JSON.parse(text);
+}
+
+function declaredLength(request) {
+  const raw = request.headers.get("Content-Length");
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return n;
+}
+
+async function readBodyBytes(request, maxBytes) {
+  const declared = declaredLength(request);
+  if (declared != null && declared > maxBytes) {
+    throw new PayloadTooLargeError();
+  }
+
+  const body = request.body;
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {
+            /* ignore cancel errors after the size cap is hit */
+          }
+          throw new PayloadTooLargeError();
+        }
+        chunks.push(chunk);
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        /* reader may already be cancelled */
+      }
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
+  }
+
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > maxBytes) throw new PayloadTooLargeError();
+  return new Uint8Array(buf);
+}
+
+export async function readJsonLimited(request, maxBytes = PROGRESS_MAX_BYTES) {
+  const bytes = await readBodyBytes(request, maxBytes);
+  if (!bytes.byteLength) return {};
+  const text = new TextDecoder().decode(bytes);
   if (!text) return {};
   return JSON.parse(text);
 }
