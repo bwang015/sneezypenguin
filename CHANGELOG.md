@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30
+
+- Capy Sight Words is now version 3: 3-day mastery, a Needs review drop for a missed mastered word, and optional progress sync. See capy-math/CHANGELOG.md and platform/CHANGELOG.md.
+- Wandering Panda mastered words can slip one level after Missed, and that demotion syncs across devices. See wandering-panda/CHANGELOG.md.
+
 ## 2026-12-26
 
 - Wandering Panda progress sync no longer marks a signed-in session Offline after a normal card rating. Incremental saves send only changed words, and the reading platform writes those rows in D1 batches. See wandering-panda/CHANGELOG.md and platform/CHANGELOG.md.

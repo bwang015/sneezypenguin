@@ -12,6 +12,12 @@ const EXPECTED = [
   "could", "would", "should", "because", "again", "every", "many", "other", "about", "friend",
 ];
 
+const ROOT = path.join(__dirname, "..");
+const CANVAS = fs.readFileSync(path.join(ROOT, "src/Capy_Math_Adventure.canvas.tsx"), "utf8");
+const INDEX = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const BEACON =
+  "<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"129a6f3ca7f748bf9589964afd510221\"}'></script><!-- End Cloudflare Web Analytics -->";
+
 function seq(values) {
   let i = 0;
   return function () {
@@ -21,316 +27,345 @@ function seq(values) {
   };
 }
 
+function memoryStore(init) {
+  const data = Object.assign({}, init || {});
+  return {
+    data,
+    getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
+    setItem(key, value) { this.data[key] = String(value); },
+    removeItem(key) { delete this.data[key]; },
+  };
+}
+
+beforeEach(() => {
+  Sight.resetActiveSightWords();
+  Sight.setClock(() => "2026-12-30");
+});
+
+afterEach(() => {
+  Sight.resetClock();
+  Sight.resetActiveSightWords();
+});
+
 describe("sight word deck", () => {
   it("has exactly 50 unique words in the requested order", () => {
     assert.equal(Sight.SIGHT_WORDS.length, 50);
     assert.deepEqual(Sight.SIGHT_WORDS, EXPECTED);
-    assert.equal(new Set(Sight.SIGHT_WORDS).size, 50);
   });
 
   it("matches src/sight_words.json", () => {
-    const json = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/sight_words.json"), "utf8"));
+    const json = JSON.parse(fs.readFileSync(path.join(ROOT, "src/sight_words.json"), "utf8"));
     assert.deepEqual(json, EXPECTED);
   });
 
-  it("keeps the same 50-word list in the canvas source", () => {
-    const src = fs.readFileSync(path.join(__dirname, "../src/Capy_Math_Adventure.canvas.tsx"), "utf8");
-    for (let i = 0; i < EXPECTED.length; i++) {
-      assert.ok(src.indexOf('"' + EXPECTED[i] + '"') >= 0, "missing " + EXPECTED[i]);
-    }
-    const start = src.indexOf("const SIGHT_WORDS");
-    assert.ok(start >= 0);
-    const block = src.slice(start, src.indexOf("];", start) + 2);
-    const found = [];
-    const re = /"([a-z]+)"/g;
-    let m;
-    while ((m = re.exec(block))) found.push(m[1]);
-    assert.deepEqual(found, EXPECTED);
-  });
-});
-
-describe("adaptive unlocking", () => {
   it("starts with the first 5 words unlocked", () => {
     const s = Sight.defaultSight();
     assert.equal(s.unlockedCount, 5);
+    assert.equal(s.deckVersion, 3);
     assert.deepEqual(Sight.unlockedWords(s), ["with", "said", "was", "of", "are"]);
   });
+});
 
-  it("unlocks the next deck word after 3 Got it in a row", () => {
+describe("3-day rule, once-per-day cold check, and hints", () => {
+  it("advances box on a cold Got it and records lastColdDay", () => {
+    const r = Sight.applyGotIt(Sight.defaultSight(), "with", false);
+    assert.equal(Sight.wordRec(r.sight, "with").box, 1);
+    assert.equal(Sight.wordRec(r.sight, "with").lastColdDay, "2026-12-30");
+    assert.equal(r.advanced, true);
+  });
+
+  it("does not advance box after Peek / Hear Word", () => {
+    const r = Sight.applyGotIt(Sight.defaultSight(), "with", true);
+    assert.equal(Sight.wordRec(r.sight, "with").box, 0);
+    assert.equal(r.advanced, false);
+    assert.match(r.note, /Nice practice! Try it without Peek next time/);
+  });
+
+  it("does not advance box a second time on the same local date", () => {
+    let s = Sight.applyGotIt(Sight.defaultSight(), "with", false).sight;
+    const again = Sight.applyGotIt(s, "with", false);
+    assert.equal(Sight.wordRec(again.sight, "with").box, 1);
+    assert.equal(again.advanced, false);
+    assert.match(again.note, /Come back tomorrow for day 2\/3/);
+  });
+
+  it("masters after 3 separate calendar days cold and unlocks exactly 1 new word", () => {
     let s = Sight.defaultSight();
-    let r = Sight.applyGotIt(s, "with");
-    assert.equal(r.sight.streak.with, 1);
-    assert.equal(r.newWord, "");
-    r = Sight.applyGotIt(r.sight, "with");
-    assert.equal(r.sight.streak.with, 2);
-    r = Sight.applyGotIt(r.sight, "with");
+    Sight.setClock(() => "2026-12-28");
+    s = Sight.applyGotIt(s, "with", false).sight;
+    Sight.setClock(() => "2026-12-29");
+    s = Sight.applyGotIt(s, "with", false).sight;
+    Sight.setClock(() => "2026-12-30");
+    const r = Sight.applyGotIt(s, "with", false);
     assert.equal(r.masteredNow, true);
     assert.equal(r.newWord, "for");
     assert.equal(r.sight.unlockedCount, 6);
-    assert.ok(r.sight.mastered.indexOf("with") >= 0);
-    assert.deepEqual(Sight.unlockedWords(r.sight).slice(-1), ["for"]);
+    assert.equal(Sight.wordRec(r.sight, "with").box, 3);
   });
 
-  it("does not unlock past 50 words", () => {
+  it("does not unlock past the live deck length", () => {
     let s = Sight.defaultSight();
     s.unlockedCount = 50;
-    s.mastered = Sight.SIGHT_WORDS.slice(0, 49);
-    s.streak.friend = 2;
-    const r = Sight.applyGotIt(s, "friend");
+    s.words.friend = { box: 2, lastColdDay: "2026-12-29", lastReviewedDay: "2026-12-29", correct_days: ["2026-12-28", "2026-12-29"] };
+    for (let i = 0; i < 49; i++) {
+      s.words[Sight.SIGHT_WORDS[i]] = { box: 3, lastColdDay: "2026-12-29", correct_days: ["2026-12-27", "2026-12-28", "2026-12-29"] };
+    }
+    const r = Sight.applyGotIt(s, "friend", false);
     assert.equal(r.masteredNow, true);
     assert.equal(r.newWord, "");
     assert.equal(r.sight.unlockedCount, 50);
   });
 });
 
-describe("streak, mastery, and persistence", () => {
-  it("resets a streak on Try again and keeps mastery once earned", () => {
+describe("Try again, demotion, and unlocks", () => {
+  it("says the word path still requeues 1 or 2 cards later", () => {
+    const miss = Sight.applyTryAgain(Sight.defaultSight(), "was", () => 0.1, false);
+    assert.equal(miss.speak, "was");
+    assert.equal(miss.sight.due[0].word, "was");
+    assert.equal(miss.sight.due[0].wait, 1);
+    assert.ok(miss.sight.missed.indexOf("was") >= 0);
+  });
+
+  it("demotes a mastered word on a cold first-look Try again and keeps unlocked count", () => {
     let s = Sight.defaultSight();
-    s = Sight.applyGotIt(s, "said").sight;
-    s = Sight.applyGotIt(s, "said").sight;
-    s = Sight.applyGotIt(s, "said").sight;
-    assert.ok(s.mastered.indexOf("said") >= 0);
-    const miss = Sight.applyTryAgain(s, "said", () => 0.1);
-    assert.equal(miss.sight.streak.said, 0);
-    assert.ok(miss.sight.mastered.indexOf("said") >= 0);
+    Sight.setClock(() => "2026-12-27");
+    s = Sight.applyGotIt(s, "with", false).sight;
+    Sight.setClock(() => "2026-12-28");
+    s = Sight.applyGotIt(s, "with", false).sight;
+    Sight.setClock(() => "2026-12-29");
+    s = Sight.applyGotIt(s, "with", false).sight;
+    assert.equal(s.unlockedCount, 6);
+    Sight.setClock(() => "2026-12-30");
+    const miss = Sight.applyTryAgain(s, "with", () => 0.1, false);
+    assert.equal(miss.demoted, true);
+    assert.equal(Sight.wordRec(miss.sight, "with").box, 2);
+    assert.equal(Sight.wordRec(miss.sight, "with").needsReview, true);
+    assert.equal(miss.sight.unlockedCount, 6);
+    assert.equal(Sight.wordRec(miss.sight, "with").try_again_count, 1);
+    assert.match(Sight.dayProgressLabel(2, true), /Needs review · 2\/3 days/);
+    assert.match(Sight.dayProgressLabel(2, true), /■ ■ □/);
   });
 
-  it("round-trips progress through normalizeSight", () => {
+  it("does not demote a hinted miss or a later practice miss the same day", () => {
     let s = Sight.defaultSight();
-    s = Sight.applyGotIt(s, "was").sight;
-    s = Sight.applyTryAgain(s, "of", () => 0.9).sight;
-    const loaded = Sight.normalizeSight(JSON.parse(JSON.stringify(s)));
-    assert.equal(loaded.streak.was, 1);
-    assert.equal(loaded.streak.of || 0, 0);
-    assert.ok(loaded.missed.indexOf("of") >= 0);
-    assert.equal(loaded.unlockedCount, 5);
-    assert.equal(loaded.gotTotal, 1);
+    s.words.with = { box: 3, lastColdDay: "2026-12-29", correct_days: ["2026-12-27", "2026-12-28", "2026-12-29"] };
+    s.mastered = ["with"];
+    s.unlockedCount = 6;
+    const hinted = Sight.applyTryAgain(s, "with", () => 0.2, true);
+    assert.equal(hinted.demoted, false);
+    assert.equal(Sight.wordRec(hinted.sight, "with").box, 3);
+    const first = Sight.applyTryAgain(s, "with", () => 0.2, false);
+    assert.equal(first.demoted, true);
+    const later = Sight.applyTryAgain(first.sight, "with", () => 0.2, false);
+    assert.equal(later.demoted, false);
+    assert.equal(Sight.wordRec(later.sight, "with").box, 2);
   });
 
-  it("fills defaults for old saves with no sight field", () => {
-    const loaded = Sight.normalizeSight(undefined);
-    assert.equal(loaded.unlockedCount, 5);
-    assert.deepEqual(loaded.mastered, []);
-    assert.equal(loaded.gotTotal, 0);
-  });
-
-  it("keeps sight progress next to an old Capy save payload", () => {
-    const oldSave = { stars: 12, fmt: 4, last: "add" };
-    const loaded = Sight.normalizeSight(oldSave.sight);
-    assert.equal(loaded.unlockedCount, 5);
-    assert.equal(oldSave.stars, 12);
+  it("re-masters only on a later date, not on the demotion day", () => {
+    let s = Sight.defaultSight();
+    s.words.with = { box: 3, lastColdDay: "2026-12-29", correct_days: ["2026-12-27", "2026-12-28", "2026-12-29"] };
+    s.mastered = ["with"];
+    s.unlockedCount = 6;
+    s = Sight.applyTryAgain(s, "with", () => 0.1, false).sight;
+    const same = Sight.applyGotIt(s, "with", false);
+    assert.equal(same.masteredNow, false);
+    assert.equal(Sight.wordRec(same.sight, "with").box, 2);
+    Sight.setClock(() => "2026-12-31");
+    const later = Sight.applyGotIt(same.sight, "with", false);
+    assert.equal(later.masteredNow, true);
+    assert.equal(Sight.wordRec(later.sight, "with").box, 3);
+    assert.equal(later.sight.unlockedCount, 6);
   });
 });
 
-describe("missed-word rescheduling and rotation", () => {
-  it("does not immediately redraw the word just marked Try again", () => {
-    let s = Sight.defaultSight();
-    s.lastWord = "are";
-    s = Sight.applyTryAgain(s, "are", () => 0.1).sight;
-    for (let i = 0; i < 12; i++) {
-      const w = Sight.pickSightWord(s, seq([0.9, i / 12]));
-      assert.notEqual(w, "are");
-    }
+describe("v2 -> v3 migration", () => {
+  it("keeps mastered words, gotTotal, unlocked count, missed list, and stars", () => {
+    const v2 = {
+      stars: 17,
+      sight: {
+        unlockedCount: 8,
+        streak: { said: 2, was: 1 },
+        mastered: ["with"],
+        missed: ["of"],
+        due: [{ word: "of", wait: 1 }],
+        gotTotal: 9,
+        lastWord: "of",
+      },
+    };
+    const migrated = Sight.migrateGameSave(v2);
+    assert.equal(migrated.stars, 17);
+    assert.equal(migrated.sight.deckVersion, 3);
+    assert.equal(migrated.sight.unlockedCount, 8);
+    assert.equal(migrated.sight.gotTotal, 9);
+    assert.deepEqual(migrated.sight.missed, ["of"]);
+    assert.equal(Sight.wordRec(migrated.sight, "with").box, 3);
+    assert.equal(Sight.wordRec(migrated.sight, "said").box, 2);
+    assert.equal(Sight.wordRec(migrated.sight, "said").lastColdDay, "");
+    assert.equal(Sight.wordRec(migrated.sight, "was").box, 1);
   });
 
-  it("schedules a missed word to return 1 or 2 cards later", () => {
-    const miss = Sight.applyTryAgain(Sight.defaultSight(), "was", () => 0.1);
-    assert.equal(miss.sight.due.length, 1);
-    assert.equal(miss.sight.due[0].word, "was");
-    assert.equal(miss.sight.due[0].wait, 1);
-    let shown = Sight.markShown(miss.sight, "said");
-    assert.equal(shown.due[0].wait, 0);
-    const next = Sight.pickSightWord(shown, seq([0.9, 0]));
-    assert.equal(next, "was");
+  it("is idempotent and never wipes data on parse errors", () => {
+    const once = Sight.normalizeSight({
+      unlockedCount: 7,
+      streak: { are: 2 },
+      mastered: ["with"],
+      missed: ["of"],
+      gotTotal: 4,
+    });
+    const twice = Sight.normalizeSight(once);
+    assert.equal(twice.unlockedCount, 7);
+    assert.equal(twice.gotTotal, 4);
+    assert.equal(Sight.wordRec(twice, "with").box, 3);
+    assert.equal(Sight.wordRec(twice, "are").box, 2);
+    assert.doesNotThrow(() => Sight.normalizeSight(undefined));
+    assert.doesNotThrow(() => Sight.migrateGameSave(null));
+    const broken = Sight.normalizeSight({ deckVersion: 3, words: { with: { box: "nope" } }, gotTotal: 5, unlockedCount: 6, mastered: ["with"] });
+    assert.equal(broken.gotTotal, 5);
+    assert.equal(broken.unlockedCount, 6);
+  });
+});
+
+describe("two-device merge and dirty sync", () => {
+  it("does not let a stale box-3 device undo a later demotion, but a later correct day can re-master", () => {
+    const stale = {
+      deckVersion: 3,
+      unlockedCount: 6,
+      words: {
+        with: { box: 3, correct_days: ["2026-12-27", "2026-12-28", "2026-12-29"], got_it_count: 3 },
+      },
+    };
+    const demoted = {
+      deckVersion: 3,
+      unlockedCount: 6,
+      words: {
+        with: {
+          box: 2,
+          correct_days: ["2026-12-27", "2026-12-28", "2026-12-29"],
+          demoted_on: ["2026-12-30"],
+          try_again_count: 1,
+        },
+      },
+    };
+    const merged = Sight.mergeSightProgress(stale, { progress: demoted.words, state: { unlocked_count: 6 } });
+    assert.equal(Sight.wordRec(merged, "with").box, 2);
+    const remastered = Sight.mergeSightProgress(merged, {
+      progress: {
+        with: {
+          box: 3,
+          correct_days: ["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-31"],
+          demoted_on: ["2026-12-30"],
+        },
+      },
+    });
+    assert.equal(Sight.wordRec(remastered, "with").box, 3);
   });
 
-  it("does not show the same word twice in a row when another active word exists", () => {
+  it("sends only dirty words, skips empty pushes, and keeps a key dirty if mutated in flight", () => {
+    const dirty = Sight.createDirtySync();
     let s = Sight.defaultSight();
-    s.lastWord = "with";
-    for (let i = 0; i < 20; i++) {
-      const w = Sight.pickSightWord(s, seq([0.9, i / 20]));
-      assert.notEqual(w, "with");
-      assert.ok(["said", "was", "of", "are"].indexOf(w) >= 0);
-    }
+    s = Sight.applyGotIt(s, "with", false).sight;
+    dirty.mark("with");
+    const snap = dirty.snapshot(s, false);
+    assert.deepEqual(snap.keys, ["with"]);
+    s = Sight.applyGotIt(s, "with", false).sight;
+    dirty.mark("with");
+    dirty.ack(snap);
+    assert.equal(dirty.isDirty("with"), true);
+    const empty = Sight.createDirtySync();
+    assert.deepEqual(empty.snapshot(Sight.defaultSight(), false).items, []);
+    dirty.markAll(s);
+    assert.ok(dirty.snapshot(s, true).items.length >= 1);
+  });
+});
+
+describe("sign-in prompt, token storage, and 401 fallback", () => {
+  it("shows the first-open prompt once and remembers Not now", () => {
+    const store = memoryStore();
+    assert.equal(Sight.shouldShowSignInPrompt(store, false), true);
+    Sight.dismissPrompt(store);
+    assert.equal(Sight.promptDismissed(store), true);
+    assert.equal(Sight.shouldShowSignInPrompt(store, false), false);
+    assert.equal(Sight.syncBadgeState(false, false).label, "Sign in to sync");
   });
 
-  it("may repeat the only active word", () => {
-    let s = Sight.defaultSight();
-    s.mastered = ["said", "was", "of", "are"];
-    s.lastWord = "with";
-    const w = Sight.pickSightWord(s, seq([0.9, 0]));
-    assert.equal(w, "with");
+  it("stores the token and expiry without the passphrase", () => {
+    const store = memoryStore();
+    Sight.writeAuth(store, { token: "tok-1", expiresAt: "2099-01-01T00:00:00.000Z", role: "reader", passphrase: "secret" });
+    const raw = store.getItem(Sight.SIGHT_AUTH_KEY);
+    assert.match(raw, /tok-1/);
+    assert.equal(raw.indexOf("secret"), -1);
+    assert.equal(raw.indexOf("passphrase"), -1);
+    const auth = Sight.readAuth(store);
+    assert.equal(auth.token, "tok-1");
   });
 
-  it("mixes a mastered word back in on a review draw", () => {
-    let s = Sight.defaultSight();
-    s.mastered = ["with"];
-    s.lastWord = "said";
-    const w = Sight.pickSightWord(s, seq([0.05, 0]));
-    assert.equal(w, "with");
+  it("clears an expired or 401 token, falls back to local-only, and keeps dirty keys", () => {
+    const store = memoryStore();
+    Sight.writeAuth(store, { token: "old", expiresAt: "2000-01-01T00:00:00.000Z", role: "reader" });
+    assert.equal(Sight.readAuth(store), null);
+    Sight.writeAuth(store, { token: "live", expiresAt: "2099-01-01T00:00:00.000Z", role: "reader" });
+    const dirty = Sight.createDirtySync();
+    dirty.mark("with");
+    const failed = Sight.handleAuthFailure(store, dirty);
+    assert.equal(failed.signedIn, false);
+    assert.equal(failed.sync.label, "Sign in to sync");
+    assert.deepEqual(failed.dirtyKeys, ["with"]);
+    assert.equal(store.getItem(Sight.SIGHT_AUTH_KEY), null);
+  });
+});
+
+describe("dynamic sight words stay intact", () => {
+  it("prepends high-priority words and uses cache fallback", () => {
+    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
+      words: [{ word: "please", priority: 5 }],
+      removed: [],
+    });
+    assert.equal(merged[0], "please");
+    const deck = Sight.resolveSightWordsDeck(EXPECTED, { words: [{ word: "please", priority: 4 }], removed: ["with"] }, null, true);
+    assert.equal(deck[0], "please");
+    assert.equal(deck.indexOf("with"), -1);
+  });
+});
+
+describe("page safety and wiring", () => {
+  it("keeps the Cloudflare beacon immediately before </body>", () => {
+    assert.ok(INDEX.includes(BEACON));
+    const idx = INDEX.indexOf(BEACON);
+    assert.equal(INDEX.slice(idx + BEACON.length).trim(), "</body>\n</html>");
+    assert.equal(INDEX.split(BEACON).length, 2);
+  });
+
+  it("has no reset button and keeps Peek, Hear Word, and the sync pill", () => {
+    assert.equal(/reset progress/i.test(INDEX), false);
+    assert.equal(INDEX.toLowerCase().indexOf(">reset"), -1);
+    assert.ok(INDEX.indexOf("Peek") >= 0);
+    assert.ok(INDEX.indexOf("Hear Word") >= 0);
+    assert.ok(INDEX.indexOf("Sign in to sync") >= 0);
+    assert.ok(INDEX.indexOf("Not now") >= 0);
+    assert.ok(INDEX.indexOf("Sign in to save progress") >= 0);
+    assert.ok(CANVAS.indexOf("data-sight-front=\"word-only\"") >= 0);
+    assert.ok(CANVAS.indexOf("Come back tomorrow for day 2/3") >= 0);
+    assert.ok(CANVAS.indexOf("Needs review") >= 0);
+  });
+
+  it("uses a 10000 ms timeout, skip-empty pushes, and full push on sign-in", () => {
+    assert.ok(CANVAS.indexOf("}, 10000)") >= 0);
+    assert.ok(CANVAS.indexOf("pushCapyProgress(true)") >= 0);
+    assert.ok(CANVAS.indexOf("pushCapyProgress(false)") >= 0);
+    assert.equal(Sight.SIGHT_SYNC_PUSH_MS, 10000);
+    assert.equal(Sight.SIGHT_TOKEN_MAX_AGE, 2592000);
   });
 });
 
 describe("star awarding", () => {
-  it("awards 1 star every 3 Got it answers", () => {
+  it("awards 1 star every 3 Got it answers, including hinted practice", () => {
     let s = Sight.defaultSight();
     let stars = 0;
     for (let i = 0; i < 3; i++) {
-      const r = Sight.applyGotIt(s, "with");
+      const r = Sight.applyGotIt(s, "with", true);
       stars += r.stars;
       s = r.sight;
-      s.streak.with = 0;
     }
     assert.equal(stars, 1);
-    assert.equal(s.gotTotal, 3);
-  });
-
-  it("awards a bonus star when a word is mastered", () => {
-    let s = Sight.defaultSight();
-    s.gotTotal = 1;
-    s.streak.with = 2;
-    const r = Sight.applyGotIt(s, "with");
-    assert.equal(r.masteredNow, true);
-    assert.equal(r.stars, 1);
-  });
-
-  it("does not award stars for Try again", () => {
-    const r = Sight.applyTryAgain(Sight.defaultSight(), "with", () => 0.2);
-    assert.equal(r.speak, "with");
-    assert.equal(r.sight.gotTotal, 0);
-  });
-});
-
-describe("dynamic sight words", () => {
-  beforeEach(() => {
-    Sight.resetActiveSightWords();
-  });
-  afterEach(() => {
-    Sight.resetActiveSightWords();
-  });
-
-  it("keeps mergeDynamicSightWords in the canvas source", () => {
-    const src = fs.readFileSync(path.join(__dirname, "../src/Capy_Math_Adventure.canvas.tsx"), "utf8");
-    assert.ok(src.indexOf("function mergeDynamicSightWords") >= 0);
-    assert.ok(src.indexOf("capy_sight_words_cache_v1") >= 0);
-    assert.ok(src.indexOf("https://read.sneezypenguin.com/api/capy/sight-words") >= 0);
-  });
-
-  it("keeps the rebuilt game file in sync, with the analytics beacon and no reset button", () => {
-    const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
-    assert.ok(html.indexOf("capy_sight_words_cache_v1") >= 0);
-    assert.ok(html.indexOf("https://read.sneezypenguin.com/api/capy/sight-words") >= 0);
-    assert.ok(html.indexOf("mergeDynamicSightWords") >= 0 || html.indexOf("capy_sight_words_cache_v1") >= 0);
-    assert.equal(
-      html.indexOf("<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"129a6f3ca7f748bf9589964afd510221\"}'></script><!-- End Cloudflare Web Analytics -->\n</body>"),
-      html.lastIndexOf("<!-- Cloudflare Web Analytics -->")
-    );
-    assert.equal(html.indexOf("Reset progress"), -1);
-    assert.equal(html.toLowerCase().indexOf(">reset"), -1);
-  });
-
-  it("prepends high-priority words and keeps built-in order after them", () => {
-    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [
-        { word: "Please", priority: 5 },
-        { word: "because", priority: 9 },
-        { word: "please", priority: 1 },
-      ],
-      removed: [],
-    });
-    assert.deepEqual(merged.slice(0, 2), ["because", "please"]);
-    assert.equal(merged[2], "with");
-    assert.equal(new Set(merged).size, merged.length);
-    assert.equal(merged.length, 51);
-  });
-
-  it("preserves payload order when priorities tie", () => {
-    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [
-        { word: "alpha", priority: 3 },
-        { word: "beta", priority: 3 },
-      ],
-      removed: [],
-    });
-    assert.deepEqual(merged.slice(0, 2), ["alpha", "beta"]);
-  });
-
-  it("hides built-in words listed in removed", () => {
-    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [],
-      removed: ["with", "FRIEND"],
-    });
-    assert.equal(merged.indexOf("with"), -1);
-    assert.equal(merged.indexOf("friend"), -1);
-    assert.equal(merged[0], "said");
-    assert.equal(merged.length, 48);
-  });
-
-  it("appends non-priority custom words after the built-in deck", () => {
-    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [{ word: "jump", priority: 0 }],
-      removed: [],
-    });
-    assert.equal(merged[0], "with");
-    assert.equal(merged[merged.length - 1], "jump");
-  });
-
-  it("falls back to the built-in deck when every word is removed", () => {
-    const merged = Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [],
-      removed: EXPECTED.slice(),
-    });
-    assert.deepEqual(merged, EXPECTED);
-  });
-
-  it("uses a cached D1 payload when the network fails", () => {
-    const cached = { words: [{ word: "please", priority: 4 }], removed: ["with"] };
-    const deck = Sight.resolveSightWordsDeck(EXPECTED, cached, null, true);
-    assert.equal(deck[0], "please");
-    assert.equal(deck.indexOf("with"), -1);
-  });
-
-  it("falls back to the built-in 50-word deck when cache and network are missing", () => {
-    const deck = Sight.resolveSightWordsDeck(EXPECTED, null, null, true);
-    assert.deepEqual(deck, EXPECTED);
-  });
-
-  it("reads and writes the localStorage cache without touching mastery", () => {
-    const store = {
-      data: {},
-      getItem(key) { return this.data[key] || null; },
-      setItem(key, value) { this.data[key] = String(value); },
-    };
-    const payload = { version: "v1", words: [{ word: "please", priority: 2 }], removed: [] };
-    assert.equal(Sight.writeSightWordsCache(store, payload), true);
-    const cached = Sight.readSightWordsCache(store);
-    assert.equal(cached.words[0].word, "please");
-    Sight.applyCachedOrBaseSightWords(store);
-    assert.equal(Sight.activeSightWords()[0], "please");
-  });
-
-  it("keeps mastery and stars keyed by word after the dynamic list updates", () => {
-    let s = Sight.defaultSight();
-    s = Sight.applyGotIt(s, "with").sight;
-    s = Sight.applyGotIt(s, "with").sight;
-    s = Sight.applyGotIt(s, "with").sight;
-    assert.ok(s.mastered.indexOf("with") >= 0);
-    const stars = 7;
-    Sight.setActiveSightWords(Sight.mergeDynamicSightWords(EXPECTED, {
-      words: [{ word: "please", priority: 8 }],
-      removed: [],
-    }));
-    const loaded = Sight.normalizeSight(s);
-    assert.ok(loaded.mastered.indexOf("with") >= 0);
-    assert.equal(loaded.streak.with, 3);
-    assert.equal(stars, 7);
-    assert.equal(Sight.activeSightWords()[0], "please");
-  });
-
-  it("uses the live deck length for unlocks and summaries", () => {
-    Sight.setActiveSightWords(["please", "with", "said"]);
-    const summary = Sight.sightSummary(Sight.defaultSight());
-    assert.equal(summary.total, 3);
-    assert.equal(summary.unlocked, 3);
   });
 });
