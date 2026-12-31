@@ -5,6 +5,7 @@ const path = require("node:path");
 const WP = require("../wp_core.js");
 
 const GAME = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const CORE = fs.readFileSync(path.join(__dirname, "../wp_core.js"), "utf8");
 const BEACON =
   "<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"129a6f3ca7f748bf9589964afd510221\"}'></script><!-- End Cloudflare Web Analytics -->";
 
@@ -110,6 +111,8 @@ describe("sync wiring in the game page", () => {
     assert.match(GAME, /noteProgressChange\(word\.hanzi\)/);
     assert.match(GAME, /noteProgressChange\(token\.hanzi\)/);
     assert.match(GAME, /noteProgressChange\(clip\.keyHanzi\)/);
+    assert.match(CORE, /removed_days/);
+    assert.match(CORE, /demoted_on/);
   });
 
   it("keeps the Cloudflare Web Analytics beacon immediately before </body>", () => {

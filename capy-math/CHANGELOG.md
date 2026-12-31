@@ -1,3 +1,10 @@
+## 2026-12-30 — Sight Words v3
+
+- Sight Words now uses a 3-day Leitner rule. The card front is the word only. **Peek** and **Hear Word** are hints. A cold **Got it** counts once per local calendar day. Three separate days master a word and unlock the next one. Day progress is shown with shapes and text, such as `■ □ □  1/3 days`.
+- A cold **Try again** on a mastered word drops it to 2/3 days and shows **Needs review**. The demotion day cannot also re-master the word. Unlocked count never goes down. Try again still says the word and brings it back 1 or 2 cards later.
+- Older Sight Words saves migrate in place: mastered words stay mastered, and Got it totals, stars, unlocked count, and the missed list are kept. There is still no reset button.
+- A **Sign in to sync** pill can copy progress across devices. The first time Sight Words opens while signed out, a one-time **Sign in to save progress** prompt offers **Not now**. The game still works offline. The token lasts 30 days, matching the reading-platform session max-age. The passphrase is never stored.
+
 ## 2026-12-25 — Dynamic Sight Words
 
 - Sight Words still starts from the same 50-word list. On load, the game reads a saved copy of the online list first, then asks `https://read.sneezypenguin.com/api/capy/sight-words` with a 3-second timeout.

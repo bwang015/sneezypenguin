@@ -126,8 +126,26 @@ type Save = {
 };
 
 type SightDue = { word: string; wait: number };
+type SightWordRec = {
+  box: number;
+  lastColdDay: string;
+  lastReviewedDay: string;
+  lastLookDay: string;
+  lastDemoteDay: string;
+  correct_days: string[];
+  reset_days: string[];
+  demoted_on: string[];
+  removed_days: string[];
+  got_it_count: number;
+  try_again_count: number;
+  hint_count: number;
+  last_seen_at: string;
+  needsReview: boolean;
+};
 type SightSave = {
+  deckVersion: number;
   unlockedCount: number;
+  words: { [word: string]: SightWordRec };
   streak: { [word: string]: number };
   mastered: string[];
   missed: string[];
@@ -135,6 +153,7 @@ type SightSave = {
   gotTotal: number;
   lastWord: string;
 };
+type SightHintState = { hintUsed: boolean; peekOpen: boolean };
 
 type Item = { id: string; slot: Slot; name: string; cost: number };
 type MItem = { id: string; slot: MSlot; name: string; cost: number; big?: boolean; color?: string };
@@ -268,7 +287,7 @@ const MODE_META: {
   measure: { title: "Capy Measures", emoji: "📏", blurb: "Length, time, money, graphs, and area in 50 small levels." },
 };
 const WORD_META = { title: "Word Pond", emoji: "🔤", blurb: "Listen to the word, then tap it. Reading practice!" };
-const SIGHT_META = { title: "Sight Words", emoji: "🃏", blurb: "Tap a card. Hear the word. Then Got it or Try again." };
+const SIGHT_META = { title: "Sight Words", emoji: "🃏", blurb: "Read the word. Peek or Hear Word if you need a hint. Then Got it or Try again." };
 /* 50-word Sight Words deck. Keep this exact order. Same list as src/sight_words.json. */
 const SIGHT_WORDS: string[] = [
   "with", "said", "was", "of", "are", "for", "you", "have", "from", "they",
@@ -279,12 +298,19 @@ const SIGHT_WORDS: string[] = [
 ];
 const SIGHT_START = 5;
 const SIGHT_MASTER_STREAK = 3;
+const SIGHT_MASTER_BOX = 3;
+const SIGHT_DECK_VERSION = 3;
 const SIGHT_STAR_EVERY_GOT = 3;
 const SIGHT_REVIEW_RATE = 0.2;
 const SIGHT_FONT = "Andika, 'Andika New Basic', 'Chalkboard SE', 'Comic Sans MS', 'Arial Rounded MT Bold', ui-rounded, sans-serif";
 const SIGHT_CACHE_KEY = "capy_sight_words_cache_v1";
 const SIGHT_WORDS_URL = "https://read.sneezypenguin.com/api/capy/sight-words";
 const SIGHT_FETCH_MS = 3000;
+const SIGHT_AUTH_KEY = "capy_auth_token_v1";
+const SIGHT_PROMPT_KEY = "capy_sight_signin_prompt_v1";
+const SIGHT_API_BASE = "https://read.sneezypenguin.com";
+const SIGHT_SYNC_PUSH_MS = 10000;
+const SIGHT_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 let ACTIVE_SIGHT_WORDS: string[] = SIGHT_WORDS.slice();
 
 function normalizeSightWord(value: unknown): string {
@@ -980,10 +1006,10 @@ function parseSave(raw: string): Save {
   return base;
 }
 
-function storage(): { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null {
+function storage(): { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem?: (k: string) => void } | null {
   try {
     const w = window as unknown as {
-      localStorage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+      localStorage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem?: (k: string) => void };
     };
     if (!w.localStorage) return null;
     return w.localStorage;
@@ -1013,6 +1039,87 @@ function writeSave(data: Save): void {
   } catch (e) {
     /* storage unavailable */
   }
+}
+
+function readCapyAuth(store: { getItem: (k: string) => string | null } | null): { token: string; expiresAt: string; role: string } | null {
+  try {
+    if (!store) return null;
+    const raw = store.getItem(SIGHT_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: unknown; expiresAt?: unknown; role?: unknown; passphrase?: unknown };
+    if (!parsed || typeof parsed.token !== "string" || !parsed.token) return null;
+    if (typeof parsed.expiresAt === "string" && Date.parse(parsed.expiresAt) && Date.parse(parsed.expiresAt) < Date.now()) return null;
+    return { token: parsed.token, expiresAt: typeof parsed.expiresAt === "string" ? parsed.expiresAt : "", role: typeof parsed.role === "string" ? parsed.role : "" };
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeCapyAuth(auth: { token: string; expiresAt: string; role: string } | null): void {
+  try {
+    const s = storage() as unknown as { setItem: (k: string, v: string) => void; removeItem?: (k: string) => void } | null;
+    if (!s) return;
+    if (!auth) {
+      if (s.removeItem) s.removeItem(SIGHT_AUTH_KEY);
+      return;
+    }
+    s.setItem(SIGHT_AUTH_KEY, JSON.stringify({ token: auth.token, expiresAt: auth.expiresAt || "", role: auth.role || "" }));
+  } catch (e) {
+    /* storage unavailable */
+  }
+}
+
+function laterSightIso(a: string, b: string): string {
+  if (!a) return b || "";
+  if (!b) return a || "";
+  return a >= b ? a : b;
+}
+
+function mergeSightWordRec(localRec: SightWordRec, remoteRec: unknown): SightWordRec {
+  const L = normalizeSightWordRec(localRec);
+  const R = normalizeSightWordRec(remoteRec);
+  const out = emptySightWordRec();
+  out.correct_days = uniqueSightDays(L.correct_days.concat(R.correct_days));
+  out.reset_days = uniqueSightDays(L.reset_days.concat(R.reset_days));
+  out.demoted_on = uniqueSightDays(L.demoted_on.concat(R.demoted_on));
+  out.removed_days = uniqueSightDays(L.removed_days.concat(R.removed_days));
+  out.got_it_count = Math.max(L.got_it_count, R.got_it_count);
+  out.try_again_count = Math.max(L.try_again_count, R.try_again_count);
+  out.hint_count = Math.max(L.hint_count, R.hint_count);
+  out.last_seen_at = laterSightIso(L.last_seen_at, R.last_seen_at);
+  const replayed = replaySightBox(out, Math.max(L.box, R.box));
+  if (out.correct_days.length || out.reset_days.length || out.demoted_on.length) {
+    out.box = replayed.box;
+    out.lastColdDay = replayed.lastColdDay;
+    out.needsReview = replayed.needsReview;
+  } else {
+    out.box = Math.max(L.box, R.box);
+    out.needsReview = L.needsReview || R.needsReview;
+  }
+  const lastCorrect = out.correct_days.length ? out.correct_days[out.correct_days.length - 1] : "";
+  const lastDemote = out.demoted_on.length ? out.demoted_on[out.demoted_on.length - 1] : "";
+  if (lastDemote && (!lastCorrect || lastDemote >= lastCorrect) && out.box >= SIGHT_MASTER_BOX) {
+    out.box = 2;
+    out.needsReview = true;
+  }
+  if (out.box >= SIGHT_MASTER_BOX) out.needsReview = false;
+  return normalizeSightWordRec(out);
+}
+
+function mergeRemoteSight(local: SightSave, remote: unknown): SightSave {
+  const next = normalizeSight(local);
+  if (!remote || typeof remote !== "object") return next;
+  const payload = remote as { progress?: unknown; state?: { unlocked_count?: unknown } };
+  const words = payload.progress && typeof payload.progress === "object" ? payload.progress as { [w: string]: unknown } : {};
+  const keys = Object.keys(words);
+  for (let i = 0; i < keys.length; i++) {
+    const word = keys[i];
+    next.words[word] = mergeSightWordRec(next.words[word] || emptySightWordRec(), words[word]);
+  }
+  if (payload.state && typeof payload.state.unlocked_count === "number") {
+    next.unlockedCount = clampSightUnlocked(Math.max(next.unlockedCount, payload.state.unlocked_count));
+  }
+  return refreshSightMastered(next);
 }
 
 function quiet(): void {
@@ -1195,8 +1302,40 @@ function playSightChime(): void {
   }
 }
 
+function sightPad2(n: number): string {
+  return (n < 10 ? "0" : "") + n;
+}
+
+function localSightToday(): string {
+  const d = new Date();
+  return d.getFullYear() + "-" + sightPad2(d.getMonth() + 1) + "-" + sightPad2(d.getDate());
+}
+
+function sightNowIso(): string {
+  return new Date().toISOString();
+}
+
+function uniqueSightDays(list: unknown): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length; i++) {
+    const d = list[i];
+    if (typeof d === "string" && SIGHT_DAY_RE.test(d) && out.indexOf(d) < 0) out.push(d);
+  }
+  out.sort();
+  return out;
+}
+
+function emptySightWordRec(): SightWordRec {
+  return {
+    box: 0, lastColdDay: "", lastReviewedDay: "", lastLookDay: "", lastDemoteDay: "",
+    correct_days: [], reset_days: [], demoted_on: [], removed_days: [],
+    got_it_count: 0, try_again_count: 0, hint_count: 0, last_seen_at: "", needsReview: false,
+  };
+}
+
 function defaultSight(): SightSave {
-  return { unlockedCount: Math.min(SIGHT_START, Math.max(1, sightDeck().length)), streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
+  return { deckVersion: SIGHT_DECK_VERSION, unlockedCount: Math.min(SIGHT_START, Math.max(1, sightDeck().length)), words: {}, streak: {}, mastered: [], missed: [], due: [], gotTotal: 0, lastWord: "" };
 }
 
 function clampSightUnlocked(n: number): number {
@@ -1215,47 +1354,183 @@ function savedSightWord(word: unknown): word is string {
   return typeof word === "string" && word.trim().length > 0;
 }
 
-function normalizeSight(raw: unknown): SightSave {
+function replaySightBox(rec: SightWordRec, storedBox: number): { box: number; lastColdDay: string; needsReview: boolean } {
+  const days = uniqueSightDays(rec.correct_days);
+  const resets = uniqueSightDays(rec.reset_days);
+  const demotes = uniqueSightDays(rec.demoted_on);
+  const events = uniqueSightDays(days.concat(resets).concat(demotes));
+  let box = days.length ? 0 : Math.max(0, Math.min(SIGHT_MASTER_BOX, storedBox || 0));
+  let lastCold = "";
+  let needsReview = false;
+  for (let i = 0; i < events.length; i++) {
+    const day = events[i];
+    if (resets.indexOf(day) >= 0) { box = 0; lastCold = ""; needsReview = false; }
+    if (demotes.indexOf(day) >= 0 && box >= SIGHT_MASTER_BOX) { box = 2; needsReview = true; lastCold = day; }
+    if (days.indexOf(day) >= 0) {
+      if (needsReview && demotes.indexOf(day) >= 0) { /* demotion day cannot re-master */ }
+      else if (lastCold !== day) {
+        box = Math.min(SIGHT_MASTER_BOX, box + 1);
+        lastCold = day;
+        if (box >= SIGHT_MASTER_BOX) needsReview = false;
+      }
+    }
+  }
+  if (!days.length && demotes.length && storedBox >= SIGHT_MASTER_BOX) { box = 2; needsReview = true; }
+  return { box, lastColdDay: lastCold, needsReview };
+}
+
+function normalizeSightWordRec(raw: unknown): SightWordRec {
+  const src = raw && typeof raw === "object" ? raw as { [k: string]: unknown } : {};
+  const rec = emptySightWordRec();
+  rec.correct_days = uniqueSightDays(src.correct_days);
+  rec.reset_days = uniqueSightDays(src.reset_days);
+  rec.demoted_on = uniqueSightDays(src.demoted_on);
+  rec.removed_days = uniqueSightDays(src.removed_days);
+  rec.got_it_count = typeof src.got_it_count === "number" && isFinite(src.got_it_count) ? Math.max(0, Math.floor(src.got_it_count)) : 0;
+  rec.try_again_count = typeof src.try_again_count === "number" && isFinite(src.try_again_count) ? Math.max(0, Math.floor(src.try_again_count)) : 0;
+  rec.hint_count = typeof src.hint_count === "number" && isFinite(src.hint_count) ? Math.max(0, Math.floor(src.hint_count)) : 0;
+  rec.last_seen_at = typeof src.last_seen_at === "string" ? src.last_seen_at : "";
+  rec.lastReviewedDay = typeof src.lastReviewedDay === "string" ? src.lastReviewedDay : "";
+  rec.lastLookDay = typeof src.lastLookDay === "string" ? src.lastLookDay : "";
+  rec.lastDemoteDay = typeof src.lastDemoteDay === "string" ? src.lastDemoteDay : (rec.demoted_on.length ? rec.demoted_on[rec.demoted_on.length - 1] : "");
+  const storedBox = typeof src.box === "number" && isFinite(src.box) ? Math.max(0, Math.min(SIGHT_MASTER_BOX, Math.floor(src.box))) : 0;
+  const replayed = replaySightBox(rec, storedBox);
+  if (rec.correct_days.length || rec.reset_days.length || rec.demoted_on.length) {
+    rec.box = replayed.box;
+    rec.lastColdDay = replayed.lastColdDay || (typeof src.lastColdDay === "string" ? src.lastColdDay : "");
+    rec.needsReview = replayed.needsReview;
+  } else {
+    rec.box = storedBox;
+    rec.lastColdDay = typeof src.lastColdDay === "string" ? src.lastColdDay : "";
+    rec.needsReview = src.needsReview === true;
+  }
+  if (rec.box >= SIGHT_MASTER_BOX) rec.needsReview = false;
+  return rec;
+}
+
+function sightWordRec(sight: SightSave, word: string): SightWordRec {
+  const rec = sight.words && sight.words[word];
+  return rec ? normalizeSightWordRec(rec) : emptySightWordRec();
+}
+
+function setSightWordRec(sight: SightSave, word: string, rec: SightWordRec): void {
+  sight.words[word] = normalizeSightWordRec(rec);
+  sight.streak[word] = sight.words[word].box;
+}
+
+function refreshSightMastered(sight: SightSave): SightSave {
+  const mastered: string[] = [];
+  const keys = Object.keys(sight.words || {});
+  for (let i = 0; i < keys.length; i++) {
+    const w = keys[i];
+    if (sightWordRec(sight, w).box >= SIGHT_MASTER_BOX && mastered.indexOf(w) < 0) mastered.push(w);
+  }
+  sight.mastered = mastered;
+  return sight;
+}
+
+function migrateSightFromV2(raw: unknown): SightSave {
   const base = defaultSight();
   if (!raw || typeof raw !== "object") return base;
-  const v = raw as {
-    unlockedCount?: unknown; streak?: unknown; mastered?: unknown; missed?: unknown;
-    due?: unknown; gotTotal?: unknown; lastWord?: unknown;
-  };
-  base.unlockedCount = clampSightUnlocked(typeof v.unlockedCount === "number" ? v.unlockedCount : SIGHT_START);
-  const unlocked = sightDeck().slice(0, base.unlockedCount);
-  if (v.streak && typeof v.streak === "object") {
-    const st = v.streak as { [k: string]: unknown };
-    const keys = Object.keys(st);
-    for (let i = 0; i < keys.length; i++) {
-      const w = keys[i];
-      const n = st[w];
-      if (savedSightWord(w) && typeof n === "number" && isFinite(n) && n > 0) base.streak[w] = Math.max(0, Math.min(SIGHT_MASTER_STREAK, Math.floor(n)));
+  try {
+    const v = raw as { unlockedCount?: unknown; streak?: unknown; mastered?: unknown; missed?: unknown; due?: unknown; gotTotal?: unknown; lastWord?: unknown };
+    base.unlockedCount = clampSightUnlocked(typeof v.unlockedCount === "number" ? v.unlockedCount : SIGHT_START);
+    if (typeof v.gotTotal === "number" && isFinite(v.gotTotal) && v.gotTotal >= 0) base.gotTotal = Math.floor(v.gotTotal);
+    if (Array.isArray(v.missed)) {
+      for (let i = 0; i < v.missed.length; i++) {
+        const w = v.missed[i];
+        if (savedSightWord(w) && base.missed.indexOf(w) < 0) base.missed.push(w);
+      }
     }
-  }
-  if (Array.isArray(v.mastered)) {
-    for (let i = 0; i < v.mastered.length; i++) {
-      const w = v.mastered[i];
-      if (savedSightWord(w) && base.mastered.indexOf(w) < 0) base.mastered.push(w);
+    const unlocked = sightDeck().slice(0, base.unlockedCount);
+    if (Array.isArray(v.due)) {
+      for (let i = 0; i < v.due.length; i++) {
+        const d = v.due[i] as { word?: unknown; wait?: unknown };
+        if (!d || typeof d !== "object" || !knownSightWord(d.word) || unlocked.indexOf(d.word) < 0) continue;
+        const wait = typeof d.wait === "number" && isFinite(d.wait) ? Math.max(0, Math.min(3, Math.floor(d.wait))) : 1;
+        base.due.push({ word: d.word, wait });
+      }
     }
-  }
-  if (Array.isArray(v.missed)) {
-    for (let i = 0; i < v.missed.length; i++) {
-      const w = v.missed[i];
-      if (savedSightWord(w) && base.missed.indexOf(w) < 0) base.missed.push(w);
+    if (knownSightWord(v.lastWord)) base.lastWord = v.lastWord;
+    if (Array.isArray(v.mastered)) {
+      for (let i = 0; i < v.mastered.length; i++) {
+        const w = v.mastered[i];
+        if (!savedSightWord(w)) continue;
+        const rec = emptySightWordRec();
+        rec.box = SIGHT_MASTER_BOX;
+        setSightWordRec(base, w, rec);
+      }
     }
-  }
-  if (Array.isArray(v.due)) {
-    for (let i = 0; i < v.due.length; i++) {
-      const d = v.due[i] as { word?: unknown; wait?: unknown };
-      if (!d || typeof d !== "object" || !knownSightWord(d.word) || unlocked.indexOf(d.word) < 0) continue;
-      const wait = typeof d.wait === "number" && isFinite(d.wait) ? Math.max(0, Math.min(3, Math.floor(d.wait))) : 1;
-      base.due.push({ word: d.word, wait });
+    if (v.streak && typeof v.streak === "object") {
+      const st = v.streak as { [k: string]: unknown };
+      const keys = Object.keys(st);
+      for (let i = 0; i < keys.length; i++) {
+        const w = keys[i];
+        const n = st[w];
+        if (!savedSightWord(w) || typeof n !== "number" || !isFinite(n) || n <= 0) continue;
+        if (base.words[w] && base.words[w].box >= SIGHT_MASTER_BOX) continue;
+        const rec = emptySightWordRec();
+        rec.box = Math.min(2, Math.floor(n));
+        rec.lastColdDay = "";
+        setSightWordRec(base, w, rec);
+      }
     }
+    return refreshSightMastered(base);
+  } catch (e) {
+    return base;
   }
-  if (typeof v.gotTotal === "number" && isFinite(v.gotTotal) && v.gotTotal >= 0) base.gotTotal = Math.floor(v.gotTotal);
-  if (knownSightWord(v.lastWord) && unlocked.indexOf(v.lastWord) >= 0) base.lastWord = v.lastWord;
-  return base;
+}
+
+function normalizeSight(raw: unknown): SightSave {
+  try {
+    if (!raw || typeof raw !== "object") return defaultSight();
+    const v = raw as { deckVersion?: unknown };
+    if (v.deckVersion !== SIGHT_DECK_VERSION) return migrateSightFromV2(raw);
+    const base = defaultSight();
+    const src = raw as {
+      unlockedCount?: unknown; words?: unknown; mastered?: unknown; missed?: unknown;
+      due?: unknown; gotTotal?: unknown; lastWord?: unknown;
+    };
+    base.unlockedCount = clampSightUnlocked(typeof src.unlockedCount === "number" ? src.unlockedCount : SIGHT_START);
+    const unlocked = sightDeck().slice(0, base.unlockedCount);
+    if (src.words && typeof src.words === "object") {
+      const words = src.words as { [k: string]: unknown };
+      const keys = Object.keys(words);
+      for (let i = 0; i < keys.length; i++) {
+        if (savedSightWord(keys[i])) setSightWordRec(base, keys[i], normalizeSightWordRec(words[keys[i]]));
+      }
+    }
+    if (Array.isArray(src.mastered)) {
+      for (let i = 0; i < src.mastered.length; i++) {
+        const w = src.mastered[i];
+        if (!savedSightWord(w)) continue;
+        const rec = sightWordRec(base, w);
+        if (rec.box < SIGHT_MASTER_BOX && rec.demoted_on.length === 0 && rec.reset_days.length === 0) {
+          rec.box = SIGHT_MASTER_BOX;
+          setSightWordRec(base, w, rec);
+        }
+      }
+    }
+    if (Array.isArray(src.missed)) {
+      for (let i = 0; i < src.missed.length; i++) {
+        const w = src.missed[i];
+        if (savedSightWord(w) && base.missed.indexOf(w) < 0) base.missed.push(w);
+      }
+    }
+    if (Array.isArray(src.due)) {
+      for (let i = 0; i < src.due.length; i++) {
+        const d = src.due[i] as { word?: unknown; wait?: unknown };
+        if (!d || typeof d !== "object" || !knownSightWord(d.word) || unlocked.indexOf(d.word) < 0) continue;
+        const wait = typeof d.wait === "number" && isFinite(d.wait) ? Math.max(0, Math.min(3, Math.floor(d.wait))) : 1;
+        base.due.push({ word: d.word, wait });
+      }
+    }
+    if (typeof src.gotTotal === "number" && isFinite(src.gotTotal) && src.gotTotal >= 0) base.gotTotal = Math.floor(src.gotTotal);
+    if (knownSightWord(src.lastWord) && unlocked.indexOf(src.lastWord) >= 0) base.lastWord = src.lastWord;
+    return refreshSightMastered(base);
+  } catch (e) {
+    return migrateSightFromV2(raw);
+  }
 }
 
 function unlockedSightWords(sight: SightSave): string[] {
@@ -1263,7 +1538,30 @@ function unlockedSightWords(sight: SightSave): string[] {
 }
 
 function sightMastered(sight: SightSave, word: string): boolean {
-  return sight.mastered.indexOf(word) >= 0;
+  return sightWordRec(sight, word).box >= SIGHT_MASTER_BOX;
+}
+
+function sightDayProgressLabel(box: number, needsReview: boolean): string {
+  const n = Math.max(0, Math.min(SIGHT_MASTER_BOX, Math.floor(Number(box) || 0)));
+  const shapes = [0, 1, 2].map((i) => (i < n ? "■" : "□")).join(" ");
+  if (n >= SIGHT_MASTER_BOX) return shapes + "  3/3 days · Mastered";
+  if (needsReview) return shapes + "  Needs review · " + n + "/3 days";
+  return shapes + "  " + n + "/3 days";
+}
+
+function sightSameDayNote(box: number): string {
+  if (box >= SIGHT_MASTER_BOX) return "Already counted today!";
+  if (box === 2) return "Come back tomorrow for day 3/3";
+  if (box === 1) return "Come back tomorrow for day 2/3";
+  return "Come back tomorrow for day 1/3";
+}
+
+function freshSightHint(): SightHintState {
+  return { hintUsed: false, peekOpen: false };
+}
+
+function markSightHintUsed(): SightHintState {
+  return { hintUsed: true, peekOpen: true };
 }
 
 function withoutLastWord(list: string[], last: string): string[] {
@@ -1277,13 +1575,13 @@ function pickFromWords(list: string[]): string {
 }
 
 function pickSightWord(sight: SightSave): string {
-  const unlocked = unlockedSightWords(sight);
-  const active = unlocked.filter((w) => !sightMastered(sight, w));
-  const mastered = unlocked.filter((w) => sightMastered(sight, w));
-  const last = sight.lastWord || "";
+  const s = normalizeSight(sight);
+  const today = localSightToday();
+  const unlocked = unlockedSightWords(s);
+  const last = s.lastWord || "";
   const dueNow: string[] = [];
-  for (let i = 0; i < sight.due.length; i++) {
-    const d = sight.due[i];
+  for (let i = 0; i < s.due.length; i++) {
+    const d = s.due[i];
     if (d.wait <= 0 && unlocked.indexOf(d.word) >= 0 && dueNow.indexOf(d.word) < 0) dueNow.push(d.word);
   }
   if (dueNow.length) {
@@ -1291,59 +1589,121 @@ function pickSightWord(sight: SightSave): string {
     if (duePick.length) return pickFromWords(duePick);
     if (unlocked.length === 1) return last;
   }
-  if (mastered.length && active.length && Math.random() < SIGHT_REVIEW_RATE) {
+  const mastered = unlocked.filter((w) => sightMastered(s, w));
+  const learning = unlocked.filter((w) => !sightMastered(s, w));
+  if (mastered.length && learning.length && Math.random() < SIGHT_REVIEW_RATE) {
     return pickFromWords(withoutLastWord(mastered, last));
   }
-  const missedActive = active.filter((w) => sight.missed.indexOf(w) >= 0 && w !== last);
-  const pool = missedActive.length ? missedActive : (active.length ? active : unlocked);
+  const missedActive = learning.filter((w) => s.missed.indexOf(w) >= 0 && w !== last);
+  if (missedActive.length) return pickFromWords(missedActive);
+  const coldDue = learning.filter((w) => sightWordRec(s, w).lastColdDay !== today);
+  if (coldDue.length) return pickFromWords(withoutLastWord(coldDue, last));
+  const pool = learning.length ? learning : unlocked;
   return pickFromWords(withoutLastWord(pool, last));
 }
 
-function applySightGotIt(sight: SightSave, word: string): { sight: SightSave; stars: number; masteredNow: boolean; newWord: string; note: string; speak: string } {
+function applySightGotIt(sight: SightSave, word: string, hintUsed?: boolean): { sight: SightSave; stars: number; masteredNow: boolean; newWord: string; note: string; speak: string } {
   const next = normalizeSight(sight);
   if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) {
     return { sight: next, stars: 0, masteredNow: false, newWord: "", note: "", speak: "" };
   }
-  const streak = (next.streak[word] || 0) + 1;
-  next.streak[word] = Math.min(SIGHT_MASTER_STREAK, streak);
+  const today = localSightToday();
+  const rec = sightWordRec(next, word);
+  rec.lastReviewedDay = today;
+  rec.last_seen_at = sightNowIso();
+  rec.got_it_count += 1;
   next.gotTotal += 1;
   next.missed = next.missed.filter((w) => w !== word);
   next.due = next.due.filter((d) => d.word !== word);
   let stars = 0;
   let note = "✓ Got it!";
   let speak = "Got it!";
+  let masteredNow = false;
+  let newWord = "";
+  if (hintUsed === true) {
+    note += " Nice practice! Try it without Peek next time";
+    speak += " Nice practice! Try it without Peek next time.";
+  } else if (rec.needsReview && rec.lastDemoteDay === today) {
+    rec.lastLookDay = today;
+    note += " Come back tomorrow to earn Mastered again";
+    speak += " Come back tomorrow to earn Mastered again.";
+  } else if (rec.lastColdDay !== today) {
+    const prev = rec.box;
+    rec.box = Math.min(SIGHT_MASTER_BOX, rec.box + 1);
+    rec.lastColdDay = today;
+    rec.lastLookDay = today;
+    if (rec.correct_days.indexOf(today) < 0) rec.correct_days.push(today);
+    rec.correct_days = uniqueSightDays(rec.correct_days);
+    const wasReview = rec.needsReview;
+    if (rec.box >= SIGHT_MASTER_BOX) rec.needsReview = false;
+    if (prev < SIGHT_MASTER_BOX && rec.box >= SIGHT_MASTER_BOX) {
+      masteredNow = true;
+      stars += 1;
+      note += " ★ Mastered " + word + "! ⭐ Bonus star!";
+      speak += " Mastered! Bonus star!";
+      if (!wasReview && next.unlockedCount < sightDeck().length) {
+        next.unlockedCount += 1;
+        newWord = sightDeck()[next.unlockedCount - 1];
+        note += " New word unlocked: " + newWord + "!";
+        speak += " New word unlocked: " + newWord + "!";
+      }
+    } else if (rec.box < SIGHT_MASTER_BOX) {
+      note += " " + sightDayProgressLabel(rec.box, rec.needsReview);
+    }
+  } else {
+    rec.lastLookDay = today;
+    note += " " + sightSameDayNote(rec.box);
+    speak += " " + sightSameDayNote(rec.box);
+  }
+  setSightWordRec(next, word, rec);
   if (next.gotTotal % SIGHT_STAR_EVERY_GOT === 0) {
     stars += 1;
     note += " ⭐ Star!";
     speak += " You got a star!";
   }
-  let masteredNow = false;
-  let newWord = "";
-  if (streak >= SIGHT_MASTER_STREAK && next.mastered.indexOf(word) < 0) {
-    next.mastered.push(word);
-    masteredNow = true;
-    stars += 1;
-    note += " ★ Mastered " + word + "! ⭐ Bonus star!";
-    speak += " Mastered! Bonus star!";
-    if (next.unlockedCount < sightDeck().length) {
-      next.unlockedCount += 1;
-      newWord = sightDeck()[next.unlockedCount - 1];
-      note += " New word unlocked: " + newWord + "!";
-      speak += " New word unlocked: " + newWord + "!";
-    }
-  }
+  refreshSightMastered(next);
   return { sight: next, stars, masteredNow, newWord, note, speak };
 }
 
-function applySightTryAgain(sight: SightSave, word: string): { sight: SightSave; speak: string } {
+function applySightTryAgain(sight: SightSave, word: string, hintUsed?: boolean): { sight: SightSave; speak: string; demoted: boolean } {
   const next = normalizeSight(sight);
-  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) return { sight: next, speak: word };
-  next.streak[word] = 0;
+  if (!knownSightWord(word) || unlockedSightWords(next).indexOf(word) < 0) return { sight: next, speak: word, demoted: false };
+  const today = localSightToday();
+  const rec = sightWordRec(next, word);
+  rec.try_again_count += 1;
+  rec.lastReviewedDay = today;
+  rec.last_seen_at = sightNowIso();
   if (next.missed.indexOf(word) < 0) next.missed.push(word);
   const wait = Math.random() < 0.5 ? 1 : 2;
   next.due = next.due.filter((d) => d.word !== word);
   next.due.push({ word, wait });
-  return { sight: next, speak: word };
+  let demoted = false;
+  const hinted = hintUsed === true;
+  const firstLook = rec.lastLookDay !== today;
+  if (!hinted && firstLook && rec.box >= SIGHT_MASTER_BOX && rec.lastDemoteDay !== today) {
+    rec.box = 2;
+    rec.needsReview = true;
+    rec.lastDemoteDay = today;
+    rec.lastLookDay = today;
+    rec.lastColdDay = today;
+    if (rec.demoted_on.indexOf(today) < 0) rec.demoted_on.push(today);
+    rec.demoted_on = uniqueSightDays(rec.demoted_on);
+    demoted = true;
+  } else if (rec.needsReview && rec.box === 2 && rec.lastDemoteDay === today) {
+    if (!hinted && firstLook) rec.lastLookDay = today;
+  } else if (rec.box < SIGHT_MASTER_BOX) {
+    rec.box = 0;
+    rec.lastColdDay = "";
+    rec.needsReview = false;
+    if (rec.reset_days.indexOf(today) < 0) rec.reset_days.push(today);
+    rec.reset_days = uniqueSightDays(rec.reset_days);
+    if (!hinted && firstLook) rec.lastLookDay = today;
+  } else if (!hinted && firstLook) {
+    rec.lastLookDay = today;
+  }
+  setSightWordRec(next, word, rec);
+  refreshSightMastered(next);
+  return { sight: next, speak: word, demoted };
 }
 
 function markSightShown(sight: SightSave, word: string): SightSave {
@@ -1355,6 +1715,22 @@ function markSightShown(sight: SightSave, word: string): SightSave {
   }
   next.due = due;
   next.lastWord = word;
+  if (knownSightWord(word)) {
+    const rec = sightWordRec(next, word);
+    rec.lastReviewedDay = localSightToday();
+    rec.last_seen_at = sightNowIso();
+    setSightWordRec(next, word, rec);
+  }
+  return refreshSightMastered(next);
+}
+
+function markSightHintCount(sight: SightSave, word: string): SightSave {
+  const next = normalizeSight(sight);
+  if (!knownSightWord(word)) return next;
+  const rec = sightWordRec(next, word);
+  rec.hint_count += 1;
+  rec.last_seen_at = sightNowIso();
+  setSightWordRec(next, word, rec);
   return next;
 }
 
@@ -6134,6 +6510,15 @@ export default function App() {
   const [sightBanner, setSightBanner] = useState<string>("");
   const [sightAnswered, setSightAnswered] = useState<boolean>(false);
   const [sightHistory, setSightHistory] = useState<string[]>([]);
+  const [sightHintUsed, setSightHintUsed] = useState<boolean>(false);
+  const [sightPeekOpen, setSightPeekOpen] = useState<boolean>(false);
+  const [sightSyncState, setSightSyncState] = useState<string>("signin");
+  const [sightAuthOpen, setSightAuthOpen] = useState<boolean>(false);
+  const [sightPromptOpen, setSightPromptOpen] = useState<boolean>(false);
+  const [sightPass, setSightPass] = useState<string>("");
+  const [sightAuthError, setSightAuthError] = useState<string>("");
+  const sightDirtyRef = useState(() => ({ versions: {} as { [w: string]: number }, dirty: {} as { [w: string]: number } }))[0];
+  const sightPushTimer = useState(() => ({ id: 0 as unknown as ReturnType<typeof setTimeout> }))[0];
   R.sightSave = save;
   const [levelNote, setLevelNote] = useState<string>("");
   const [levelMsg, setLevelMsg] = useState<string>("");
@@ -6174,6 +6559,13 @@ export default function App() {
       window.clearTimeout(timer);
       if (controller) controller.abort();
     };
+  }, []);
+
+  useEffect(() => {
+    const auth = readCapyAuth(storage());
+    setSightSyncState(auth ? "offline" : "signin");
+    if (!auth) return;
+    pullCapyProgress();
   }, []);
 
   useEffect(() => {
@@ -6777,7 +7169,167 @@ export default function App() {
     return R.sightSave || save;
   }
 
-  function showSightWord(word: string, speakWord: boolean, pushHistory: boolean): void {
+  function markCapyDirty(word: string): void {
+    if (!word) return;
+    sightDirtyRef.versions[word] = (sightDirtyRef.versions[word] || 0) + 1;
+    sightDirtyRef.dirty[word] = sightDirtyRef.versions[word];
+  }
+
+  function capyAuthHeaders(): { [k: string]: string } {
+    const headers: { [k: string]: string } = { "Content-Type": "application/json" };
+    const auth = readCapyAuth(storage());
+    if (auth && auth.token) headers.Authorization = "Bearer " + auth.token;
+    return headers;
+  }
+
+  function fetchCapyTimeout(url: string, options: RequestInit, ms: number): Promise<Response> {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = window.setTimeout(() => {
+      if (ctrl) ctrl.abort();
+    }, ms);
+    const opts = ctrl ? { ...options, signal: ctrl.signal } : options;
+    return fetch(url, opts).then((res) => {
+      window.clearTimeout(timer);
+      return res;
+    }, (err) => {
+      window.clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function handleCapyAuthFailure(): void {
+    writeCapyAuth(null);
+    setSightSyncState("signin");
+  }
+
+  async function pullCapyProgress(): Promise<void> {
+    const auth = readCapyAuth(storage());
+    if (!auth) {
+      setSightSyncState("signin");
+      return;
+    }
+    try {
+      const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/progress", { method: "GET", headers: capyAuthHeaders() }, 3000);
+      if (res.status === 401) {
+        handleCapyAuthFailure();
+        return;
+      }
+      if (!res.ok) throw new Error("progress");
+      const data = await res.json();
+      const current = currentSightSave();
+      const mergedSight = mergeRemoteSight(current.sight, data);
+      let stars = current.stars;
+      if (data && data.state && typeof data.state.stars === "number") stars = Math.max(stars, Math.floor(data.state.stars));
+      const next = { ...current, sight: mergedSight, stars };
+      R.sightSave = next;
+      setSave(next);
+      setSightSyncState("synced");
+    } catch (e) {
+      setSightSyncState(readCapyAuth(storage()) ? "offline" : "signin");
+    }
+  }
+
+  async function pushCapyProgress(full: boolean): Promise<void> {
+    const auth = readCapyAuth(storage());
+    if (!auth) return;
+    const current = currentSightSave();
+    const sight = normalizeSight(current.sight);
+    const keys = full ? Object.keys(sight.words) : Object.keys(sightDirtyRef.dirty);
+    const items = [];
+    const sentVersions: { [w: string]: number } = {};
+    for (let i = 0; i < keys.length; i++) {
+      const word = keys[i];
+      if (!sight.words[word]) continue;
+      const rec = sightWordRec(sight, word);
+      sentVersions[word] = sightDirtyRef.versions[word] || 0;
+      items.push({
+        word,
+        box: rec.box,
+        correct_days: rec.correct_days,
+        reset_days: rec.reset_days,
+        demoted_on: rec.demoted_on,
+        removed_days: rec.removed_days,
+        got_it_count: rec.got_it_count,
+        try_again_count: rec.try_again_count,
+        hint_count: rec.hint_count,
+        last_seen_at: rec.last_seen_at,
+      });
+    }
+    if (!items.length && !full) {
+      setSightSyncState("synced");
+      return;
+    }
+    if (!items.length && full && current.stars === 0 && sight.unlockedCount <= SIGHT_START) {
+      setSightSyncState("synced");
+      return;
+    }
+    try {
+      const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/progress", {
+        method: "POST",
+        headers: capyAuthHeaders(),
+        body: JSON.stringify({ items, state: { unlocked_count: sight.unlockedCount, stars: current.stars } }),
+      }, 10000);
+      if (res.status === 401) {
+        handleCapyAuthFailure();
+        return;
+      }
+      if (!res.ok) throw new Error("push");
+      const sentKeys = Object.keys(sentVersions);
+      for (let i = 0; i < sentKeys.length; i++) {
+        const word = sentKeys[i];
+        if ((sightDirtyRef.versions[word] || 0) === sentVersions[word]) delete sightDirtyRef.dirty[word];
+      }
+      setSightSyncState("synced");
+    } catch (e) {
+      setSightSyncState("offline");
+    }
+  }
+
+  function queueCapyPush(): void {
+    if (!readCapyAuth(storage())) {
+      setSightSyncState("signin");
+      return;
+    }
+    window.clearTimeout(sightPushTimer.id);
+    sightPushTimer.id = window.setTimeout(() => {
+      pushCapyProgress(false);
+    }, 500);
+  }
+
+  async function submitCapySignIn(): Promise<void> {
+    const passphrase = sightPass;
+    setSightPass("");
+    setSightAuthError("");
+    try {
+      const res = await fetchCapyTimeout(SIGHT_API_BASE + "/api/capy/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passphrase }),
+      }, 5000);
+      if (!res.ok) throw new Error("auth");
+      const data = await res.json() as { token?: string; role?: string; expiresAt?: string };
+      if (!data.token) throw new Error("auth");
+      writeCapyAuth({ token: data.token, expiresAt: data.expiresAt || "", role: data.role || "" });
+      setSightAuthOpen(false);
+      setSightPromptOpen(false);
+      const sight = normalizeSight(currentSightSave().sight);
+      const words = Object.keys(sight.words);
+      for (let i = 0; i < words.length; i++) markCapyDirty(words[i]);
+      await pullCapyProgress();
+      await pushCapyProgress(true);
+    } catch (e) {
+      setSightAuthError("Could not sign in. Check the passphrase and try again.");
+      setSightSyncState(readCapyAuth(storage()) ? sightSyncState : "signin");
+    }
+  }
+
+  function resetSightHint(): void {
+    const fresh = freshSightHint();
+    setSightHintUsed(fresh.hintUsed);
+    setSightPeekOpen(fresh.peekOpen);
+  }
+
+  function showSightWord(word: string, _speakWord: boolean, pushHistory: boolean): void {
     const current = currentSightSave();
     const sight = markSightShown(current.sight, word);
     const nextSave = { ...current, sight };
@@ -6787,8 +7339,8 @@ export default function App() {
     setSightWord(word);
     setSightAnim((k) => k + 1);
     setSightAnswered(false);
+    resetSightHint();
     playSightChime();
-    if (speakWord) say(word);
   }
 
   function startSight(): void {
@@ -6799,15 +7351,39 @@ export default function App() {
     setSightToast("");
     setSightBanner("");
     setSightHistory([]);
+    resetSightHint();
     setScreen("sight");
     const word = pickSightWord(currentSightSave().sight);
-    showSightWord(word, true, false);
+    showSightWord(word, false, false);
+    try {
+      const s = storage();
+      const auth = readCapyAuth(s);
+      if (!auth && s && s.getItem(SIGHT_PROMPT_KEY) !== "dismissed") setSightPromptOpen(true);
+    } catch (e) {
+      /* storage unavailable */
+    }
   }
 
-  function hearSightWord(): void {
+  function useSightHint(): void {
+    const hinted = markSightHintUsed();
+    setSightHintUsed(hinted.hintUsed);
+    setSightPeekOpen(hinted.peekOpen);
+    const current = currentSightSave();
+    const next = { ...current, sight: markSightHintCount(current.sight, sightWord) };
+    R.sightSave = next;
+    setSave(next);
+    markCapyDirty(sightWord);
     setSightAnim((k) => k + 1);
     playSightChime();
     say(sightWord);
+  }
+
+  function hearSightWord(): void {
+    useSightHint();
+  }
+
+  function peekSightWord(): void {
+    useSightHint();
   }
 
   function skipSight(dir: number): void {
@@ -6815,22 +7391,24 @@ export default function App() {
       if (!sightHistory.length) return;
       const prev = sightHistory[sightHistory.length - 1];
       setSightHistory((h) => h.slice(0, -1));
-      showSightWord(prev, true, false);
+      showSightWord(prev, false, false);
       return;
     }
     const word = pickSightWord(currentSightSave().sight);
-    showSightWord(word, true, true);
+    showSightWord(word, false, true);
   }
 
   function sightGotIt(): void {
     if (sightAnswered) return;
     setSightAnswered(true);
     const current = currentSightSave();
-    const got = applySightGotIt(current.sight, sightWord);
+    const got = applySightGotIt(current.sight, sightWord, sightHintUsed);
     const withSight = { ...current, sight: got.sight };
     const next = got.stars > 0 ? applyStars(withSight, got.stars) : withSight;
     R.sightSave = next;
     setSave(next);
+    markCapyDirty(sightWord);
+    queueCapyPush();
     setSightToast(got.note);
     setSightBanner(got.newWord ? "New word unlocked: " + got.newWord : got.masteredNow ? "Mastered " + sightWord + "!" : "");
     setSightAnim((k) => k + 1);
@@ -6848,11 +7426,13 @@ export default function App() {
     if (sightAnswered) return;
     setSightAnswered(true);
     const current = currentSightSave();
-    const miss = applySightTryAgain(current.sight, sightWord);
+    const miss = applySightTryAgain(current.sight, sightWord, sightHintUsed);
     const next = { ...current, sight: miss.sight };
     R.sightSave = next;
     setSave(next);
-    setSightToast("✗ Try again. Listen: " + sightWord);
+    markCapyDirty(sightWord);
+    queueCapyPush();
+    setSightToast(miss.demoted ? "✗ Needs review · 2/3 days. Listen: " + sightWord : "✗ Try again. Listen: " + sightWord);
     setSightBanner("");
     setSightAnim((k) => k + 1);
     playSightChime();
@@ -7104,6 +7684,22 @@ export default function App() {
             }}
           >
             Dress Up
+          </button>
+          <button
+            type="button"
+            data-sync-state={sightSyncState}
+            aria-label={sightSyncState === "synced" ? "Synced" : sightSyncState === "offline" ? "Offline / Saved on this device" : "Sign in to sync"}
+            onClick={() => {
+              setSightAuthOpen(true);
+              setSightPass("");
+              setSightAuthError("");
+            }}
+            style={{
+              ...pill(theme, false),
+              border: sightSyncState === "synced" ? "3px solid " + theme.text.primary : sightSyncState === "offline" ? "3px dashed " + theme.text.primary : "3px dotted " + theme.text.primary,
+            }}
+          >
+            {sightSyncState === "synced" ? "✓ Synced" : sightSyncState === "offline" ? "☁ Offline / Saved on this device" : "☺ Sign in to sync"}
           </button>
         </div>
       </div>
@@ -7410,7 +8006,7 @@ export default function App() {
             Grown-ups screen can set any path's level. Hold the Grown-ups button for the save code
             and the word list.
             {" Capy Trivia asks " + TRIVIA_ROUND + " short questions on one topic. A speaker button reads just that line, and only when it is tapped. " + TRIVIA_STAR_AT + " or more right earns one star. After " + TRIVIA_TOPICS.length + " starred rounds, trivia is mastered and later rounds are just for fun."}
-            {" Sight Words starts with 5 cards. Three Got it answers in a row master a word and unlock the next one, up to " + sightDeck().length + ". Try again says the word and brings it back soon. A star comes every 3 Got it answers, plus a bonus star when a word is mastered."}
+            {" Sight Words starts with 5 cards. The front of each card is the word only. Peek or Hear Word is a hint. A cold Got it (no hint) counts once per local calendar day; 3 separate days master a word and unlock the next one, up to " + sightDeck().length + ". A mastered word that gets a cold Try again drops to 2/3 days and needs one more correct day later. Try again says the word and brings it back soon. A star comes every 3 Got it answers, plus a bonus star when a word is mastered. Sign in to sync keeps progress across devices; the game still works offline."}
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -8341,11 +8937,13 @@ export default function App() {
               {sightBanner.indexOf("New word unlocked") >= 0 ? "✨ " + sightBanner : "★ " + sightBanner}
             </div>
           ) : null}
-          <button
+          <div
             key={"card-" + sightAnim}
             className="capy-sight-pop"
-            onClick={() => hearSightWord()}
-            aria-label={"Sight word " + sightWord + ". Tap to hear it."}
+            data-sight-front="word-only"
+            data-hint-used={sightHintUsed ? "1" : "0"}
+            data-peek-open={sightPeekOpen ? "1" : "0"}
+            aria-label={"Sight word " + sightWord + ". Read the letters. Use Peek or Hear Word if you need a hint."}
             onTouchStart={(e) => {
               R.sightSwipeX = e.changedTouches[0] ? e.changedTouches[0].clientX : null;
             }}
@@ -8378,13 +8976,25 @@ export default function App() {
             <span aria-hidden="true" className="capy-sight-spark" style={{ position: "absolute", top: 16, right: 22, fontSize: 28 }}>✨</span>
             <span aria-hidden="true" className="capy-sight-spark" style={{ position: "absolute", top: 28, left: 22, fontSize: 22, animationDelay: "80ms" }}>⭐</span>
             <div style={{ fontSize: "clamp(48px, 14vw, 112px)", fontWeight: 700, lineHeight: 1.05, fontFamily: SIGHT_FONT }}>{sightWord}</div>
-            <div style={{ marginTop: 12, fontSize: 18, fontWeight: 700 }}>
-              {sightMastered(save.sight, sightWord)
-                ? "★ Mastered"
-                : "Streak: " + [0, 1, 2].map((i) => ((save.sight.streak[sightWord] || 0) > i ? "★" : "☆")).join(" ") + "  " + (save.sight.streak[sightWord] || 0) + " / 3"}
+            {sightPeekOpen ? (
+              <div aria-label={"Hint: " + sightWord} style={{ marginTop: 10, padding: "6px 12px", borderRadius: 16, border: "3px dashed " + theme.text.primary, fontWeight: 700 }}>
+                {"🔤 " + sightWord + " — read the letters"}
+              </div>
+            ) : (
+              <div style={{ marginTop: 10, fontSize: 16, fontWeight: 700 }}>Read the letters</div>
+            )}
+            <div aria-label={sightDayProgressLabel(sightWordRec(save.sight, sightWord).box, sightWordRec(save.sight, sightWord).needsReview)} style={{ marginTop: 12, fontSize: 18, fontWeight: 700, border: sightMastered(save.sight, sightWord) ? "3px solid " + theme.text.primary : "3px dashed " + theme.text.primary, borderRadius: 12, padding: "4px 10px" }}>
+              {sightDayProgressLabel(sightWordRec(save.sight, sightWord).box, sightWordRec(save.sight, sightWord).needsReview)}
             </div>
-          </button>
+          </div>
           <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              onClick={() => peekSightWord()}
+              aria-label="Peek"
+              style={{ ...pill(theme, false), minHeight: 64, minWidth: 140, fontSize: 22, border: "4px dashed " + theme.text.primary }}
+            >
+              👀 Peek
+            </button>
             <button
               onClick={() => hearSightWord()}
               aria-label="Hear Word"
@@ -8446,6 +9056,45 @@ export default function App() {
             </button>
           </div>
           <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, minHeight: 28, marginTop: 8 }}>{sightToast}</div>
+        </div>
+      ) : null}
+
+      {sightPromptOpen && !readCapyAuth(storage()) ? (
+        <div role="dialog" aria-label="Sign in to save progress" style={{ position: "fixed", inset: 0, background: "rgba(59,42,26,0.35)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 20 }}>
+          <div style={{ width: "min(420px, 100%)", background: theme.bg.elevated, border: "3px solid " + theme.text.primary, borderRadius: 20, padding: 18 }}>
+            <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Sign in to save progress</div>
+            <p style={{ marginTop: 0 }}>Progress stays on this device either way. Sign in with the Reader or Admin passphrase to copy it across devices.</p>
+            <label htmlFor="capy-prompt-pass">Passphrase</label>
+            <input id="capy-prompt-pass" type="password" autoComplete="current-password" value={sightPass} onChange={(e) => setSightPass(e.target.value)} style={{ width: "100%", minHeight: 48, fontSize: 18, margin: "8px 0" }} />
+            {sightAuthError ? <p>{sightAuthError}</p> : null}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" style={{ ...pill(theme, true), minHeight: 52 }} onClick={() => { submitCapySignIn(); }}>Sign in</button>
+              <button type="button" style={{ ...pill(theme, false), minHeight: 52, border: "3px dashed " + theme.text.primary }} onClick={() => {
+                try {
+                  const s = storage();
+                  if (s) s.setItem(SIGHT_PROMPT_KEY, "dismissed");
+                } catch (e) { /* ignore */ }
+                setSightPromptOpen(false);
+                setSightPass("");
+              }}>Not now</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {sightAuthOpen ? (
+        <div role="dialog" aria-label="Sign in to sync" style={{ position: "fixed", inset: 0, background: "rgba(59,42,26,0.35)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 21 }}>
+          <div style={{ width: "min(420px, 100%)", background: theme.bg.elevated, border: "3px solid " + theme.text.primary, borderRadius: 20, padding: 18 }}>
+            <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Sign in to sync</div>
+            <p style={{ marginTop: 0 }}>Progress stays on this device either way. Sign in to copy it across devices.</p>
+            <label htmlFor="capy-auth-pass">Passphrase</label>
+            <input id="capy-auth-pass" type="password" autoComplete="current-password" value={sightPass} onChange={(e) => setSightPass(e.target.value)} style={{ width: "100%", minHeight: 48, fontSize: 18, margin: "8px 0" }} />
+            {sightAuthError ? <p>{sightAuthError}</p> : null}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" style={{ ...pill(theme, true), minHeight: 52 }} onClick={() => { submitCapySignIn(); }}>Sign in</button>
+              <button type="button" style={{ ...pill(theme, false), minHeight: 52 }} onClick={() => { setSightAuthOpen(false); setSightPass(""); }}>Cancel</button>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

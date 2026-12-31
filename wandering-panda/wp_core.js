@@ -811,6 +811,9 @@
       hanzi: hanzi,
       city: city || "",
       correct_days: [],
+      removed_days: [],
+      demoted_on: [],
+      last_demote_day: "",
       got_it_count: 0,
       shaky_count: 0,
       missed_count: 0,
@@ -843,7 +846,18 @@
   function normalizeItem(raw, hanzi) {
     const src = raw && typeof raw === "object" ? raw : {};
     const item = emptyItem(hanzi || src.hanzi || "", src.city || "");
-    item.correct_days = uniqueDays(src.correct_days);
+    item.removed_days = uniqueDays(src.removed_days);
+    if (typeof src.removed_day === "string" && DAY_RE.test(src.removed_day) && item.removed_days.indexOf(src.removed_day) < 0) {
+      item.removed_days.push(src.removed_day);
+      item.removed_days = uniqueDays(item.removed_days);
+    }
+    item.demoted_on = uniqueDays(src.demoted_on);
+    item.last_demote_day = typeof src.last_demote_day === "string" && DAY_RE.test(src.last_demote_day)
+      ? src.last_demote_day
+      : (item.demoted_on.length ? item.demoted_on[item.demoted_on.length - 1] : "");
+    item.correct_days = uniqueDays(src.correct_days).filter(function (day) {
+      return item.removed_days.indexOf(day) < 0;
+    });
     item.got_it_count = asCount(src.got_it_count);
     item.shaky_count = asCount(src.shaky_count);
     item.missed_count = asCount(src.missed_count);
@@ -885,11 +899,18 @@
     return uniqueDays(item && item.correct_days).length >= MASTER_DAYS;
   }
 
+  function needsReview(item) {
+    if (!item) return false;
+    const n = uniqueDays(item.correct_days).length;
+    return n < MASTER_DAYS && uniqueDays(item.demoted_on).length > 0;
+  }
+
   function masteryLabel(item) {
     const n = uniqueDays(item && item.correct_days).length;
     const marks = [];
     for (let i = 0; i < MASTER_DAYS; i++) marks.push(i < n ? "■" : "□");
     if (n >= MASTER_DAYS) return marks.join(" ") + "  3/3 · Mastered";
+    if (needsReview(item)) return marks.join(" ") + "  " + n + "/3 days · Needs review";
     return marks.join(" ") + "  " + n + "/3 days";
   }
 
@@ -915,7 +936,10 @@
     if (rating === "got_it") {
       item.got_it_count += 1;
       if (!peeked) {
-        if (item.correct_days.indexOf(today) < 0) {
+        const blocked = item.removed_days.indexOf(today) >= 0 || item.last_demote_day === today;
+        if (blocked) {
+          result.note = "Come back on a later day to earn Mastered again.";
+        } else if (item.correct_days.indexOf(today) < 0) {
           item.correct_days.push(today);
           item.correct_days = uniqueDays(item.correct_days);
           result.countedDay = true;
@@ -942,6 +966,25 @@
       item.missed_count += 1;
       result.requeue = true;
       result.note = "Missed — this word will come back soon.";
+      /* A Missed rating on a mastered word drops it one level by removing the
+         most recent correct day. Shaky never demotes. At most one demotion
+         per word per local day. Re-mastery needs a later date that is not the
+         removed day and not the demotion day. */
+      if (isMastered(item) && item.last_demote_day !== today) {
+        const days = uniqueDays(item.correct_days);
+        const removed = days.length ? days[days.length - 1] : "";
+        if (removed) {
+          item.correct_days = days.filter(function (day) { return day !== removed; });
+          if (item.removed_days.indexOf(removed) < 0) item.removed_days.push(removed);
+          item.removed_days = uniqueDays(item.removed_days);
+          if (item.demoted_on.indexOf(today) < 0) item.demoted_on.push(today);
+          item.demoted_on = uniqueDays(item.demoted_on);
+          item.last_demote_day = today;
+          result.demoted = true;
+          result.removedDay = removed;
+          result.note = "Missed — Needs review · 2/3 days. Come back on a later day.";
+        }
+      }
     }
     result.mastered = isMastered(item);
     result.item = item;
@@ -1182,7 +1225,14 @@
       const R = b.items[hanzi] || emptyItem(hanzi, "");
       const item = emptyItem(hanzi, L.city || R.city);
       item.city = L.city || R.city;
-      item.correct_days = uniqueDays((L.correct_days || []).concat(R.correct_days || []));
+      item.removed_days = uniqueDays((L.removed_days || []).concat(R.removed_days || []));
+      item.demoted_on = uniqueDays((L.demoted_on || []).concat(R.demoted_on || []));
+      item.last_demote_day = item.demoted_on.length ? item.demoted_on[item.demoted_on.length - 1] : "";
+      /* Union correct days, then keep removed days out so a stale device
+         cannot undo a demotion. A later correct day is a new date and stays. */
+      item.correct_days = uniqueDays((L.correct_days || []).concat(R.correct_days || [])).filter(function (day) {
+        return item.removed_days.indexOf(day) < 0;
+      });
       item.got_it_count = Math.max(L.got_it_count, R.got_it_count);
       item.shaky_count = Math.max(L.shaky_count, R.shaky_count);
       item.missed_count = Math.max(L.missed_count, R.missed_count);
@@ -1205,6 +1255,9 @@
       hanzi: src.hanzi,
       city: src.city || "",
       correct_days: Array.isArray(src.correct_days) ? src.correct_days.slice() : [],
+      removed_days: Array.isArray(src.removed_days) ? src.removed_days.slice() : [],
+      demoted_on: Array.isArray(src.demoted_on) ? src.demoted_on.slice() : [],
+      last_demote_day: src.last_demote_day || "",
       got_it_count: src.got_it_count || 0,
       shaky_count: src.shaky_count || 0,
       missed_count: src.missed_count || 0,
@@ -1320,6 +1373,7 @@
     normalizeProgress: normalizeProgress,
     getItem: getItem,
     isMastered: isMastered,
+    needsReview: needsReview,
     masteryLabel: masteryLabel,
     rateCard: rateCard,
     addWeakFromRead: addWeakFromRead,

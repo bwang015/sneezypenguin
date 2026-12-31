@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30
+
+- A **Missed** rating on a mastered word removes its most recent correct day and shows `■ ■ □  2/3 days · Needs review`. **Shaky** never demotes. A word can drop at most once per local day, and it re-masters only on a later date. Sync stores the demotion so a second device cannot put the removed day back. There is still no reset button.
+
 ## 2026-12-26
 
 - Progress sync now sends only words changed since the last successful save, waits up to 10 seconds for the reading-platform reply, and skips an empty upload so a signed-in session stays Synced. Sign-in still uploads the full local progress. A word changed while a save is in flight stays queued for the next save.

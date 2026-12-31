@@ -232,4 +232,77 @@ describe("progress merge", () => {
     assert.equal(item.listen_replays, 5);
     assert.equal(item.last_seen_at, "2026-12-25T08:00:00.000Z");
   });
+
+  it("keeps a removed day out when a stale device still has it", () => {
+    const local = {
+      items: {
+        护照: {
+          hanzi: "护照",
+          correct_days: ["2026-12-24", "2026-12-25"],
+          removed_days: ["2026-12-26"],
+          demoted_on: ["2026-12-27"],
+        },
+      },
+    };
+    const remote = {
+      items: {
+        护照: {
+          hanzi: "护照",
+          correct_days: ["2026-12-24", "2026-12-25", "2026-12-26"],
+        },
+      },
+    };
+    const merged = WP.mergeProgress(local, remote);
+    assert.deepEqual(merged.items["护照"].correct_days, ["2026-12-24", "2026-12-25"]);
+    assert.equal(WP.isMastered(merged.items["护照"]), false);
+  });
+});
+
+describe("demotion of mastered words", () => {
+  const word = { hanzi: "护照", city: "beijing" };
+
+  function master(progress) {
+    WP.setClock(() => "2026-12-24");
+    let p = WP.rateCard(progress, word, "got_it", false).progress;
+    WP.setClock(() => "2026-12-25");
+    p = WP.rateCard(p, word, "got_it", false).progress;
+    WP.setClock(() => "2026-12-26");
+    return WP.rateCard(p, word, "got_it", false).progress;
+  }
+
+  it("removes the most recent correct day on Missed and labels Needs review", () => {
+    let p = master(WP.emptyProgress());
+    WP.setClock(() => "2026-12-27");
+    const r = WP.rateCard(p, word, "missed", false);
+    assert.equal(r.demoted, true);
+    assert.deepEqual(r.item.correct_days, ["2026-12-24", "2026-12-25"]);
+    assert.deepEqual(r.item.removed_days, ["2026-12-26"]);
+    assert.equal(WP.isMastered(r.item), false);
+    assert.match(WP.masteryLabel(r.item), /■ ■ □/);
+    assert.match(WP.masteryLabel(r.item), /Needs review/);
+  });
+
+  it("does not demote on Shaky, and demotes at most once per local day", () => {
+    let p = master(WP.emptyProgress());
+    WP.setClock(() => "2026-12-27");
+    const shaky = WP.rateCard(p, word, "shaky", false);
+    assert.equal(WP.isMastered(shaky.item), true);
+    const first = WP.rateCard(p, word, "missed", false);
+    const second = WP.rateCard(first.progress, word, "missed", false);
+    assert.equal(second.item.correct_days.length, 2);
+    assert.equal(second.item.removed_days.length, 1);
+  });
+
+  it("re-masters only on a later date that is not the removed day or demotion day", () => {
+    let p = master(WP.emptyProgress());
+    WP.setClock(() => "2026-12-27");
+    p = WP.rateCard(p, word, "missed", false).progress;
+    const same = WP.rateCard(p, word, "got_it", false);
+    assert.equal(same.countedDay, false);
+    assert.equal(WP.isMastered(same.item), false);
+    WP.setClock(() => "2026-12-28");
+    const later = WP.rateCard(same.progress, word, "got_it", false);
+    assert.equal(later.countedDay, true);
+    assert.equal(WP.isMastered(later.item), true);
+  });
 });

@@ -14,6 +14,8 @@ import {
 export const PUBLIC_SITE_ORIGIN = "https://sneezypenguin.com";
 export const CORS_PATHS = new Set([
   "/api/capy/sight-words",
+  "/api/capy/auth",
+  "/api/capy/progress",
   "/api/wp/auth",
   "/api/wp/deck",
   "/api/wp/progress"
@@ -138,10 +140,14 @@ function parseDays(value) {
   return out;
 }
 
-function progressFromRow(row) {
+function progressFromRow(row, demote) {
+  const removed = demote && Array.isArray(demote.removed_days) ? demote.removed_days : [];
+  const days = parseDays(row.correct_days).filter((day) => removed.indexOf(day) < 0);
   return {
     hanzi: row.hanzi,
-    correct_days: parseDays(row.correct_days),
+    correct_days: days,
+    removed_days: removed.slice(),
+    demoted_on: demote && Array.isArray(demote.demoted_on) ? demote.demoted_on.slice() : [],
     got_it_count: Number(row.got_it_count) || 0,
     shaky_count: Number(row.shaky_count) || 0,
     missed_count: Number(row.missed_count) || 0,
@@ -164,7 +170,9 @@ function emptyProgress(hanzi) {
     listen_replays: 0,
     last_rating: null,
     last_seen_at: null,
-    updated_at: null
+    updated_at: null,
+    removed_days: [],
+    demoted_on: []
   };
 }
 
@@ -424,12 +432,40 @@ async function readWpSession(request, env) {
   return payload;
 }
 
+async function loadWpDemotionMap(env) {
+  let results = [];
+  try {
+    const queried = await env.DB.prepare(
+      "SELECT hanzi, demoted_on, removed_day, previous_level, new_level, game, created_at FROM wp_demotions"
+    ).all();
+    results = queried.results || [];
+  } catch {
+    results = [];
+  }
+  const map = {};
+  for (const row of results) {
+    if (!map[row.hanzi]) map[row.hanzi] = { demoted_on: [], removed_days: [] };
+    if (row.demoted_on && map[row.hanzi].demoted_on.indexOf(row.demoted_on) < 0) {
+      map[row.hanzi].demoted_on.push(row.demoted_on);
+    }
+    if (row.removed_day && map[row.hanzi].removed_days.indexOf(row.removed_day) < 0) {
+      map[row.hanzi].removed_days.push(row.removed_day);
+    }
+  }
+  for (const hanzi of Object.keys(map)) {
+    map[hanzi].demoted_on.sort();
+    map[hanzi].removed_days.sort();
+  }
+  return map;
+}
+
 async function loadProgressMap(env) {
   const { results } = await env.DB.prepare(
     "SELECT hanzi, correct_days, got_it_count, shaky_count, missed_count, read_taps, listen_replays, last_rating, last_seen_at, updated_at FROM wp_progress"
   ).all();
+  const demotes = await loadWpDemotionMap(env);
   const progress = {};
-  for (const row of results || []) progress[row.hanzi] = progressFromRow(row);
+  for (const row of results || []) progress[row.hanzi] = progressFromRow(row, demotes[row.hanzi]);
   return progress;
 }
 
@@ -451,14 +487,30 @@ const WP_PROGRESS_BATCH = 50;
 function mergeProgressValues(existing, item) {
   const hanzi = existing.hanzi;
   const incomingDays = parseDays(item.correct_days);
+  const removed = parseDays((existing.removed_days || []).concat(item.removed_days || []));
+  if (item.removed_day && DATE_RE.test(String(item.removed_day))) {
+    if (removed.indexOf(String(item.removed_day)) < 0) removed.push(String(item.removed_day));
+    removed.sort();
+  }
+  const demotedOn = parseDays((existing.demoted_on || []).concat(item.demoted_on || []));
+  if (item.demoted_on_day && DATE_RE.test(String(item.demoted_on_day))) {
+    if (demotedOn.indexOf(String(item.demoted_on_day)) < 0) demotedOn.push(String(item.demoted_on_day));
+    demotedOn.sort();
+  }
+  /* Union correct days, then drop any day recorded as removed by a demotion.
+     A stale device that still has the removed day cannot put it back. A later
+     correct rating adds a new date; it does not restore the removed day. */
   const days = existing.correct_days.slice();
   for (const day of incomingDays) {
     if (days.indexOf(day) < 0) days.push(day);
   }
-  days.sort();
+  const kept = days.filter((day) => removed.indexOf(day) < 0);
+  kept.sort();
   const next = {
     hanzi,
-    correct_days: days,
+    correct_days: kept,
+    removed_days: removed,
+    demoted_on: demotedOn,
     last_rating: existing.last_rating,
     last_seen_at: existing.last_seen_at
   };
@@ -563,14 +615,426 @@ export async function postWpProgress(request, env) {
   const statements = touched.map((hanzi) =>
     progressWriteStatement(env, mergedState[hanzi], existed.has(hanzi), stamp)
   );
+  for (const hanzi of touched) {
+    const next = mergedState[hanzi];
+    const demoteDays = next.demoted_on || [];
+    const removedDays = next.removed_days || [];
+    for (let i = 0; i < demoteDays.length; i++) {
+      const day = demoteDays[i];
+      const removed = removedDays[i] || removedDays[removedDays.length - 1] || null;
+      statements.push(
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO wp_demotions (hanzi, demoted_on, removed_day, previous_level, new_level, game, created_at)
+           VALUES (?, ?, ?, 3, 2, 'wandering-panda', ?)`
+        ).bind(hanzi, day, removed, stamp)
+      );
+    }
+  }
   await runProgressBatches(env, statements);
   return corsJson(request, env, { ok: true, merged: items.length, progress: await loadProgressMap(env) });
+}
+
+const CAPY_PROGRESS_BATCH = 50;
+const CAPY_ITEM_LIMIT = 200;
+const CAPY_COUNTER_MAX = 1000000;
+const CAPY_WORD_MAX = 40;
+const CAPY_DAY_LIMIT = 400;
+
+function capyWord(value) {
+  return normalizeSightWord(value);
+}
+
+function capyBox(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 3) return null;
+  return n;
+}
+
+function capyCounter(value) {
+  if (value == null || value === "") return 0;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > CAPY_COUNTER_MAX) return null;
+  return n;
+}
+
+function capyDays(value) {
+  if (value == null) return [];
+  let raw = value;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(raw) || raw.length > CAPY_DAY_LIMIT) return null;
+  const out = [];
+  for (const item of raw) {
+    const day = String(item || "").trim();
+    if (!DATE_RE.test(day)) return null;
+    if (out.indexOf(day) < 0) out.push(day);
+  }
+  out.sort();
+  return out;
+}
+
+function emptyCapyProgress(word) {
+  return {
+    word,
+    box: 0,
+    correct_days: [],
+    reset_days: [],
+    demoted_on: [],
+    removed_days: [],
+    got_it_count: 0,
+    try_again_count: 0,
+    hint_count: 0,
+    last_seen_at: null,
+    updated_at: null
+  };
+}
+
+function capyProgressFromRow(row) {
+  return {
+    word: row.word,
+    box: Math.max(0, Math.min(3, Number(row.box) || 0)),
+    correct_days: parseDays(row.correct_days),
+    reset_days: parseDays(row.reset_days),
+    demoted_on: parseDays(row.demoted_on),
+    removed_days: parseDays(row.removed_days),
+    got_it_count: Number(row.got_it_count) || 0,
+    try_again_count: Number(row.try_again_count) || 0,
+    hint_count: Number(row.hint_count) || 0,
+    last_seen_at: row.last_seen_at || null,
+    updated_at: row.updated_at
+  };
+}
+
+/* Replay Capy Leitner events. Later events win: a demotion dated on or after
+   the last correct day keeps the word at box 2 even if a stale device still
+   reports box 3. A correct day after the demotion can raise the box again.
+   MAX(box) is not used, because that would resurrect mastery from a stale copy. */
+function replayCapyBox(rec, storedBox) {
+  const days = parseDays(rec.correct_days);
+  const resets = parseDays(rec.reset_days);
+  const demotes = parseDays(rec.demoted_on);
+  const events = parseDays(days.concat(resets).concat(demotes));
+  const startBox = Math.max(0, Math.min(3, Number(storedBox) || 0));
+  let box = days.length ? 0 : startBox;
+  let lastCold = "";
+  for (const day of events) {
+    if (resets.indexOf(day) >= 0) {
+      box = 0;
+      lastCold = "";
+    }
+    if (demotes.indexOf(day) >= 0 && box >= 3) {
+      box = 2;
+      lastCold = day;
+    }
+    if (days.indexOf(day) >= 0 && lastCold !== day) {
+      if (!(demotes.indexOf(day) >= 0 && box === 2)) {
+        box = Math.min(3, box + 1);
+        lastCold = day;
+      }
+    }
+  }
+  if (!days.length && demotes.length && startBox >= 3) box = 2;
+  const lastCorrect = days.length ? days[days.length - 1] : "";
+  const lastDemote = demotes.length ? demotes[demotes.length - 1] : "";
+  if (lastDemote && (!lastCorrect || lastDemote >= lastCorrect) && box >= 3) box = 2;
+  return box;
+}
+
+function mergeCapyWord(existing, item) {
+  const next = emptyCapyProgress(existing.word);
+  next.correct_days = parseDays((existing.correct_days || []).concat(item.correct_days || []));
+  next.reset_days = parseDays((existing.reset_days || []).concat(item.reset_days || []));
+  next.demoted_on = parseDays((existing.demoted_on || []).concat(item.demoted_on || []));
+  next.removed_days = parseDays((existing.removed_days || []).concat(item.removed_days || []));
+  next.got_it_count = Math.max(existing.got_it_count || 0, capyCounter(item.got_it_count) || 0);
+  next.try_again_count = Math.max(existing.try_again_count || 0, capyCounter(item.try_again_count) || 0);
+  next.hint_count = Math.max(existing.hint_count || 0, capyCounter(item.hint_count) || 0);
+  next.last_seen_at = newerStamp(existing.last_seen_at, item.last_seen_at ? String(item.last_seen_at) : null);
+  const storedBox = Math.max(existing.box || 0, capyBox(item.box) == null ? 0 : capyBox(item.box));
+  next.box = replayCapyBox(next, storedBox);
+  return next;
+}
+
+async function loadCapyProgressMap(env) {
+  const { results } = await env.DB.prepare(
+    "SELECT word, box, correct_days, reset_days, demoted_on, removed_days, got_it_count, try_again_count, hint_count, last_seen_at, updated_at FROM capy_progress"
+  ).all();
+  const progress = {};
+  for (const row of results || []) progress[row.word] = capyProgressFromRow(row);
+  return progress;
+}
+
+async function loadCapyState(env) {
+  const row = await env.DB.prepare(
+    "SELECT id, unlocked_count, stars, updated_at FROM capy_state WHERE id = 1"
+  ).first();
+  if (!row) return { unlocked_count: 5, stars: 0, updated_at: null };
+  return {
+    unlocked_count: Number(row.unlocked_count) || 0,
+    stars: Number(row.stars) || 0,
+    updated_at: row.updated_at || null
+  };
+}
+
+async function recordCapyDemotions(env, word, days, previousLevel, newLevel, stamp) {
+  const statements = [];
+  for (const day of days) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO capy_demotions (word, demoted_on, previous_level, new_level, game, created_at)
+         VALUES (?, ?, ?, ?, 'capy', ?)`
+      ).bind(word, day, previousLevel, newLevel, stamp)
+    );
+  }
+  return statements;
+}
+
+export async function postCapyAuth(request, env) {
+  return postWpAuth(request, env);
+}
+
+export async function getCapyProgress(request, env) {
+  const session = await readWpSession(request, env);
+  if (!session) return corsJson(request, env, { error: "Unauthorized" }, 401);
+  return corsJson(request, env, {
+    progress: await loadCapyProgressMap(env),
+    state: await loadCapyState(env)
+  });
+}
+
+function collectCapyItems(body) {
+  if (Array.isArray(body)) return body;
+  if (body && Array.isArray(body.items)) return body.items;
+  if (body && typeof body === "object" && body.word) return [body];
+  return [];
+}
+
+function validateCapyItem(item) {
+  if (!item || typeof item !== "object") return "Each item must be an object";
+  const word = capyWord(item.word);
+  if (!word) return "Each word must be 1-40 letters, with optional apostrophes, hyphens, or spaces";
+  if (item.box != null && capyBox(item.box) == null) return "box must be an integer from 0 to 3";
+  if (item.got_it_count != null && capyCounter(item.got_it_count) == null) return "got_it_count is out of range";
+  if (item.try_again_count != null && capyCounter(item.try_again_count) == null) return "try_again_count is out of range";
+  if (item.hint_count != null && capyCounter(item.hint_count) == null) return "hint_count is out of range";
+  if (item.correct_days != null && capyDays(item.correct_days) == null) return "correct_days must be YYYY-MM-DD dates";
+  if (item.reset_days != null && capyDays(item.reset_days) == null) return "reset_days must be YYYY-MM-DD dates";
+  if (item.demoted_on != null && capyDays(item.demoted_on) == null) return "demoted_on must be YYYY-MM-DD dates";
+  if (item.removed_days != null && capyDays(item.removed_days) == null) return "removed_days must be YYYY-MM-DD dates";
+  if (item.last_seen_at != null && typeof item.last_seen_at !== "string") return "last_seen_at must be a string";
+  if (item.last_seen_at && String(item.last_seen_at).length > 40) return "last_seen_at is too long";
+  return null;
+}
+
+export async function postCapyProgress(request, env) {
+  if (!corsOriginAllowed(request, env)) {
+    return corsJson(request, env, { error: "Forbidden" }, 403);
+  }
+  const session = await readWpSession(request, env);
+  if (!session) return corsJson(request, env, { error: "Unauthorized" }, 401);
+  let body;
+  try {
+    body = await readJson(request);
+  } catch {
+    return corsJson(request, env, { error: "Invalid JSON" }, 400);
+  }
+  if (!body || typeof body !== "object") {
+    return corsJson(request, env, { error: "JSON body must be an object" }, 400);
+  }
+  const items = collectCapyItems(body);
+  const stateIn = body.state && typeof body.state === "object" ? body.state : null;
+  if (!items.length && !stateIn) return corsJson(request, env, { error: "No progress items" }, 400);
+  if (items.length > CAPY_ITEM_LIMIT) return corsJson(request, env, { error: "Too many progress items" }, 400);
+  for (const item of items) {
+    const error = validateCapyItem(item);
+    if (error) return corsJson(request, env, { error }, 400);
+  }
+  if (stateIn) {
+    if (stateIn.unlocked_count != null && capyCounter(stateIn.unlocked_count) == null) {
+      return corsJson(request, env, { error: "unlocked_count is out of range" }, 400);
+    }
+    if (stateIn.stars != null && capyCounter(stateIn.stars) == null) {
+      return corsJson(request, env, { error: "stars is out of range" }, 400);
+    }
+  }
+
+  const existingMap = await loadCapyProgressMap(env);
+  const existed = new Set(Object.keys(existingMap));
+  const mergedState = {};
+  for (const word of existed) mergedState[word] = { ...existingMap[word] };
+  const touched = [];
+  const touchedSet = new Set();
+  const demotionWrites = [];
+  const stamp = nowIso();
+  for (const item of items) {
+    const word = capyWord(item.word);
+    const existing = mergedState[word] || emptyCapyProgress(word);
+    const incomingDays = capyDays(item.demoted_on) || [];
+    mergedState[word] = mergeCapyWord(existing, {
+      ...item,
+      word,
+      correct_days: capyDays(item.correct_days) || [],
+      reset_days: capyDays(item.reset_days) || [],
+      demoted_on: incomingDays,
+      removed_days: capyDays(item.removed_days) || []
+    });
+    if (incomingDays.length) {
+      const writes = await recordCapyDemotions(env, word, incomingDays, 3, 2, stamp);
+      for (const stmt of writes) demotionWrites.push(stmt);
+    }
+    if (!touchedSet.has(word)) {
+      touchedSet.add(word);
+      touched.push(word);
+    }
+  }
+
+  const statements = touched.map((word) => {
+    const next = mergedState[word];
+    if (existed.has(word)) {
+      return env.DB.prepare(
+        `UPDATE capy_progress SET box = ?, correct_days = ?, reset_days = ?, demoted_on = ?, removed_days = ?, got_it_count = ?, try_again_count = ?, hint_count = ?, last_seen_at = ?, updated_at = ? WHERE word = ?`
+      ).bind(
+        next.box,
+        JSON.stringify(next.correct_days),
+        JSON.stringify(next.reset_days),
+        JSON.stringify(next.demoted_on),
+        JSON.stringify(next.removed_days),
+        next.got_it_count,
+        next.try_again_count,
+        next.hint_count,
+        next.last_seen_at,
+        stamp,
+        word
+      );
+    }
+    return env.DB.prepare(
+      `INSERT INTO capy_progress (word, box, correct_days, reset_days, demoted_on, removed_days, got_it_count, try_again_count, hint_count, last_seen_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      word,
+      next.box,
+      JSON.stringify(next.correct_days),
+      JSON.stringify(next.reset_days),
+      JSON.stringify(next.demoted_on),
+      JSON.stringify(next.removed_days),
+      next.got_it_count,
+      next.try_again_count,
+      next.hint_count,
+      next.last_seen_at,
+      stamp
+    );
+  });
+
+  const currentState = await loadCapyState(env);
+  let nextState = currentState;
+  if (stateIn) {
+    nextState = {
+      unlocked_count: Math.max(currentState.unlocked_count, capyCounter(stateIn.unlocked_count) || 0),
+      stars: Math.max(currentState.stars, capyCounter(stateIn.stars) || 0),
+      updated_at: stamp
+    };
+    if (currentState.updated_at) {
+      statements.push(
+        env.DB.prepare(
+          "UPDATE capy_state SET unlocked_count = ?, stars = ?, updated_at = ? WHERE id = 1"
+        ).bind(nextState.unlocked_count, nextState.stars, stamp)
+      );
+    } else {
+      statements.push(
+        env.DB.prepare(
+          "INSERT INTO capy_state (id, unlocked_count, stars, updated_at) VALUES (1, ?, ?, ?)"
+        ).bind(nextState.unlocked_count, nextState.stars, stamp)
+      );
+    }
+  }
+
+  const allStatements = statements.concat(demotionWrites);
+  for (let i = 0; i < allStatements.length; i += CAPY_PROGRESS_BATCH) {
+    await env.DB.batch(allStatements.slice(i, i + CAPY_PROGRESS_BATCH));
+  }
+  return corsJson(request, env, {
+    ok: true,
+    merged: items.length,
+    progress: await loadCapyProgressMap(env),
+    state: await loadCapyState(env)
+  });
+}
+
+function capyWeakScore(row) {
+  return (Number(row.try_again_count) || 0) * 3 + (Number(row.hint_count) || 0) * 2 - (Number(row.box) || 0) * 2;
+}
+
+export async function getAdminCapySummary(env) {
+  const { results } = await env.DB.prepare(
+    "SELECT word, box, correct_days, reset_days, demoted_on, removed_days, got_it_count, try_again_count, hint_count, last_seen_at, updated_at FROM capy_progress"
+  ).all();
+  const { results: demoteRows } = await env.DB.prepare(
+    "SELECT word, demoted_on, previous_level, new_level, game, created_at FROM capy_demotions ORDER BY demoted_on DESC, word ASC"
+  ).all();
+  const rows = results || [];
+  const mastered = [];
+  const learningByBox = {
+    0: { count: 0, words: [] },
+    1: { count: 0, words: [] },
+    2: { count: 0, words: [] }
+  };
+  const weakWords = [];
+  const strengths = [];
+  const sinceDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const since = sinceDate.toISOString();
+  let recentCount = 0;
+  for (const row of rows) {
+    const item = capyProgressFromRow(row);
+    item.weakness = capyWeakScore(row);
+    if (item.box >= 3) mastered.push(item);
+    else if (learningByBox[item.box]) {
+      learningByBox[item.box].words.push(item.word);
+      learningByBox[item.box].count += 1;
+    }
+    if (item.box < 3 || item.try_again_count > 0 || item.hint_count > 0) weakWords.push(item);
+    if (item.box >= 2 || (item.got_it_count >= 3 && item.try_again_count === 0)) strengths.push(item);
+    if (item.last_seen_at && String(item.last_seen_at) >= since) recentCount += 1;
+  }
+  weakWords.sort((a, b) => b.weakness - a.weakness || String(a.word).localeCompare(String(b.word)));
+  strengths.sort((a, b) => b.box - a.box || b.got_it_count - a.got_it_count);
+  const slipped = (demoteRows || []).map((row) => ({
+    word: row.word,
+    date: row.demoted_on,
+    previous_level: Number(row.previous_level) || 3,
+    new_level: Number(row.new_level) || 2,
+    game: row.game || "capy"
+  }));
+  return jsonResponse({
+    totalTracked: rows.length,
+    mastered,
+    learningByBox,
+    weakWords,
+    strengths,
+    recentActivity: { since, count: recentCount },
+    state: await loadCapyState(env),
+    slipped,
+    recentlyDemoted: slipped
+  });
 }
 
 export async function handleCorsApi(request, env, path) {
   if (request.method === "OPTIONS") return corsPreflight(request, env);
   if (path === "/api/capy/sight-words" && request.method === "GET") {
     return getCapySightWords(request, env);
+  }
+  if (path === "/api/capy/auth" && request.method === "POST") {
+    return postCapyAuth(request, env);
+  }
+  if (path === "/api/capy/progress" && request.method === "GET") {
+    return getCapyProgress(request, env);
+  }
+  if (path === "/api/capy/progress" && request.method === "POST") {
+    return postCapyProgress(request, env);
   }
   if (path === "/api/wp/auth" && request.method === "POST") {
     return postWpAuth(request, env);
@@ -620,6 +1084,7 @@ export async function getAdminWpSummary(env) {
   ).all();
   const wordsByHanzi = new Map((wordRows || []).map((row) => [row.hanzi, row]));
   const rows = progressRows || [];
+  const demotes = await loadWpDemotionMap(env);
   const mastered = [];
   const weakWords = [];
   const strengths = [];
@@ -629,6 +1094,12 @@ export async function getAdminWpSummary(env) {
 
   for (const row of rows) {
     const item = enrichProgress(row, wordsByHanzi.get(row.hanzi));
+    const demote = demotes[row.hanzi];
+    if (demote) {
+      item.removed_days = demote.removed_days.slice();
+      item.demoted_on = demote.demoted_on.slice();
+      item.correct_days = item.correct_days.filter((day) => demote.removed_days.indexOf(day) < 0);
+    }
     const days = item.correct_days.length;
     const isMastered = days >= 3;
     if (isMastered) mastered.push(item);
@@ -651,6 +1122,25 @@ export async function getAdminWpSummary(env) {
   });
   strengths.sort((a, b) => b.correct_days.length - a.correct_days.length || b.got_it_count - a.got_it_count);
 
+  let demoteRows = [];
+  try {
+    const queried = await env.DB.prepare(
+      "SELECT hanzi, demoted_on, removed_day, previous_level, new_level, game, created_at FROM wp_demotions ORDER BY demoted_on DESC, hanzi ASC"
+    ).all();
+    demoteRows = queried.results || [];
+  } catch {
+    demoteRows = [];
+  }
+  const slipped = demoteRows.map((row) => ({
+    word: row.hanzi,
+    hanzi: row.hanzi,
+    date: row.demoted_on,
+    previous_level: Number(row.previous_level) || 3,
+    new_level: Number(row.new_level) || 2,
+    removed_day: row.removed_day || null,
+    game: row.game || "wandering-panda"
+  }));
+
   return jsonResponse({
     totalTracked: rows.length,
     mastered,
@@ -659,7 +1149,9 @@ export async function getAdminWpSummary(env) {
     recentActivity: {
       since,
       count: recentCount
-    }
+    },
+    slipped,
+    recentlyDemoted: slipped
   });
 }
 

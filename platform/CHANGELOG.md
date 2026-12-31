@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30
+
+- Added D1 migration `0008_capy_progress.sql` with `capy_progress`, `capy_state`, `capy_demotions`, and `wp_demotions`. Existing `wp_progress` columns are unchanged. The migration is safe to apply more than once.
+- Capy can sign in with a Reader or Admin passphrase at `POST /api/capy/auth` and receive a bearer token that lasts 30 days, the same max-age as `/api/wp/auth` and the session cookie. `GET`/`POST /api/capy/progress` merge word rows so two devices do not clobber each other. Box is replayed from correct days, resets, and demotions so a stale device cannot undo a demotion.
+- Wandering Panda progress merge now honors demotion records. A removed correct day stays removed unless a later correct day is added. Admin summaries for Capy and Wandering Panda include a `slipped` list.
+- CORS for `https://sneezypenguin.com` covers the new `/api/capy/auth` and `/api/capy/progress` routes. Automated tests cover migration shape, auth, merge, validation, batching, summaries, and CORS.
+
 ## 2026-12-26
 
 - `POST /api/wp/progress` now merges each incoming word in memory, then writes the upserts with `DB.batch`, in chunks of 50 statements. Auth, CORS, validation, and the `{ ok, merged, progress }` response are unchanged. A typical save finishes in one D1 round trip instead of one write per word.

@@ -42,6 +42,7 @@ import { WEBHOOK_EVENT, deliverWebhook, webhookConfigured } from "./webhook.js";
 import {
   deleteAdminSightWord,
   deleteAdminWpWord,
+  getAdminCapySummary,
   getAdminWpSummary,
   handleCorsApi,
   isCorsApiPath,
@@ -337,6 +338,9 @@ async function handleAdminApi(request, env, path, session, ctx) {
 
   if (path === "/api/admin/wp/summary" && request.method === "GET") {
     return getAdminWpSummary(env);
+  }
+  if (path === "/api/admin/capy/summary" && request.method === "GET") {
+    return getAdminCapySummary(env);
   }
   if (path === "/api/admin/wp/words" && request.method === "POST") {
     return postAdminWpWords(request, env);
