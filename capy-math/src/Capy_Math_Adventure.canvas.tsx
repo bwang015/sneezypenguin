@@ -432,241 +432,122 @@ type TriviaCard = { emoji: string; prompt: string; options: [string, string]; co
 
 const TRIVIA_TOPICS: TriviaTopic[] = [
   {
-    id: "animals",
-    title: "Animals",
-    emoji: "🐾",
+    id: "plants",
+    title: "Plants & Trees",
+    emoji: "🌱",
     questions: [
-      ["🐶", "What sound does a dog make?", "Woof", "Moo"],
-      ["🐱", "A baby cat is called a...", "Kitten", "Calf"],
-      ["🐘", "An elephant's long nose is called a...", "Trunk", "Tail"],
-      ["🐧", "Penguins are birds that can...", "Swim", "Drive a car"],
-      ["🐄", "The milk we drink often comes from a...", "Cow", "Lion"],
-      ["🐸", "A baby frog is a...", "Tadpole", "Chick"],
+      ["🌱", "A plant grows from a...", "Seed", "Shoe"],
+      ["🌳", "The parts that hold a plant in the ground are the...", "Roots", "Wings"],
+      ["🍃", "Most leaves are...", "Green", "Made of metal"],
+      ["🌸", "A flower grows on a...", "Plant", "Car"],
+      ["🍎", "An apple grows on a...", "Tree", "Rock"],
+      ["💧", "A plant needs water and light so it can...", "Grow", "Drive a car"],
+      ["🌻", "A sunflower turns toward the...", "Sun", "Moon"],
+      ["🌰", "An acorn is a seed from an...", "Oak tree", "Goldfish"],
+      ["🌲", "A pine tree has...", "Needles", "Feathers"],
+      ["🪴", "If a plant gets no water for a long time, it may...", "Wilt", "Turn into a bicycle"],
+    ],
+  },
+  {
+    id: "inventions",
+    title: "Everyday Inventions",
+    emoji: "💡",
+    questions: [
+      ["🛞", "A wheel helps a car...", "Roll", "Sing"],
+      ["💡", "A light bulb is for making...", "Light", "Rain"],
+      ["☎️", "A telephone is for...", "Talking to someone far away", "Eating soup"],
+      ["🪥", "A toothbrush is for cleaning your...", "Teeth", "Shoes"],
+      ["☂️", "An umbrella helps keep you dry when it...", "Rains", "Is nap time"],
+      ["🤐", "A zipper helps clothes...", "Open and close", "Fly away"],
+      ["✂️", "Scissors are for...", "Cutting", "Drinking"],
+      ["🔑", "A key is used to...", "Open a lock", "Plant a tree"],
+      ["🕰️", "A clock tells you the...", "Time", "Smell of flowers"],
+      ["🧹", "A broom is for...", "Sweeping", "Swimming"],
+    ],
+  },
+  {
+    id: "bugs",
+    title: "Bugs",
+    emoji: "🐞",
+    questions: [
+      ["🐞", "A ladybug is a small...", "Bug", "Boat"],
+      ["🐜", "Many ants live together in an...", "Ant hill", "Bird nest in the clouds"],
+      ["🐛", "A caterpillar can turn into a...", "Butterfly", "Puppy"],
+      ["🕷️", "A spider has...", "8 legs", "2 legs"],
       ["🐝", "Bees make...", "Honey", "Milk"],
-      ["🦇", "Many bats rest by...", "Hanging upside down", "Swimming on their backs"],
-      ["🐢", "A turtle's shell is...", "Hard", "Soft like a pillow"],
-      ["🦉", "An owl is a...", "Bird", "Fish"],
+      ["🦋", "A butterfly has...", "Wings", "Wheels"],
+      ["🦗", "A grasshopper can...", "Jump", "Drive a bus"],
+      ["🪲", "A beetle is a kind of...", "Bug", "Fish"],
+      ["🐜", "Ants have...", "6 legs", "8 legs"],
+      ["🐛", "A caterpillar eats...", "Leaves", "Rocks"],
     ],
   },
   {
-    id: "dinosaurs",
-    title: "Dinosaurs",
-    emoji: "🦕",
+    id: "rocks",
+    title: "Rocks & Fossils",
+    emoji: "🪨",
     questions: [
-      ["🦖", "Tyrannosaurus rex walked on...", "Two legs", "Four legs"],
-      ["🦕", "Apatosaurus ate mostly...", "Plants", "Pizza"],
-      ["🦴", "Dinosaurs lived...", "Long, long ago", "In our houses today"],
-      ["🥚", "Many dinosaurs hatched from...", "Eggs", "Acorns"],
-      ["🦷", "T. rex used its big teeth to eat...", "Meat", "Only grass"],
-      ["🦕", "Apatosaurus had a very...", "Long neck", "Pair of wings"],
-      ["🪨", "Dinosaur bones found in rock are called...", "Fossils", "Feathers"],
-      ["📖", "The word dinosaur means...", "Terrible lizard", "Tiny fish"],
-      ["🐦", "Birds today are related to...", "Dinosaurs", "Sharks"],
-      ["🦕", "Stegosaurus had plates along its...", "Back", "Feet"],
-    ],
-  },
-  {
-    id: "art",
-    title: "Art",
-    emoji: "🎨",
-    questions: [
-      ["🎨", "Paint is used to make a...", "Picture", "Sandwich"],
-      ["✏️", "A pencil is a tool for...", "Drawing", "Drinking"],
-      ["🖼️", "A frame often goes around a...", "Picture", "Bowl of soup"],
-      ["🗿", "A statue is a kind of...", "Sculpture", "Song"],
-      ["🖍️", "Crayons are made of...", "Wax", "Glass"],
-      ["🎭", "A mask is worn on your...", "Face", "Foot"],
-      ["🖍️", "The primary paint colors are red, blue, and...", "Yellow", "Black"],
-      ["✂️", "A collage is made by...", "Sticking pieces together", "Melting ice"],
-      ["🖌️", "A paintbrush is used for...", "Painting", "Combing a cat"],
-      ["🖼️", "The Mona Lisa is a famous...", "Painting", "Mountain"],
-    ],
-  },
-  {
-    id: "history",
-    title: "Long Ago",
-    emoji: "🏰",
-    questions: [
-      ["🏰", "Long ago, a king or queen might live in a...", "Castle", "Cloud"],
-      ["🔥", "Long ago, people made fire so they could...", "Cook and stay warm", "Watch television"],
-      ["✉️", "Before phones, people sent news in a...", "Letter", "Text message"],
-      ["🐴", "Before cars, many people traveled by...", "Horse", "Rocket"],
-      ["👑", "A crown is something a ruler might...", "Wear on their head", "Eat for lunch"],
-      ["🏺", "Old pots help us learn about people from...", "Long ago", "Next week"],
-      ["📚", "History is the story of...", "The past", "Only tomorrow"],
-      ["🚂", "The first trains were built...", "Long ago", "This morning"],
-      ["🏛️", "A museum keeps old things so we can...", "Look at them", "Eat them"],
-      ["📜", "A book can hold a...", "Story", "Puddle"],
-    ],
-  },
-  {
-    id: "places",
-    title: "Places",
-    emoji: "🗺️",
-    questions: [
-      ["🌍", "The planet we live on is called...", "Earth", "Mars"],
-      ["🗺️", "A map shows...", "Places", "Recipes"],
-      ["🌊", "Water in the ocean is...", "Salty", "Like milk"],
+      ["🦴", "Dinosaur bones found in rock are called...", "Fossils", "Feathers"],
+      ["🐚", "A seashell is often found on the...", "Beach", "Moon"],
+      ["🌋", "A volcano can send out hot...", "Lava", "Ice cream"],
+      ["💎", "A crystal is a kind of...", "Rock", "Sandwich"],
+      ["🏖️", "Sand is made of tiny bits of...", "Rock", "Clouds"],
       ["🏔️", "A mountain is...", "Very high land", "A kind of fish"],
-      ["🏝️", "An island has water...", "All the way around it", "Only on top of it"],
-      ["🧭", "A compass helps you find...", "Which way is north", "Your favorite color"],
-      ["🏜️", "A desert is a place that is very...", "Dry", "Full of ocean waves"],
-      ["❄️", "The North Pole is very...", "Cold", "Hot"],
-      ["🌍", "Africa is a...", "Continent", "Planet"],
-      ["🏞️", "A river is water that...", "Flows along", "Stands still like a rock"],
-    ],
-  },
-  {
-    id: "science",
-    title: "Science",
-    emoji: "🔬",
-    questions: [
-      ["☀️", "The sun gives us...", "Light and heat", "Milk"],
-      ["🌱", "A plant needs water and light so it can...", "Grow", "Drive a car"],
-      ["🧲", "A magnet can pick up a...", "Steel paper clip", "Wooden block"],
-      ["💧", "Very cold water can turn into...", "Ice", "Sand"],
-      ["🌈", "A rainbow can show up when there is sun and...", "Rain", "A dark closet"],
-      ["⚡", "Lightning is a giant spark of...", "Electricity", "Orange juice"],
-      ["🌡️", "A thermometer tells you the...", "Temperature", "Day of the week"],
-      ["💨", "Wind is moving...", "Air", "Rocks"],
       ["🪨", "Rocks come from the...", "Ground", "Bakery"],
-      ["🔬", "A scientist learns by looking closely and...", "Trying things out", "Guessing once and stopping"],
+      ["⛏️", "People can dig in the ground to find...", "Rocks and fossils", "Clouds"],
+      ["🏞️", "A canyon is a deep cut in the...", "Land", "Sky"],
+      ["💧", "Over a long time, water can wear down a...", "Rock", "Song"],
     ],
   },
   {
-    id: "numbers",
-    title: "Numbers",
-    emoji: "🔢",
+    id: "vehicles",
+    title: "Things That Go",
+    emoji: "🚗",
     questions: [
-      ["🔺", "How many sides does a triangle have?", "3", "8"],
-      ["➕", "What is 1 + 1?", "2", "5"],
-      ["✋", "How many fingers are on two hands?", "10", "3"],
-      ["⭕", "How many corners does a circle have?", "No corners", "4 corners"],
-      ["📅", "Which lasts longer?", "A day", "A minute"],
-      ["🔢", "Which number is bigger?", "8", "3"],
-      ["🕐", "A round clock face usually has numbers up to...", "12", "2"],
-      ["⬛", "The sides of a square are...", "All the same length", "All different lengths"],
-      ["🍎", "You have 3 apples and eat 1. How many are left?", "2", "3"],
-      ["🔢", "Which number comes right after 9?", "10", "6"],
-    ],
-  },
-  {
-    id: "clothes",
-    title: "Clothes",
-    emoji: "👗",
-    questions: [
-      ["👟", "Shoes go on your...", "Feet", "Hands"],
-      ["🧥", "A coat is for staying...", "Warm", "Hungry"],
-      ["👒", "A hat is worn on your...", "Head", "Elbow"],
-      ["🧦", "Socks go on your feet, under your...", "Shoes", "Hat"],
-      ["👗", "A dress is something you...", "Wear", "Drink"],
-      ["☔", "Rain boots help keep feet...", "Dry", "Asleep"],
-      ["🧤", "Mittens are worn to keep hands...", "Warm", "Underwater"],
-      ["👓", "Glasses help some people...", "See clearly", "Smell flowers"],
-      ["🔘", "A button helps clothes...", "Stay closed", "Fly away"],
-      ["🧣", "A scarf is usually wrapped around your...", "Neck", "Ankle"],
-    ],
-  },
-  {
-    id: "body",
-    title: "My Body",
-    emoji: "💪",
-    questions: [
-      ["❤️", "Your heart pumps...", "Blood", "Sand"],
-      ["😮", "You breathe air in with your...", "Lungs", "Knees"],
-      ["🦷", "Teeth help you...", "Chew food", "Hear a song"],
-      ["👁️", "Eyes are for...", "Seeing", "Tasting soup"],
-      ["🦴", "Bones help your body...", "Stand and move", "Turn invisible"],
-      ["👃", "Your nose is for...", "Smelling", "Hearing a drum"],
-      ["👂", "You hear sounds with your...", "Ears", "Elbows"],
-      ["😴", "Sleep gives your body time to...", "Rest", "Turn into a rock"],
-      ["🍎", "Food gives your body energy so you can...", "Play and grow", "Become a bicycle"],
-      ["💪", "Your muscles help you...", "Move", "See in the dark"],
-    ],
-  },
-  {
-    id: "space",
-    title: "Space",
-    emoji: "🚀",
-    questions: [
-      ["🌍", "Our home in space is the planet...", "Earth", "Saturn"],
-      ["🌙", "The moon is bright because light bounces off it from the...", "Sun", "Ocean"],
-      ["⭐", "The sun is a...", "Star", "Planet"],
+      ["🚗", "A car rolls on...", "Wheels", "Wings"],
+      ["🚂", "A train rides on...", "Tracks", "Clouds"],
+      ["⛵", "A boat floats on...", "Water", "A tree"],
+      ["✈️", "A plane flies in the...", "Sky", "Ocean floor"],
+      ["🚲", "A bike has...", "Two wheels", "Eight legs"],
+      ["🚒", "A fire truck helps people when there is a...", "Fire", "Birthday cake"],
       ["🚀", "A rocket can fly up into...", "Space", "A puddle"],
-      ["🪐", "Saturn is famous for its...", "Rings", "Wheels"],
-      ["🌞", "Daytime is bright because of the...", "Sun", "Moon"],
-      ["🌌", "The night sky is full of...", "Stars", "Fish"],
-      ["👨‍🚀", "To go outside a spaceship, an astronaut wears a...", "Spacesuit", "Swimsuit"],
-      ["🌕", "The moon travels around...", "Earth", "A tree"],
-      ["🔭", "A telescope helps us see things that are...", "Very far away", "Inside a sock"],
+      ["🚌", "A bus can carry many...", "People", "Mountains"],
+      ["🚁", "A helicopter flies with spinning...", "Blades", "Fins like a fish"],
+      ["🚑", "An ambulance takes hurt people to get...", "Help", "Ice cream"],
     ],
   },
   {
-    id: "weather",
-    title: "Weather",
-    emoji: "⛅",
+    id: "seasons",
+    title: "Seasons",
+    emoji: "🍂",
     questions: [
-      ["🌧️", "Rain is water falling from...", "Clouds", "A toaster"],
-      ["❄️", "Snow is water that has...", "Frozen", "Caught on fire"],
-      ["🌈", "You may see a rainbow when the sun shines through...", "Raindrops", "A closed box"],
-      ["💨", "On a windy day you feel moving...", "Air", "Furniture walking by"],
-      ["⛈️", "Thunder is the loud sound made by...", "Lightning", "A whisper"],
-      ["☁️", "Clouds are made of tiny bits of...", "Water", "Flour"],
+      ["🌸", "In spring, many flowers...", "Bloom", "Turn into snowmen"],
       ["☀️", "Summer days are often...", "Warmer", "Made of juice"],
-      ["☂️", "An umbrella is handy when it...", "Rains", "Is nap time"],
-      ["🍃", "A breeze is a gentle...", "Wind", "Earthquake"],
-      ["🌤️", "Weather tells us what it is like...", "Outside", "Inside a shoe"],
+      ["🍂", "In fall, many leaves...", "Fall from trees", "Turn into birds"],
+      ["❄️", "In winter, some places get...", "Snow", "Hot desert sandstorms"],
+      ["⛄", "You can build a snowman with...", "Snow", "Soup"],
+      ["🧥", "On a cold winter day, a coat helps you stay...", "Warm", "Hungry"],
+      ["🩳", "On a hot summer day, people often wear...", "Shorts", "A heavy winter coat"],
+      ["🌧️", "Spring weather can bring...", "Rain", "Only ice cream"],
+      ["🌞", "Sunshine comes from the...", "Sun", "A refrigerator"],
+      ["🍁", "Many leaves turn red, orange, or yellow in...", "Fall", "A swimming pool"],
     ],
   },
   {
-    id: "music",
-    title: "Music",
-    emoji: "🎵",
+    id: "farm",
+    title: "On the Farm",
+    emoji: "🚜",
     questions: [
-      ["🥁", "You play a drum by...", "Hitting it", "Smelling it"],
-      ["🎹", "A piano has black and white...", "Keys", "Wings"],
-      ["🎸", "A guitar makes music with its...", "Strings", "Wheels"],
-      ["🎤", "A song is made of...", "Music", "Soup"],
-      ["🎺", "A trumpet is a...", "Musical instrument", "Kind of hat"],
-      ["👏", "The beat is the part of music you can...", "Clap along with", "Eat with a spoon"],
-      ["🎻", "A violin is often played with a...", "Bow", "Fork"],
-      ["🔊", "Loud and quiet are ways to talk about...", "Sound", "Taste"],
-      ["🔔", "A bell rings when you...", "Strike it", "Plant it in the garden"],
-      ["🎶", "People can make music by...", "Singing", "Sleeping"],
-    ],
-  },
-  {
-    id: "food",
-    title: "Food",
-    emoji: "🍎",
-    questions: [
-      ["🍎", "An apple is a...", "Fruit", "Rock"],
-      ["🍞", "Bread is baked in an...", "Oven", "Lake"],
-      ["🥛", "Most drinking milk comes from...", "Cows", "Chickens"],
-      ["🥕", "A carrot grows...", "Under the ground", "Up in the clouds"],
-      ["🍦", "Ice cream is eaten when it is...", "Cold and frozen", "Bubbling hot"],
-      ["🧀", "Cheese is made from...", "Milk", "Sand"],
-      ["🍌", "A ripe banana is often...", "Yellow", "Blue"],
-      ["🍲", "People usually eat soup with a...", "Spoon", "Shoe"],
-      ["💧", "A drink that helps your body is...", "Water", "Glue"],
+      ["🐄", "A cow says...", "Moo", "Woof"],
+      ["🐷", "A baby pig is called a...", "Piglet", "Calf"],
+      ["🐔", "A chicken lays...", "Eggs", "Milk"],
+      ["🐴", "A baby horse is called a...", "Foal", "Kitten"],
+      ["🐑", "A sheep grows a coat of...", "Wool", "Feathers"],
+      ["🚜", "A tractor is a machine that helps on a...", "Farm", "Spaceship"],
+      ["🏠", "Farm animals often sleep in a...", "Barn", "Submarine"],
+      ["🥛", "The milk we drink often comes from a...", "Cow", "Lion"],
       ["🌽", "Corn grows on a...", "Plant", "Rock"],
-    ],
-  },
-  {
-    id: "ocean",
-    title: "Ocean",
-    emoji: "🌊",
-    questions: [
-      ["🐟", "A fish lives in...", "Water", "A bird's nest"],
-      ["🐋", "A whale lives in the...", "Ocean", "Desert"],
-      ["🏖️", "Many beaches are covered in...", "Sand", "Snow clouds"],
-      ["🐙", "An octopus has...", "Eight arms", "Two arms"],
-      ["🧂", "Ocean water tastes...", "Salty", "Like apple juice"],
-      ["🐚", "Some sea animals grow a hard...", "Shell", "Bicycle"],
-      ["🌊", "A wave is moving...", "Water", "Mountains"],
-      ["⭐", "A sea star lives in the...", "Ocean", "Sky"],
-      ["🪸", "Coral lives in the...", "Ocean", "Snow"],
-      ["🐬", "A dolphin breathes...", "Air", "Rocks"],
+      ["🐣", "A baby chicken is a...", "Chick", "Puppy"],
     ],
   },
 ];
@@ -679,6 +560,12 @@ function triviaBlurb(): string {
 function triviaStarNeed(roundLen: number): number {
   const n = roundLen < 1 ? 1 : roundLen;
   return TRIVIA_STAR_AT < n ? TRIVIA_STAR_AT : n;
+}
+
+/* Old topic ids are not stored in saves. If an index is missing, use the first topic so the screen still opens. */
+function triviaTopicAt(i: number): TriviaTopic {
+  if (i >= 0 && i < TRIVIA_TOPICS.length && TRIVIA_TOPICS[i]) return TRIVIA_TOPICS[i];
+  return TRIVIA_TOPICS[0];
 }
 
 /* One topic, TRIVIA_ROUND questions, skipping the ones used in the last round of that topic when enough are left. */
@@ -7467,7 +7354,7 @@ export default function App() {
   }
 
   function startTriviaRound(topicIndex: number): void {
-    const topic = TRIVIA_TOPICS[topicIndex];
+    const topic = triviaTopicAt(topicIndex);
     if (!topic) return;
     const avoid = trAvoid[topic.id] || [];
     const cards = triviaCards(topic, avoid);
@@ -8775,7 +8662,7 @@ export default function App() {
           {trPhase === "ask" && trCards[trIdx] ? (
             <div style={{ maxWidth: 560, margin: "0 auto" }}>
               <div style={{ fontSize: 16, fontWeight: 700, color: theme.text.secondary, marginTop: 16 }}>
-                {TRIVIA_TOPICS[trTopic].emoji + "  " + TRIVIA_TOPICS[trTopic].title}
+                {triviaTopicAt(trTopic).emoji + "  " + triviaTopicAt(trTopic).title}
               </div>
               <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }} aria-live="polite">
                 {"Question " + (trIdx + 1) + " of " + trCards.length + "  ·  ✓ " + trCorrect + " right"}
@@ -8905,7 +8792,7 @@ export default function App() {
                 )}
               </div>
               <button type="button" style={{ ...pill(theme, true), width: "100%", minHeight: 64, fontSize: 20, marginBottom: 8 }} onClick={() => startTriviaRound(trTopic)}>
-                {"Play " + TRIVIA_TOPICS[trTopic].title + " again"}
+                {"Play " + triviaTopicAt(trTopic).title + " again"}
               </button>
               <button type="button" style={{ ...pill(theme, false), width: "100%", minHeight: 64, fontSize: 20, marginBottom: 8 }} onClick={surpriseTrivia}>
                 {"🎲 Surprise me!"}

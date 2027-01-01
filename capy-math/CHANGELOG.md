@@ -1,3 +1,9 @@
+## 2027-01-01 — Capy Trivia weekly refresh
+
+- Capy Trivia now has 7 topics with 10 questions each (70 in all), so the questions feel fresh this week: Plants & Trees, Everyday Inventions, Bugs, Rocks & Fossils, Things That Go, Seasons, and On the Farm. Last week's 14 topics (Animals, Dinosaurs, Art, Long Ago, Places, Science, Numbers, Clothes, My Body, Space, Weather, Music, Food, and Ocean) are no longer on the topic list. A few easy review questions from last week still appear where they fit, such as a cow saying "Moo" and bees making honey.
+- A round is still 5 short questions on one topic, with two answers, a picture, and speaker buttons that read only when tapped. 3 or more right still earns one star. The level bar now goes up to 7, one step per starred round.
+- Older saves and `CAPY-` save codes still load. The storage key is still `capy-math-adventure-v1`. Saves keep a trivia level number, not topic names, so an old topic id cannot crash the game. A trivia level above 7 is kept at Level 7. Stars, prizes, and the other paths stay as they were. Sign-in sync still copies Sight Words and stars, not trivia topic names. There is still no reset button.
+
 ## 2026-12-30 — Sight Words v3
 
 - Sight Words sync now uploads progress in chunks of at most 200 words, including the full sign-in push and later dirty-word pushes. Chunks go one after another, each with the same 10-second timeout. Unlocked count and stars ride with every chunk. A word is cleared from the retry list only after that chunk succeeds and only if it was not changed again during the upload. If a chunk fails, later words stay queued. The sync pill says Synced only after every chunk succeeds.
